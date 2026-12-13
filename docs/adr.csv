@@ -26,3 +26,4 @@ id,title,status,date,deciders
 0025,"Local git commits as a safety net, never pushed without owner approval",Accepted,2026-12-13,owner and lead
 0026,Key bindings have contexts; the most specific wins,Accepted,2026-12-13,owner
 0027,"DuckDB: system library in dev builds, bundled in release builds",Accepted,2026-12-13,owner (proposed by query)
+0028,TASKS.csv at the repo root is the single task list,Accepted,2026-12-13,owner
