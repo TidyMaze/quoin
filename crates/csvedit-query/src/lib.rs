@@ -5,7 +5,7 @@ use csvedit_core::{ColType, DateFmt, NumLocale, Table, TypeSpec};
 use duckdb::Connection;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
@@ -83,14 +83,18 @@ pub struct Limits {
     pub threads: usize,
     /// Where DuckDB spills (created, removed when the last `Db` clone drops).
     pub temp_dir: PathBuf,
-    /// Cap on the spill directory (also clamped to half the free disk space at start).
+    /// Cap on the spill directory (also clamped at start to the free disk space minus `KEEP_FREE_MB`, so the disk never fills up).
     pub max_temp_mb: u64,
 }
 /// Hard ceiling on `memory_limit_mb`, whatever the user or environment asks: leaves room for the table, the GUI and the allocator.
 pub const MAX_MEMORY_MB: usize = 800;
+/// Free disk space that spilling never uses.
+pub const KEEP_FREE_MB: u64 = 10 * 1024;
+/// A file-backed table at least this big (bytes) gets the spilling plans of group-by median and diff.
+pub const BIG_TABLE_BYTES: u64 = 256 << 20;
 impl Default for Limits {
     fn default() -> Self {
-        Limits { memory_limit_mb: 600, threads: 2, temp_dir: std::env::temp_dir().join(format!("quoin-duckdb-{}", std::process::id())), max_temp_mb: 4096 }
+        Limits { memory_limit_mb: 600, threads: 2, temp_dir: std::env::temp_dir().join(format!("quoin-duckdb-{}", std::process::id())), max_temp_mb: 1 << 20 }
     }
 }
 impl Limits {
@@ -122,7 +126,10 @@ struct Inner {
     tables: Mutex<HashMap<String, (Vec<String>, LoadPath)>>,
     /// read_csv views: (CREATE VIEW text with `__SIZE__`, current max_line_size). A row longer than the size makes the view grow (x8, capped by the memory limit).
     views: Mutex<HashMap<String, (String, usize)>>,
+    /// size in bytes of the file behind each read_csv/overlay table (0 for in-memory tables)
+    sizes: Mutex<HashMap<String, u64>>,
     long_range: AtomicUsize,
+    big_bytes: AtomicU64,
     next: AtomicUsize,
 }
 
@@ -152,12 +159,12 @@ impl Db {
         let conn = Connection::open_in_memory()?;
         let mem = limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
         let free_mb = free_space(&std::env::temp_dir()).map_or(u64::MAX, |f| f >> 21);
-        let max_temp = limits.max_temp_mb.min(free_mb);
+        let max_temp = limits.max_temp_mb.min(free_mb.saturating_sub(KEEP_FREE_MB).max(1024));
         std::fs::create_dir_all(&limits.temp_dir).map_err(|e| QueryError::Duck(format!("temp dir: {e}")))?;
         conn.execute_batch(&format!(
-            "SET memory_limit = '{mem}MB'; SET threads = {}; SET temp_directory = {}; SET max_temp_directory_size = '{max_temp}MB'; SET preserve_insertion_order = true;",
+            "SET memory_limit = '{mem}MB'; SET threads = {}; SET temp_directory = {}; SET max_temp_directory_size = '{max_temp}MB'; SET preserve_insertion_order = true; SET disabled_optimizers = 'common_subexpressions';",
             limits.threads.max(1), lit(&limits.temp_dir.to_string_lossy())))?;
-        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), long_range: AtomicUsize::new(LONG_RANGE) })))
+        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(BIG_TABLE_BYTES), long_range: AtomicUsize::new(LONG_RANGE) })))
     }
     /// Test hook: deleted ranges of at least `n` rows use the inline predicate (default 1 Mi rows).
     #[doc(hidden)]
@@ -222,6 +229,8 @@ impl Db {
             ap.flush()?;
             LoadPath::Appender
         };
+        let bytes = if how == LoadPath::Appender { 0 } else { path.and_then(|p| std::fs::metadata(p).ok()).map_or(0, |m| m.len()) };
+        self.0.sizes.lock().unwrap().insert(name.to_string(), bytes);
         self.0.tables.lock().unwrap().insert(name.to_string(), (cols, how));
         Ok(how)
     }
@@ -255,6 +264,33 @@ impl Db {
         conn.execute_batch(&format!("CREATE OR REPLACE VIEW {} AS SELECT {} FROM {}", qi(&name), sel.join(", "), qi(base)))?;
         Ok(name)
     }
+    /// Size of the file behind a registered table (0 when it lives in memory).
+    /// Test hook: tables of at least `n` bytes take the spilling plans (default `BIG_TABLE_BYTES`; 0 forces them for every file-backed table).
+    #[doc(hidden)]
+    pub fn set_big_table_bytes(&self, n: u64) { self.0.big_bytes.store(n, Ordering::Relaxed) }
+    /// True when the file behind `name` is big enough for the spilling plans.
+    pub fn is_big(&self, name: &str) -> bool { let n = self.0.sizes.lock().unwrap().get(name).copied(); n.is_some_and(|b| b > 0 && b >= self.0.big_bytes.load(Ordering::Relaxed)) || (n.is_some() && self.0.big_bytes.load(Ordering::Relaxed) == 0) }
+    pub fn table_bytes(&self, name: &str) -> u64 { self.0.sizes.lock().unwrap().get(name).copied().unwrap_or(0) }
+    /// Run statements (no result) with the memory limit lowered to at most `mem_mb` and `preserve_insertion_order` off (spilling plans
+    /// do not need file order); both restored after.
+    pub(crate) fn exec_spilling(&self, sqls: &[String], mem_mb: usize) -> Result<()> {
+        let conn = self.0.conn.lock().unwrap();
+        let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
+        let _ = conn.execute_batch(&format!("SET memory_limit = '{}MB'; SET preserve_insertion_order = false", normal.min(mem_mb)));
+        let r = (|| { for q in sqls { self.run_growing(&conn, q)? } Ok(()) })();
+        let _ = conn.execute_batch(&format!("SET memory_limit = '{normal}MB'; SET preserve_insertion_order = true"));
+        r
+    }
+    /// `query_trusted` under a lowered memory limit (see `exec_spilling`).
+    pub(crate) fn query_trusted_spilling(&self, sql: &str, mem_mb: usize) -> Result<ResultTable> {
+        let conn = self.0.conn.lock().unwrap();
+        let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
+        let _ = conn.execute_batch(&format!("SET memory_limit = '{}MB'; SET preserve_insertion_order = false", normal.min(mem_mb)));
+        let r = self.query_on(&conn, sql, false, None);
+        let _ = conn.execute_batch(&format!("SET memory_limit = '{normal}MB'; SET preserve_insertion_order = true"));
+        r
+    }
+    pub(crate) fn next_id(&self) -> usize { self.0.next.fetch_add(1, Ordering::Relaxed) }
     pub fn load_path(&self, name: &str) -> Option<LoadPath> { self.0.tables.lock().unwrap().get(name).map(|x| x.1) }
     /// Column names (as DuckDB sees them) of a registered table.
     pub fn columns(&self, name: &str) -> Option<Vec<String>> { self.0.tables.lock().unwrap().get(name).map(|x| x.0.clone()) }

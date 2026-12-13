@@ -1,6 +1,10 @@
 //! group-by, pivot, stats, join, diff: SQL is generated here with every identifier quoted and every value literal-escaped.
 use crate::{lit, qi, Db, QueryError, ResultTable, Result};
 
+/// Memory limit (MB) of the spilling plans (exact median by sort, diff by key+hash): the window and sort operators hold memory
+/// outside the buffer manager, measured RSS ~ limit + 250 MB.
+const SPILL_PLAN_MB: usize = 300;
+
 pub const MAX_PIVOT: usize = 1000;
 
 /// Numeric aggregates parse the text (`TRY_CAST` to DOUBLE): empty and non-numeric cells are ignored, never an error.
@@ -45,8 +49,48 @@ impl Db {
             }
         }
         if sel.is_empty() { return Err(QueryError::NoColumn("(nothing selected)".into())) }
+        if aggs.iter().any(|(a, c)| *a == Agg::Median && *c != "*") && self.is_big(table) {
+            return self.group_by_big_median(table, keys, aggs);
+        }
         let gb = if keys.is_empty() { String::new() } else { let k = keys.iter().map(|k| qi(k)).collect::<Vec<_>>().join(", "); format!(" GROUP BY {k} ORDER BY {k}") };
         self.query_trusted(&format!("SELECT {} FROM {}{gb}", sel.join(", "), qi(table)))
+    }
+
+    /// Group-by with an EXACT median on a table too big for DuckDB's `median` (it keeps every value of a group in memory, not spillable):
+    /// the median is the middle value(s) of a sorted window (external sort, spills), joined back to the other aggregates on the keys.
+    fn group_by_big_median(&self, table: &str, keys: &[&str], aggs: &[(Agg, &str)]) -> Result<ResultTable> {
+        let kq: Vec<String> = keys.iter().map(|k| qi(k)).collect();
+        let kl = kq.join(", ");
+        let (mut ctes, mut cols, mut joins) = (vec![], vec![], vec![]);
+        let mut base: Vec<String> = kq.clone();
+        let mut order: Vec<String> = vec![];
+        for (j, (a, c)) in aggs.iter().enumerate() {
+            let out = if *c == "*" { "count_star".to_string() } else { format!("{}_{c}", a.name()) };
+            if *a == Agg::Median && *c != "*" {
+                let part = if keys.is_empty() { String::new() } else { format!("PARTITION BY {kl} ") };
+                let (sel_k, grp) = if keys.is_empty() { (String::new(), String::new()) } else { (format!("{kl}, "), format!(" GROUP BY {kl}")) };
+                ctes.push(format!("m{j} AS (SELECT {sel_k}avg(v) AS med FROM (SELECT {sel_k}v, row_number() OVER ({part}ORDER BY v) AS rn, count(*) OVER ({}) AS c FROM \
+                    (SELECT {sel_k}TRY_CAST({} AS DOUBLE) AS v FROM {}) WHERE v IS NOT NULL) WHERE rn IN ((c + 1) // 2, c // 2 + 1){grp})",
+                    if keys.is_empty() { String::new() } else { format!("PARTITION BY {kl}") }, qi(c), qi(table)));
+                let on = if keys.is_empty() { "true".to_string() } else { kq.iter().map(|k| format!("base.{k} IS NOT DISTINCT FROM m{j}.{k}")).collect::<Vec<_>>().join(" AND ") };
+                joins.push(format!("LEFT JOIN m{j} ON {on}"));
+                cols.push(format!("m{j}.med AS {}", qi(&out)));
+            } else {
+                let e = if *c == "*" { "count(*)".to_string() } else { a.expr(&qi(c)) };
+                base.push(format!("{e} AS {}", qi(&format!("__a{j}"))));
+                cols.push(format!("base.{} AS {}", qi(&format!("__a{j}")), qi(&out)));
+            }
+        }
+        for k in &kq { order.push(format!("base.{k}")); cols.insert(order.len() - 1, format!("base.{k} AS {k}")); }
+        let base_sql = if keys.is_empty() { if base.is_empty() { "SELECT 1 AS __b".to_string() } else { format!("SELECT {} FROM {}", base.join(", "), qi(table)) } }
+            else { format!("SELECT {} FROM {} GROUP BY {kl}", base.join(", "), qi(table)) };
+        // the plain aggregates run first into a small temp table: two scans of the file at once would not fit the memory budget
+        let tb = format!("__gb_base{}", self.next_id());
+        self.exec_spilling(&[format!("CREATE TEMP TABLE {} AS {base_sql}", qi(&tb))], SPILL_PLAN_MB)?;
+        let ord = if keys.is_empty() { String::new() } else { format!(" ORDER BY {}", order.join(", ")) };
+        let r = self.query_trusted_spilling(&format!("WITH {} SELECT {} FROM {} base {}{ord}", ctes.join(", "), cols.join(", "), qi(&tb), joins.join(" ")), SPILL_PLAN_MB);
+        let _ = self.exec_spilling(&[format!("DROP TABLE IF EXISTS {}", qi(&tb))], SPILL_PLAN_MB);
+        r
     }
 
     /// One output column per distinct value of `pivot` (sorted; empty value shown as `(empty)`), cells = `agg(value)` per row group.
@@ -125,8 +169,37 @@ impl Db {
             sel.push(format!("y.{} AS {}", qi(c), qi(&format!("{c} ({b})"))));
         }
         let on = keys.iter().map(|k| format!("x.{q} = y.{q}", q = qi(k))).collect::<Vec<_>>().join(" AND ");
+        let big = self.is_big(a) || self.is_big(b);
+        let (mut from_a, mut from_b) = (qi(a), qi(b));
+        let mut cleanup = vec![];
+        if big {
+            let tag = self.next_id();
+            let (ta, tb, tk) = (format!("__dk_a{tag}"), format!("__dk_b{tag}"), format!("__dk_k{tag}"));
+            cleanup = vec![format!("DROP TABLE IF EXISTS {}", qi(&ta)), format!("DROP TABLE IF EXISTS {}", qi(&tb)), format!("DROP TABLE IF EXISTS {}", qi(&tk))];
+            let kl = keys.iter().map(|k| qi(k)).collect::<Vec<_>>().join(", ");
+            let fwd = others.iter().map(|c| qi(c)).collect::<Vec<_>>();
+            let rev = fwd.iter().rev().cloned().collect::<Vec<_>>();
+            // two independent 64-bit hashes of the non-key cells: a changed row is missed with probability 2^-128
+            let hs = |t: &str| format!("CREATE TEMP TABLE {} AS SELECT {kl}, {} AS h1, {} AS h2 FROM {}", qi(if t == a { &ta } else { &tb }),
+                if fwd.is_empty() { "0::UBIGINT".to_string() } else { format!("hash({})", fwd.join(", ")) },
+                if fwd.is_empty() { "0::UBIGINT".to_string() } else { format!("hash('s', {})", rev.join(", ")) }, qi(t));
+            let r = (|| -> Result<()> {
+                self.exec_spilling(&[hs(a), hs(b)], SPILL_PLAN_MB)?;
+                self.unique_key(&ta, keys).map_err(|e| match e { QueryError::DuplicateKey { key, .. } => QueryError::DuplicateKey { side: a.to_string(), key }, e => e })?;
+                self.unique_key(&tb, keys).map_err(|e| match e { QueryError::DuplicateKey { key, .. } => QueryError::DuplicateKey { side: b.to_string(), key }, e => e })?;
+                let sel_k = keys.iter().map(|k| format!("coalesce(x.{q}, y.{q}) AS {q}", q = qi(k))).collect::<Vec<_>>().join(", ");
+                self.exec_spilling(&[format!("CREATE TEMP TABLE {} AS SELECT {sel_k} FROM {} x FULL OUTER JOIN {} y ON {on} WHERE x.{k0} IS NULL OR y.{k0} IS NULL OR x.h1 <> y.h1 OR x.h2 <> y.h2",
+                    qi(&tk), qi(&ta), qi(&tb)), format!("DROP TABLE {}", qi(&ta)), format!("DROP TABLE {}", qi(&tb))], SPILL_PLAN_MB)
+            })();
+            if let Err(e) = r { let _ = self.exec_spilling(&cleanup, SPILL_PLAN_MB); return Err(e) }
+            let only = |t: &str| format!("(SELECT * FROM {} WHERE ({kl}) IN (SELECT {kl} FROM {}))", qi(t), qi(&tk));
+            from_a = only(a); from_b = only(b);
+        }
         let differs = if others.is_empty() { "false".into() } else { others.iter().map(|c| format!("x.{q} IS DISTINCT FROM y.{q}", q = qi(c))).collect::<Vec<_>>().join(" OR ") };
-        self.query_trusted(&format!("SELECT * FROM (SELECT {} FROM {} x FULL OUTER JOIN {} y ON {on} WHERE x.{k0} IS NULL OR y.{k0} IS NULL OR {differs}) ORDER BY {}",
-            sel.join(", "), qi(a), qi(b), keys.iter().map(|k| qi(k)).collect::<Vec<_>>().join(", ")))
+        let q = format!("SELECT * FROM (SELECT {} FROM {from_a} x FULL OUTER JOIN {from_b} y ON {on} WHERE x.{k0} IS NULL OR y.{k0} IS NULL OR {differs}) ORDER BY {}",
+            sel.join(", "), keys.iter().map(|k| format!("TRY_CAST({q} AS DOUBLE) NULLS LAST, {q}", q = qi(k))).collect::<Vec<_>>().join(", "));
+        let res = if big { self.query_trusted_spilling(&q, SPILL_PLAN_MB) } else { self.query_trusted(&q) };
+        if big { let _ = self.exec_spilling(&cleanup, SPILL_PLAN_MB); }
+        res
     }
 }

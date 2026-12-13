@@ -133,3 +133,80 @@ fn count_distinct_ignores_empty_and_pivot_accepts_new_aggregates() {
     assert_eq!(all(&r), rows(&[&["a", "1", "1"], &["b", "1", "1"]]));
     assert!(db.group_by("t", &["k"], &[(Agg::Median, "*")]).is_err(), "* only for count");
 }
+
+/// Numeric keys come out in numeric order (2 before 10), not as text (10 before 2); text keys follow the numbers.
+#[test]
+fn diff_orders_numeric_keys_numerically() {
+    let db = Db::new().unwrap();
+    db.register("a", &mem("id,v\n10,x\n2,x\n1,x\nabc,x\n"), None).unwrap();
+    db.register("b", &mem("id,v\n"), None).unwrap();
+    let ids: Vec<_> = all(&db.diff("a", "b", &["id"]).unwrap()).into_iter().map(|r| r[1].clone()).collect();
+    assert_eq!(ids, vec![s("1"), s("2"), s("10"), s("abc")]);
+}
+
+// ---- spilling plans for big tables (forced on small files through the test hook) ----
+fn on_disk(csv: &str) -> (tempfile::TempDir, Db) {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("t.csv");
+    std::fs::write(&p, csv).unwrap();
+    let t = Table::open(&p, &opts()).unwrap();
+    let db = Db::new().unwrap();
+    assert_eq!(db.register("t", &t, Some(&p)).unwrap(), LoadPath::ReadCsv);
+    (d, db)
+}
+
+#[test]
+fn big_median_group_by_equals_the_plain_plan() {
+    let mut csv = String::from("g,h,v,w\n");
+    for i in 0..300 { csv.push_str(&format!("{},{},{},{}\n", ["a", "b", "", "c"][i % 4], i % 2, if i % 7 == 0 { String::new() } else { ((i * 37) % 101).to_string() }, if i % 4 == 3 { "x".to_string() } else { i.to_string() })); }
+    let (_d, db) = on_disk(&csv);
+    for (keys, aggs) in [
+        (vec!["g"], vec![(Agg::Count, "*"), (Agg::Median, "v"), (Agg::Sum, "w"), (Agg::Median, "w")]),
+        (vec!["g", "h"], vec![(Agg::Median, "v")]),
+        (vec![], vec![(Agg::Median, "v"), (Agg::Count, "*")]),
+        (vec![], vec![(Agg::Median, "g")]),
+    ] {
+        db.set_big_table_bytes(u64::MAX);
+        let plain = db.group_by("t", &keys, &aggs).unwrap();
+        db.set_big_table_bytes(0);
+        let big = db.group_by("t", &keys, &aggs).unwrap();
+        assert_eq!(plain.columns(), big.columns());
+        assert_eq!(all(&plain), all(&big), "{keys:?} {aggs:?}");
+    }
+}
+
+#[test]
+fn big_diff_equals_the_plain_plan_and_still_rejects_duplicate_keys() {
+    let a = "id,x,y\n1,a,b\n2,c,d\n3,e,f\n4,,g\n";
+    let b = "id,x,y\n1,a,b\n2,c,D\n4,,g\n5,z,z\n";
+    let (_d1, db) = on_disk(a);
+    let (_d2, db2) = on_disk(b);
+    let _ = db2;
+    let dir = tempfile::tempdir().unwrap();
+    let pb = dir.path().join("b.csv");
+    std::fs::write(&pb, b).unwrap();
+    let tb = Table::open(&pb, &opts()).unwrap();
+    db.register("b", &tb, Some(&pb)).unwrap();
+    db.set_big_table_bytes(u64::MAX);
+    let plain = db.diff("t", "b", &["id"]).unwrap();
+    db.set_big_table_bytes(0);
+    let big = db.diff("t", "b", &["id"]).unwrap();
+    assert_eq!(plain.columns(), big.columns());
+    assert_eq!(all(&plain), all(&big));
+    assert_eq!(big.total_rows(), 3); // 2 changed, 3 removed, 5 added
+    let dup = dir.path().join("d.csv");
+    std::fs::write(&dup, "id,x,y\n1,a,b\n1,c,d\n").unwrap();
+    let td = Table::open(&dup, &opts()).unwrap();
+    db.register("d", &td, Some(&dup)).unwrap();
+    assert!(matches!(db.diff("d", "b", &["id"]), Err(QueryError::DuplicateKey { .. })));
+}
+
+/// DuckDB 2.0.1 pushed a shared TRY_CAST into read_csv as a strict type and failed on the first non-numeric cell (common_subexpressions).
+#[test]
+fn two_numeric_aggregates_of_a_text_column_survive_a_non_numeric_cell() {
+    let (_d, db) = on_disk("g,w\na,1\nb,x\nc,3\n");
+    let r = db.query("SELECT g, sum(TRY_CAST(w AS DOUBLE)) s, avg(TRY_CAST(w AS DOUBLE)) a FROM t GROUP BY g ORDER BY g").unwrap();
+    assert_eq!(all(&r), rows(&[&["a", "1.0", "1.0"], &["c", "3.0", "3.0"]]).into_iter().take(1).chain([vec![s("b"), None, None], vec![s("c"), s("3.0"), s("3.0")]]).collect::<Vec<_>>());
+    let g = db.group_by("t", &[], &[(Agg::Sum, "w"), (Agg::Avg, "w")]).unwrap();
+    assert_eq!(all(&g), rows(&[&["4.0", "2.0"]]));
+}

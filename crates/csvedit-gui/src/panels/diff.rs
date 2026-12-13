@@ -15,13 +15,13 @@ pub enum DiffError { NoKey, UnknownKey(String), ColumnsDiffer, DuplicateKey { si
 impl std::fmt::Display for DiffError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DiffError::NoKey => write!(f, "pick at least one key column"),
-            DiffError::UnknownKey(k) => write!(f, "key column {k} is not in both files"),
-            DiffError::ColumnsDiffer => write!(f, "the two files do not have the same columns"),
-            DiffError::DuplicateKey { side, key } => write!(f, "file {} has the key {key} more than once", if *side == Side::A { "A" } else { "B" }),
-            DiffError::ReadOnly(s) => write!(f, "file {} has parse errors: fix it first", if *s == Side::A { "A" } else { "B" }),
-            DiffError::TooLarge { rows, limit } => write!(f, "{rows} rows is above the in-memory limit of {limit}: use the DuckDB (SQL) engine for this pair"),
-            DiffError::Cancelled => write!(f, "cancelled"),
+            DiffError::NoKey => write!(f, "{}", tp("diff.err.nokey")),
+            DiffError::UnknownKey(k) => write!(f, "{}", tf("diff.err.unknown_key", &[("k", k.clone())])),
+            DiffError::ColumnsDiffer => write!(f, "{}", tp("diff.err.columns")),
+            DiffError::DuplicateKey { side, key } => write!(f, "{}", tf("diff.err.duplicate", &[("s", if *side == Side::A { "A" } else { "B" }.into()), ("k", key.clone())])),
+            DiffError::ReadOnly(s) => write!(f, "{}", tf("diff.err.read_only", &[("s", if *s == Side::A { "A" } else { "B" }.into())])),
+            DiffError::TooLarge { rows, limit } => write!(f, "{}", tf("diff.err.too_large", &[("rows", rows.to_string()), ("limit", limit.to_string())])),
+            DiffError::Cancelled => write!(f, "{}", tp("diff.err.cancelled")),
         }
     }
 }
@@ -219,6 +219,10 @@ impl Default for DiffPanel { fn default() -> Self { DiffPanel::new() } }
 impl DiffPanel {
     pub fn new() -> DiffPanel { DiffPanel { second: None, opening: None, key_pick: vec![], key_for: vec![], run: None, view: None, err: None, cur: None, join: JoinMode::Inner, show_join: false, version: None, stale: false, sql_job: None } }
 }
+/// Which of the `new` columns are picked as keys, carrying over the picks of the `old` list by column name.
+pub fn carry_keys(old: &[String], picked: &[bool], new: &[String]) -> Vec<bool> {
+    new.iter().map(|n| old.iter().position(|o| o == n).is_some_and(|i| picked.get(i).copied().unwrap_or(false))).collect()
+}
 fn status_label(s: Status) -> (&'static str, &'static str) { match s { Status::Added => ("+", "diff.added"), Status::Removed => ("−", "diff.removed"), Status::Changed => ("~", "diff.changed") } }
 impl Panel for DiffPanel {
     fn id(&self) -> &'static str { "diff" }
@@ -243,7 +247,9 @@ impl Panel for DiffPanel {
         if self.view.is_some() && self.version.is_some_and(|v| v != doc.data_version) { self.stale = true }
         ui.horizontal(|ui| {
             ui.label(tp("diff.second"));
-            ui.label(RichText::new(self.second.as_ref().map_or(tp("diff.none").to_string(), |(p, _)| p.display().to_string())).monospace());
+            let name = self.second.as_ref().map_or(tp("diff.none").to_string(), |(p, _)| p.file_name().map_or(p.display().to_string(), |n| n.to_string_lossy().into_owned()));
+            let r = ui.label(RichText::new(name).monospace());
+            if let Some((p, _)) = &self.second { r.on_hover_text(p.display().to_string()); }
             if ui.add_enabled(self.opening.is_none(), egui::Button::new(tp("diff.pick"))).clicked() {
                 // CSVEDIT_PICK_FILE: test / screenshot hook that stands in for the native picker (scripted runs cannot click it)
                 if let Some(path) = std::env::var_os("CSVEDIT_PICK_FILE").map(std::path::PathBuf::from).or_else(|| rfd::FileDialog::new().pick_file()) {
@@ -261,7 +267,7 @@ impl Panel for DiffPanel {
         let a_names = doc.table().header_names();
         let b_names = b.header_names();
         let common: Vec<String> = a_names.iter().filter(|n| b_names.contains(n)).cloned().collect();
-        if self.key_for != common { self.key_for = common.clone(); self.key_pick = vec![false; common.len()] }
+        if self.key_for != common { self.key_pick = carry_keys(&self.key_for, &self.key_pick, &common); self.key_for = common.clone() }
         ui.label(tp("diff.keys"));
         ui.horizontal_wrapped(|ui| { for (i, n) in common.iter().enumerate() { crate::theme::check(ui, &mut self.key_pick[i], n); } });
         let keys: Vec<String> = common.iter().enumerate().filter(|(i, _)| self.key_pick[*i]).map(|(_, n)| n.clone()).collect();

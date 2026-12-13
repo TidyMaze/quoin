@@ -110,3 +110,25 @@ fn the_differences_export_as_a_strict_csv_for_a_new_tab() {
     assert!(!t.is_read_only());
     assert_eq!(t.get(1, 1), "a,b");
 }
+
+/// The UI is French: every refusal text is French (the "DuckDB" name stays), none is the old English sentence.
+#[test]
+fn diff_errors_are_french() {
+    for (e, word) in [(DiffError::NoKey, "clé"), (DiffError::UnknownKey("zz".into()), "clé"), (DiffError::ColumnsDiffer, "colonnes"),
+        (DiffError::DuplicateKey { side: Side::A, key: "1".into() }, "plusieurs fois"), (DiffError::ReadOnly(Side::B), "erreurs"),
+        (DiffError::TooLarge { rows: 2_920_000, limit: 2_000_000 }, "lignes"), (DiffError::Cancelled, "annulé")] {
+        let t = e.to_string();
+        assert!(t.contains(word), "{e:?} -> {t}");
+        assert!(!t.contains(" is ") && !t.contains("rows") && !t.contains("pick "), "{t}");
+    }
+    assert!(DiffError::TooLarge { rows: 2_920_000, limit: 2_000_000 }.to_string().contains("DuckDB"));
+}
+
+/// Switching to another tab (e.g. the SQL result tab) changes the column list: the keys already picked stay picked when the column is still there.
+#[test]
+fn picked_keys_survive_a_change_of_column_list() {
+    let old = keys(&["id", "name", "amount"]);
+    assert_eq!(carry_keys(&old, &[true, false, true], &keys(&["id", "amount"])), vec![true, true]);
+    assert_eq!(carry_keys(&old, &[true, false, true], &keys(&["id", "zz"])), vec![true, false]);
+    assert_eq!(carry_keys(&[], &[], &keys(&["id"])), vec![false]);
+}

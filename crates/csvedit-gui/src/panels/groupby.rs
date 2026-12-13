@@ -529,6 +529,7 @@ impl Panel for GroupByPanel {
                 });
             }
             Some(Err(e)) => { ui.colored_label(p.error, friendly_error(e)); }
+            None if self.job.is_some() => {} // the spinner above says it is running
             None => { ui.label(RichText::new(tp("groupby.empty")).color(p.dim)); }
         }
         ev

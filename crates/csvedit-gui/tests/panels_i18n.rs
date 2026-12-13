@@ -19,3 +19,28 @@ fn every_panel_string_id_is_translated() {
     missing.dedup();
     assert!(missing.is_empty(), "no French text for: {missing:#?}");
 }
+
+/// A user-facing sentence written straight into an error `Display` (`write!(f, "two words ...")`) bypasses `tp()`, so the first test cannot see it
+/// (the English "rows is above the in-memory limit" reached the French UI that way). Panel sources must build such texts with tp/tf.
+fn english_display_literals(src: &str) -> Vec<String> {
+    let re = regex::Regex::new(r#"write!\(f, "([^"{}]*[a-z]+ [a-z]+[^"]*)""#).unwrap();
+    re.captures_iter(src).map(|c| c[1].to_string()).collect()
+}
+
+#[test]
+fn the_scan_flags_a_literal_sentence_in_a_display() {
+    assert_eq!(english_display_literals(r#"x => write!(f, "pick at least one key column"),"#), vec!["pick at least one key column"]);
+    assert!(english_display_literals(r#"x => write!(f, "{}", tp("diff.err.nokey")),"#).is_empty());
+}
+
+#[test]
+fn no_panel_display_writes_a_literal_sentence() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/panels");
+    let mut bad = vec![];
+    for f in std::fs::read_dir(&dir).unwrap() {
+        let p = f.unwrap().path();
+        if p.extension().is_none_or(|e| e != "rs") { continue }
+        for t in english_display_literals(&std::fs::read_to_string(&p).unwrap()) { bad.push(format!("{}: {t}", p.file_name().unwrap().to_string_lossy())) }
+    }
+    assert!(bad.is_empty(), "untranslated Display texts: {bad:#?}");
+}
