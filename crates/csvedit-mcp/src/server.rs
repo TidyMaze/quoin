@@ -290,6 +290,7 @@ struct CompleteCellArgs { tab: String, column: String, /// Text typed so far.
 struct CompleteSqlArgs { sql: String, /// Byte offset of the cursor (default: end of the text).
     cursor: Option<usize>, limit: Option<usize> }
 #[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)] // an old client sending the removed `vim` setting gets "unknown field `vim`"
 struct SetSettingsArgs {
     /// dark or light.
     theme: Option<String>,
