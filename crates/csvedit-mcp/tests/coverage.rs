@@ -49,6 +49,7 @@ fn table() -> BTreeMap<String, C> {
     for a in ["move_up", "move_down", "move_left", "move_right", "extend_up", "extend_down", "extend_left", "extend_right", "page_up", "page_down", "row_start", "row_end", "first_row", "last_row", "select_all"] {
         put(&format!("action:{a}"), Not("cursor / selection: UI state; the agent addresses cells by row and column (read_range, set_block, fill)"));
     }
+    put("action:panel_types", Tool("set_column_settings")); put("action:panel_stats", Tool("column_stats")); put("action:panel_groupby", Tool("group_by")); put("action:panel_diff", Tool("diff_files"));
     put("action:panel_replace", Edit("replace")); put("action:panel_export", Tool("export")); put("action:panel_settings", Tool("set_settings"));
     put("action:edit", Edit("set_cell")); put("action:escape", Not("UI: closes a popup / cancels an edit; proposals are never applied until apply_edits"));
     put("action:delete", Edit("fill")); put("action:copy", Tool("read_range")); put("action:cut", Edit("fill"));

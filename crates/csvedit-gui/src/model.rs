@@ -108,7 +108,10 @@ pub struct Doc {
     status: String,
     stamp: Option<(SystemTime, u64)>,
     last_search: Option<(String, bool)>,
+    /// Bumped by every change (edits, and rows appended by the background index): caches key on it.
     pub version: u64,
+    /// Bumped only when the data itself changes (edits, sort, dialect), not when the index appends rows: stale-result checks key on it.
+    pub data_version: u64,
     pub scroll_y: f64,
     pub scroll_x: f32,
     pub reveal: bool,
@@ -134,7 +137,7 @@ impl Doc {
         let n = table.ncols();
         let stamp = path.as_deref().and_then(stamp_of);
         let mut d = Doc { table: Arc::new(RwLock::new(table)), job: None, pending_key: None, view_dirty: false, view_cache: (), path, opts: OpenOptions::default(), cur: (0, 0), anchor: (0, 0), edit: None, filter: None, view: None,
-            cols: ColView::new(n), status: String::new(), stamp, last_search: None, version: 0, scroll_y: 0.0, scroll_x: 0.0, reveal: false, cmp: None, cmp_nav: false, cmp_last: String::new(), agent_write: false, agent_busy: false };
+            cols: ColView::new(n), status: String::new(), stamp, last_search: None, version: 0, data_version: 0, scroll_y: 0.0, scroll_x: 0.0, reveal: false, cmp: None, cmp_nav: false, cmp_last: String::new(), agent_write: false, agent_busy: false };
         d.apply_sidecar();
         d
     }
@@ -371,7 +374,7 @@ impl Doc {
         let _ = self.tw().set_value(tr, tc, v);
         self.touch();
     }
-    fn touch(&mut self) { self.version += 1 }
+    fn touch(&mut self) { self.version += 1; self.data_version += 1 }
     /// The table was changed behind the grid's back (an agent edit or save): refresh views, clamp the cursor, drop a stale edit, accept the disk state.
     pub fn external_touch(&mut self) { self.edit = None; self.cmp = None; self.after_rows(); self.acknowledge_disk() }
 
@@ -717,7 +720,7 @@ impl Doc {
         if !self.tr().is_indexing() { return false }
         let changed = self.tw().poll();
         if self.tr().ncols() != self.cols.ntable { self.reset_cols() }
-        if changed { self.touch() }
+        if changed { self.version += 1 }
         changed
     }
     /// Cell text for painting, bounded (never decodes a huge field).

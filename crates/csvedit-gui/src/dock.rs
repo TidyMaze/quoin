@@ -24,7 +24,7 @@ impl Dock {
                 let bottom = self.state.iter_all_tabs().find(|(_, x)| !matches!(x, DockTab::Grid | DockTab::Ai)).map(|(p, _)| p);
                 match bottom {
                     Some(p) => { self.state.set_focused_node_and_surface(p.node_path()); self.state.push_to_focused_leaf(t) }
-                    None => { self.state.main_surface_mut().split_below(NodeIndex::root(), 0.68, vec![t]); }
+                    None => { self.state.main_surface_mut().split_below(NodeIndex::root(), 0.5, vec![t]); }
                 }
             }
         }

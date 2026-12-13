@@ -234,3 +234,13 @@ fn disk_change_detection_and_reload() {
     d.save().unwrap(); // own save is not a conflict
     assert_eq!(d.check_disk(), DiskState::Same);
 }
+
+#[test]
+fn data_version_moves_on_edits_only() {
+    let mut d = doc();
+    let (v0, g0) = (d.data_version, d.version);
+    assert!(!d.poll_index()); // nothing to pull: neither counter moves
+    assert_eq!((d.data_version, d.version), (v0, g0));
+    d.set_cell(0, 1, "zed");
+    assert!(d.data_version > v0 && d.version > g0);
+}

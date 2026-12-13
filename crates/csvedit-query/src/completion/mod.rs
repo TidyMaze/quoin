@@ -27,11 +27,14 @@ pub struct TableInfo { pub name: String, pub columns: Vec<ColInfo>, /// Some(rea
     pub invalid: Option<String> }
 impl TableInfo {
     /// From an open table: types from our `column_stats`, top values from the first `sample_rows` rows (columns with at most `max_distinct` values).
-    pub fn from_table(name: &str, t: &Table, sample_rows: usize) -> TableInfo {
+    pub fn from_table(name: &str, t: &Table, sample_rows: usize) -> TableInfo { Self::build(name, t, sample_rows, None) }
+    /// Same, but the types come from the first `sample_rows` rows only: O(sample), safe on a 10 GB table (`from_table` scans the whole file).
+    pub fn from_table_sampled(name: &str, t: &Table, sample_rows: usize) -> TableInfo { Self::build(name, t, sample_rows, Some(sample_rows)) }
+    fn build(name: &str, t: &Table, sample_rows: usize, type_rows: Option<usize>) -> TableInfo {
         if t.is_read_only() {
             return TableInfo { name: name.into(), columns: vec![], invalid: Some(format!("{} erreurs strictes", t.error_count())) };
         }
-        let stats = t.column_stats();
+        let stats = match type_rows { Some(n) => t.column_stats_limit(n).0, None => t.column_stats() };
         let names = t.header_names();
         let h = t.header_rows();
         let end = t.nrows().min(h + sample_rows);

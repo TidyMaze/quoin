@@ -280,7 +280,7 @@ impl Panel for DiffPanel {
             if self.sql_job.is_some() { ui.spinner(); }
             ui.checkbox(&mut self.show_join, tp("diff.join"));
         });
-        if let Some(e) = &self.err { ui.colored_label(p.error, e); }
+        if let Some(e) = &self.err { ui.colored_label(p.error, super::groupby::friendly_error(e)); }
         if self.show_join {
             ui.horizontal(|ui| { for (m, k) in [(JoinMode::Inner, "diff.join.inner"), (JoinMode::Left, "diff.join.left"), (JoinMode::Full, "diff.join.full")] { ui.selectable_value(&mut self.join, m, tp(k)); } });
             let j = JoinSpec { a: "A".into(), b: "B".into(), keys: keys.clone(), kind: self.join };

@@ -581,7 +581,7 @@ impl App {
                 }
             }
             DockTab::Panel(id) => {
-                let ev = self.registry.show(id, ui, &pal, self.ws.docs.get_mut(active));
+                let ev = egui::ScrollArea::vertical().id_salt(("panel_scroll", id)).auto_shrink([false, false]).show(ui, |ui| self.registry.show(id, ui, &pal, self.ws.docs.get_mut(active))).inner;
                 for e in ev {
                     use crate::panels::PanelEvent as E;
                     match e {
@@ -826,6 +826,10 @@ impl eframe::App for App {
             "aipreview" => { let i = self.ws.active; if let (Some((p, _)), Some(d)) = (self.ai.as_mut(), self.ws.docs.get(i)) { p.demo_preview(d) } }
             #[cfg(feature = "ai")]
             "aisend" => { if let Some((p, _)) = self.ai.as_mut() { p.demo_send() } }
+            "scroll" => { let v: Vec<f32> = arg.split(',').filter_map(|s| s.parse().ok()).collect(); if let [x, y, dy] = v[..] {
+                raw.events.push(egui::Event::PointerMoved(egui::pos2(x, y)));
+                raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, dy), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Wheel, modifiers: egui::Modifiers::NONE });
+            } }
             "panel" => { self.registry.open(arg); }
             #[cfg(feature = "ai")]
             "aipanel" => { if let Some((_, open)) = self.ai.as_mut() { *open = true } }

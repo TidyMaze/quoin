@@ -107,3 +107,5 @@
 21:41 query: dev links system DuckDB 2.0.1 (.cargo/config.toml env), feature duckdb-bundled for release; sql build 1m04 no C++ compile, otool shows libduckdb.dylib, query/export/cli suites green
 21:42 | mcp: default=[sql] flipped; coverage maps query:set_overlay_long_range | red: seen | green: control 57 + mcp (sql on)
 21:48 gui2: sql paths run for real on DuckDB (system 2.0.1): tests/panels_sql.rs 9 tests, 200mb run in tests/panels_sql_big.rs (ignored) | red: 1 wrong assertion of mine (column order, empty value sorts first); sql_diff_to_csv/sql_join_to_csv tests written before the functions (compile red) | green: panels_sql 9/9 first real run of run_preview, write_result, preview_pivot (totals 29.0 = group sum, Top 50 + Autres with 60 values), write_pivot, Parquet selection/view, sql diff and join: no code fix needed; wired DiffPanel "Comparer avec DuckDB" and join "Exécuter vers un onglet"
+21:54 query: TableInfo::from_table_sampled (types via column_stats_limit) + test
+21:55 | mcp coverage: gui panel_types/stats/groupby/diff mapped | red: seen (reported by query) | green: coverage 2

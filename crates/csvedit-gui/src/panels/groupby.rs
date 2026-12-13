@@ -338,6 +338,12 @@ impl GroupByPanel {
     pub fn builder(&self) -> Option<&Builder> { self.b.as_ref() }
 }
 
+/// The engine's out-of-memory error says "SET threads"; the owner needs what to do in the panel's own terms.
+pub fn friendly_error(e: &str) -> String {
+    if e.contains("max_temp_directory_size") { return "Espace disque temporaire insuffisant pour cette opération : elle déborde sur disque au-delà de la limite. Réduisez le fichier (filtre) ou choisissez une opération plus légère.".into() }
+    if e.contains("Out of Memory") { "Mémoire insuffisante pour cette opération sur un fichier de cette taille (la médiane et les valeurs distinctes ne passent pas sur disque) : retirez cette mesure ou filtrez d'abord le fichier.".into() } else { e.to_string() }
+}
+
 /// Run the statement (feature `sql`): the table is registered under its name in a private DuckDB and the first 100 rows come back.
 #[cfg(feature = "sql")]
 pub fn run_preview(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, name: String, sql: String) -> Result<PreviewRows, String> {
@@ -521,7 +527,7 @@ impl Panel for GroupByPanel {
                     });
                 });
             }
-            Some(Err(e)) => { ui.colored_label(p.error, e); }
+            Some(Err(e)) => { ui.colored_label(p.error, friendly_error(e)); }
             None => { ui.label(RichText::new(tp("groupby.empty")).color(p.dim)); }
         }
         ev

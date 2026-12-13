@@ -259,3 +259,18 @@ fn pivot_values_are_limited_to_three_and_must_be_valid() {
     assert!(validate_pivot_values(&ok, &[m(AggKind::Sum, "country")], &c).is_err(), "sum of a text column is not offered");
     assert!(validate_pivot_values(&ok, &[ok.value.clone()], &c).is_err(), "the same measure twice would make two identical columns");
 }
+
+#[test]
+fn an_out_of_memory_error_from_the_engine_is_explained_not_dumped() {
+    let raw = "Out of Memory Error: could not allocate block of size 32.0 MiB (552.2 MiB/572.2 MiB used)\n\nPossible solutions:\n* Reducing the number of threads";
+    let m = friendly_error(raw);
+    assert!(m.starts_with("Mémoire insuffisante"), "{m}");
+    assert!(!m.contains("Possible solutions"), "the engine's advice about SET threads is not for the owner");
+    assert_eq!(friendly_error("Parser Error: syntax error at or near \"x\""), "Parser Error: syntax error at or near \"x\"", "other errors pass through unchanged");
+}
+
+#[test]
+fn a_spill_limit_error_names_the_temporary_disk_space() {
+    let m = friendly_error("Out of Memory Error: failed to offload data block of size 256.0 KiB (3.8 GiB/3.8 GiB used).\nThis limit was set by the 'max_temp_directory_size' setting.");
+    assert!(m.contains("disque") && !m.contains("max_temp_directory_size"), "{m}");
+}

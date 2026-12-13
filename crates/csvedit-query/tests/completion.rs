@@ -241,3 +241,14 @@ fn diag(s: &str) -> Vec<Diagnostic> { engine(false).diagnose(s) }
     let budget = if cfg!(debug_assertions) { 60 } else { 5 };
     assert!(worst.as_millis() < budget, "worst {worst:?}");
 }
+
+#[test]
+fn from_table_sampled_types_and_values_from_the_head_only() {
+    let mut csv = String::from("id,name\n");
+    for i in 0..200 { if i < 50 { csv.push_str(&format!("{},n{}\n", i, i % 3)) } else { csv.push_str(&format!("x{},n{}\n", i, i % 3)) } }
+    let t = csvedit_core::Table::from_bytes(csv.into_bytes(), &csvedit_core::OpenOptions { delimiter: Some(b','), ..Default::default() }).unwrap();
+    let full = csvedit_query::completion::TableInfo::from_table("t", &t, 50);
+    let samp = csvedit_query::completion::TableInfo::from_table_sampled("t", &t, 50);
+    assert_ne!(full.columns[0].ty, samp.columns[0].ty, "full scan sees 'oops', the sample does not");
+    assert_eq!(samp.columns[1].top_values.len(), 3);
+}

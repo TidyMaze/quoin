@@ -173,3 +173,17 @@ Not measured: unique-key declare (gui measured it: 64 s), group-by / pivot / SQL
 | SQL diff of the file with itself (key id) | 1.71 s | header only, no differences |
 | SQL inner join of the file with itself (key id) | 5.37 s | 384 MB CSV written |
 Not measured: the same on 10gb.csv. RSS is above 1 GB only through the two mapped files (footprint 700 MB); repeat alone before relying on it.
+
+## 2026-12-13T21:59Z gui2 'sql ops alone, max RSS per operation' load1 6.3-8.2 (LOADED if > 3), 1 run each, one operation per process (/usr/bin/time -l, QUOIN_OP=...), tests/panels_sql_big.rs
+Earlier 1196 MB on 200mb.csv was all operations in ONE process (RSS never shrinks; two mapped tables). Alone:
+| operation | 200mb.csv time / max RSS | 10gb.csv time / max RSS |
+|---|---|---|
+| open + index only | - / 50 MB | - / 38 MB |
+| group-by preview (count + median) | 0.26 s / 139 MB | Out of Memory error at the engine's 572 MB limit (median is not spillable) / 430 MB |
+| pivot preview (2 values, totals) | 0.99 s / 285 MB | 142.7 s / 275 MB |
+| pivot to CSV | 0.93 s / 258 MB | 81.1 s / 259 MB |
+| Parquet, 1 M-row selection | 0.56 s / 411 MB | 1.50 s / 339 MB |
+| Parquet, whole file | 0.51 s / 274 MB | 49.9 s / 573 MB (1.95 GB written) |
+| SQL diff vs itself (key id) | 1.55 s / 717 MB | Out of Memory error at 572 MB engine limit / 854 MB |
+| SQL join vs itself | 3.63 s / 750 MB | error: spill hit max_temp_directory_size 3.8 GiB / 601 MB |
+Every operation alone stays under 1 GB RSS on both files (highest: diff on 10gb, 854 MB, headroom 146 MB, no app around it). The 10gb group-by-with-median, diff and join stop with an engine error that the panels now translate ("Mémoire insuffisante...", "Espace disque temporaire insuffisant..."); they do not complete on 142 M rows. Not measured: the app's own baseline added to these.
