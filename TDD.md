@@ -122,3 +122,6 @@
 23:15 gui T23 vim removed: keymap vim_is_gone_old_configs_still_load red then green; default features now sql; Affichage screenshot only for menu
 23:15 | mcp: gui dropped Config.vim; coverage green again | red: coverage config:vim (seen) | green: control 58+4, mcp coverage 2, e2e 8
 23:15 | indexing note on replace/diff/groupby; apply and compare refused while indexing; hist max caption | red: panels_indexing compile-red | green: panels_indexing 2, replace 21, diff 10, groupby 30, stale 2, ui 5, sql 9
+23:17 gui T03 stats summary+histogram side by side (gui2 layout), owner screenshot taken; screenshot-only, no new test by me
+23:18 gui theme: inactive widget outline 3:1 test panels_contrast red then green (visuals inactive.bg_stroke = border)
+23:21 gui histogram 200mb: measured, no app bug (stats 0.37 s + hist 0.07 s); 35 s was the script's blocking sleep; bench test two_hundred_mb_histogram_vs_scan added

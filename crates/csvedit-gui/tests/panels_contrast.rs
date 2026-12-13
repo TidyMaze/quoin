@@ -37,3 +37,19 @@ fn histogram_bars_reach_3_on_the_plot_background_and_on_the_panel() {
     }
     assert!(bad.is_empty(), "contrast failures: {bad:#?}");
 }
+
+/// Unchecked checkboxes and secondary buttons draw their box / frame with `widgets.inactive` (fill + bg_stroke): the outline must be a visible
+/// 1 px line at 3:1 against the panel and the window, otherwise they vanish (seen on the dark theme).
+#[test]
+fn inactive_widget_outline_is_visible_at_3_to_1_in_both_themes() {
+    let mut bad = vec![];
+    for (tn, t) in [("dark", Theme::Dark), ("light", Theme::Light)] {
+        let v = Palette::visuals(t);
+        let s = v.widgets.inactive.bg_stroke;
+        if s.width < 1.0 { bad.push(format!("{tn}: inactive bg_stroke width {}", s.width)); continue }
+        for (bname, b) in [("panel", v.panel_fill), ("window", v.window_fill)] {
+            let r = ratio(s.color, b); if r < 3.0 { bad.push(format!("{tn} outline on {bname}: {r:.2}")) }
+        }
+    }
+    assert!(bad.is_empty(), "outline failures: {bad:#?}");
+}

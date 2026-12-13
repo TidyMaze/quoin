@@ -41,6 +41,8 @@ impl Palette {
         v.selection.bg_fill = p.sel_fill; v.selection.stroke.color = p.accent;
         v.widgets.inactive.bg_fill = p.bg_raised; v.widgets.hovered.bg_fill = p.bg_hover; v.widgets.hovered.weak_bg_fill = p.bg_hover;
         v.widgets.inactive.weak_bg_fill = p.bg_raised;
+        // Unchecked checkbox boxes and secondary buttons are drawn with the inactive fill + bg_stroke: give them a 1 px border outline (3:1).
+        v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, p.border);
         v
     }
 }

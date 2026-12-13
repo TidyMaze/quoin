@@ -82,3 +82,20 @@ fn ten_gb_panel_operations() {
     let e = diff_tables(&g, &g, &["id".to_string()], &DiffOpts::default(), &AtomicBool::new(false), &mut |_, _| {}).unwrap_err();
     println!("diff 10gb vs itself: {:.3} s -> {e}", t0.elapsed().as_secs_f64());
 }
+
+/// Where the time goes before the histogram shows on 200mb.csv: the full column scan (the histogram waits for it) versus the sampled histogram.
+#[test]
+#[ignore]
+fn two_hundred_mb_histogram_vs_scan() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../qa/data/200mb.csv");
+    let mut t = Table::open_lazy(&path, &OpenOptions { delimiter: Some(b','), ..Default::default() }).unwrap();
+    t.wait_indexed();
+    let spec = csvedit_core::TypeSpec::auto(csvedit_core::ColType::Float);
+    let t0 = Instant::now();
+    let h = histogram(&t, 2, &spec, 40, None, 200_000, &AtomicBool::new(false)).unwrap();
+    println!("histogram sampled, no range: {:.3} s, n {}", t0.elapsed().as_secs_f64(), h.n);
+    let t0 = Instant::now();
+    let mut st = t.stats_state(2, Some(spec));
+    while !t.stats_step(&mut st, 100_000) {}
+    println!("full stats scan: {:.2} s", t0.elapsed().as_secs_f64());
+}
