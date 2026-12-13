@@ -822,8 +822,8 @@ impl eframe::App for App {
             "aipreview" => { let i = self.ws.active; if let (Some((p, _)), Some(d)) = (self.ai.as_mut(), self.ws.docs.get(i)) { p.demo_preview(d) } }
             #[cfg(feature = "ai")]
             "aisend" => { if let Some((p, _)) = self.ai.as_mut() { p.demo_send() } }
-            #[cfg(feature = "ai")]
             "panel" => { self.registry.open(arg); }
+            #[cfg(feature = "ai")]
             "aipanel" => { if let Some((_, open)) = self.ai.as_mut() { *open = true } }
             #[cfg(feature = "control")]
             "agentwrite" => { if let Some(d) = self.ws.cur() { d.agent_write = true } }

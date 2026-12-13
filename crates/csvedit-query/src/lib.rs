@@ -122,6 +122,7 @@ struct Inner {
     tables: Mutex<HashMap<String, (Vec<String>, LoadPath)>>,
     /// read_csv views: (CREATE VIEW text with `__SIZE__`, current max_line_size). A row longer than the size makes the view grow (x8, capped by the memory limit).
     views: Mutex<HashMap<String, (String, usize)>>,
+    long_range: AtomicUsize,
     next: AtomicUsize,
 }
 
@@ -138,7 +139,6 @@ impl Drop for Inner {
 
 /// Memory limit while a COPY (Parquet...) runs.
 const EXPORT_MEMORY_MB: usize = 400;
-const MAX_OVERLAY_RANGES: usize = 5000;
 const INITIAL_LINE: usize = 2 << 20;
 const NULLSTR: &str = "\u{1}csvedit-null\u{1}";
 
@@ -157,8 +157,11 @@ impl Db {
         conn.execute_batch(&format!(
             "SET memory_limit = '{mem}MB'; SET threads = {}; SET temp_directory = {}; SET max_temp_directory_size = '{max_temp}MB'; SET preserve_insertion_order = true;",
             limits.threads.max(1), lit(&limits.temp_dir.to_string_lossy())))?;
-        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default() })))
+        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), long_range: AtomicUsize::new(LONG_RANGE) })))
     }
+    /// Test hook: deleted ranges of at least `n` rows use the inline predicate (default 1 Mi rows).
+    #[doc(hidden)]
+    pub fn set_overlay_long_range(&self, n: usize) { self.0.long_range.store(n.max(2), Ordering::Relaxed) }
     pub fn limits(&self) -> &Limits { &self.0.limits }
     /// Current value of a DuckDB setting, as text.
     pub fn setting(&self, name: &str) -> Result<String> {
@@ -182,12 +185,13 @@ impl Db {
         let ddl = cols.iter().map(|c| format!("{} VARCHAR", qi(c))).collect::<Vec<_>>().join(", ");
         let kind: Option<String> = conn.query_row("SELECT table_type FROM information_schema.tables WHERE table_name = ?", [name], |r| r.get(0)).ok();
         match kind.as_deref() { Some("VIEW") => conn.execute_batch(&format!("DROP VIEW {}", qi(name)))?, Some(_) => conn.execute_batch(&format!("DROP TABLE {}", qi(name)))?, None => {} }
-        conn.execute_batch(&format!("DROP TABLE IF EXISTS {0}; DROP TABLE IF EXISTS {1}", qi(&format!("{name}__ov_edits")), qi(&format!("{name}__ov_new"))))?;
+        conn.execute_batch(&format!("DROP TABLE IF EXISTS {0}; DROP TABLE IF EXISTS {1}; DROP TABLE IF EXISTS {2}; DROP TABLE IF EXISTS {3}", qi(&format!("{name}__ov_edits")), qi(&format!("{name}__ov_new")), qi(&format!("{name}__ov_del")), qi(&format!("{name}__ov_ins"))))?;
         let d = table.dialect();
         let enc = table.encoding();
         let dirty = table.is_dirty();
         // an edited file-backed table is patched from core's overlay (edited/deleted/inserted rows), as long as it only has row-level edits
-        let ov = if dirty { overlay_of(table, cols.len()) } else { None };
+        let long = self.0.long_range.load(Ordering::Relaxed);
+        let ov = if dirty { overlay_of(table, cols.len(), long) } else { None };
         let fast = path.filter(|_| {
             (!dirty || ov.is_some()) && !table.is_lossy() && matches!(enc, csvedit_core::Encoding::Utf8 | csvedit_core::Encoding::Utf8Bom)
                 && table.ncols() > 1 /* blank line = 1 empty field for us, skipped by DuckDB */ && d.comment.is_none() && !d.tsv_escapes && table.allow().names().is_empty()
@@ -201,7 +205,7 @@ impl Db {
                 lit(&p.to_string_lossy()), lit(&(d.delim as char).to_string()), lit(&quote), lit(&escape), table.header_rows() == 1, lit(NULLSTR));
             let sql = match &ov {
                 None => format!("CREATE VIEW {} AS SELECT * FROM {scan}", qi(name)),
-                Some(ov) => ov.create_view(&conn, name, &cols, &scan, table.header_rows())?,
+                Some(ov) => ov.create_view(&conn, name, &cols, &scan, table.header_rows(), long)?,
             };
             let sql_now = sql.replace("__SIZE__", &size.to_string());
             conn.execute_batch(&sql_now)?; // a view: the file is streamed on every query, nothing is copied into RAM
@@ -476,26 +480,46 @@ fn date_expr(v: &str, f: &DateFmt, time: bool) -> String {
 }
 
 /// The row-level overlay of an edited file-backed table, when it can be applied to a `read_csv` scan of the source.
-struct Overlay { edits: Vec<(usize, Vec<String>)>, deleted: Vec<std::ops::Range<usize>>, new: Vec<Vec<String>> }
-fn overlay_of(t: &Table, ncols: usize) -> Option<Overlay> {
+struct Overlay {
+    edits: Vec<(usize, Vec<String>)>,
+    deleted: Vec<std::ops::Range<usize>>,
+    /// inserted rows with the file row they follow (`None` = before the first data row), in grid order; unsorted views only
+    anchored: Vec<(Option<usize>, Vec<String>)>,
+    /// inserted rows of a sorted view: no anchor, appended after the file rows
+    loose: Vec<Vec<String>>,
+}
+/// Deleted ranges at least this long are an inline predicate (a disjoint set has at most rows / LONG_RANGE of them); shorter ones go through a bucket hash join.
+const LONG_RANGE: usize = 1 << 20;
+const INLINE_RANGES: usize = 64;
+/// The OR-predicate shortcut (the test hook `set_overlay_long_range` turns it off so the map paths are exercised).
+fn inline_ok(n: usize, long: usize) -> bool { n <= INLINE_RANGES && long == LONG_RANGE }
+const MAX_LONG_RANGES: usize = 4000;
+fn overlay_of(t: &Table, ncols: usize, long: usize) -> Option<Overlay> {
     use csvedit_core::LayoutPiece;
     let lay = t.overlay_layout()?;
     let h = lay.header_rows;
     let edits: Vec<_> = t.overlay_edits()?.into_iter().filter(|(fr, _)| *fr >= h).collect();
     let deleted: Vec<_> = t.overlay_deleted().ok()?.into_iter().filter_map(|r| { let lo = r.start.max(h); (lo < r.end).then_some(lo..r.end) }).collect();
-    let new: Vec<Vec<String>> = lay.pieces.into_iter().filter_map(|p| match p { LayoutPiece::New(v) => Some(v), _ => None }).collect();
+    let sorted = lay.sorted.is_some();
+    let (mut anchored, mut loose) = (vec![], vec![]);
+    let mut last: Option<usize> = None;
+    for p in lay.pieces {
+        match p {
+            LayoutPiece::File { file_start, len } => if len > 0 && file_start + len > h { last = Some(file_start + len - 1) },
+            LayoutPiece::New(v) => if sorted { loose.push(v) } else { anchored.push((last.filter(|l| *l >= h), v)) },
+        }
+    }
+    if deleted.iter().filter(|r| r.end - r.start >= long).count() > MAX_LONG_RANGES { return None }
     // a column operation changes the width of the rows: not a row-level overlay
-    // inline predicate size: beyond this many deleted ranges the copy path is the safer choice
-    if deleted.len() > MAX_OVERLAY_RANGES { return None }
-    if edits.iter().any(|(_, v)| v.len() != ncols) || new.iter().any(|v| v.len() != ncols) { return None }
-    Some(Overlay { edits, deleted, new })
+    if edits.iter().any(|(_, v)| v.len() != ncols) || anchored.iter().any(|(_, v)| v.len() != ncols) || loose.iter().any(|v| v.len() != ncols) { return None }
+    Some(Overlay { edits, deleted, anchored, loose })
 }
 impl Overlay {
     /// Fills the small aux tables and returns the `CREATE VIEW` text (with `__SIZE__`).
-    fn create_view(&self, conn: &Connection, name: &str, cols: &[String], scan: &str, header_rows: usize) -> Result<String> {
+    fn create_view(&self, conn: &Connection, name: &str, cols: &[String], scan: &str, header_rows: usize, long: usize) -> Result<String> {
         let ddl = cols.iter().map(|c| format!("{} VARCHAR", qi(c))).collect::<Vec<_>>().join(", ");
-        let (te, tn) = (qi(&format!("{name}__ov_edits")), qi(&format!("{name}__ov_new")));
-        conn.execute_batch(&format!("CREATE TABLE {te}(__fr BIGINT, {ddl}); CREATE TABLE {tn}({ddl})"))?;
+        let (te, tn, tdel, tins) = (qi(&format!("{name}__ov_edits")), qi(&format!("{name}__ov_new")), qi(&format!("{name}__ov_del")), qi(&format!("{name}__ov_ins")));
+        conn.execute_batch(&format!("CREATE TABLE {te}(__fr BIGINT, {ddl}); CREATE TABLE {tn}({ddl}); CREATE TABLE {tdel}(bk BIGINT, lo BIGINT, hi BIGINT); CREATE TABLE {tins}(__anchor BIGINT, __k BIGINT, {ddl})"))?;
         {
             let mut ap = conn.appender(&format!("{name}__ov_edits"))?;
             for (fr, v) in &self.edits {
@@ -504,21 +528,62 @@ impl Overlay {
             }
             ap.flush()?;
             let mut ap = conn.appender(&format!("{name}__ov_new"))?;
-            for v in &self.new { ap.append_row(duckdb::appender_params_from_iter(v.iter().cloned()))?; }
+            for v in &self.loose { ap.append_row(duckdb::appender_params_from_iter(v.iter().cloned()))?; }
+            ap.flush()?;
+            let mut ap = conn.appender(&format!("{name}__ov_del"))?;
+            for r in self.deleted.iter().filter(|r| !inline_ok(self.deleted.len(), long) && r.end - r.start < long) {
+                // each short range overlaps at most two buckets
+                for bk in (r.start / long)..=((r.end - 1) / long) { ap.append_row([bk as i64, r.start as i64, r.end as i64])?; }
+            }
+            ap.flush()?;
+            let mut ap = conn.appender(&format!("{name}__ov_ins"))?;
+            for (k, (anchor, v)) in self.anchored.iter().enumerate().filter(|(_, (a, _))| a.is_some()) {
+                let row = [duckdb::types::Value::BigInt(anchor.unwrap() as i64), duckdb::types::Value::BigInt(k as i64)].into_iter().chain(v.iter().map(|c| duckdb::types::Value::Text(c.clone())));
+                ap.append_row(duckdb::appender_params_from_iter(row))?;
+            }
             ap.flush()?;
         }
-        let pick = cols.iter().map(|c| format!("CASE WHEN e.__fr IS NULL THEN b.{q} ELSE e.{q} END AS {q}", q = qi(c))).collect::<Vec<_>>().join(", ");
+        // NO JOIN: a hash join / anti join reorders rows between morsels (measured: order differs run to run). Instead each row looks itself up
+        // in constant MAPs built once from the small aux tables (uncorrelated scalar subqueries), which keeps scan order.
         // streaming row numbers: DuckDB keeps scan order with preserve_insertion_order (checked on 142 M rows), file row = rn + header_rows - 1
         let base = format!("SELECT row_number() OVER () + {} AS __fr, * FROM {scan}", header_rows as i64 - 1);
-        // deleted file rows as an inline predicate: a range join (NOT EXISTS ... >= lo AND < hi) makes DuckDB materialise the whole scan (measured 412 MB on 1 GB)
-        let del = if self.deleted.is_empty() { String::new() } else {
-            let singles: Vec<String> = self.deleted.iter().filter(|r| r.end == r.start + 1).map(|r| r.start.to_string()).collect();
-            let mut conds: Vec<String> = self.deleted.iter().filter(|r| r.end > r.start + 1).map(|r| format!("(b.__fr >= {} AND b.__fr < {})", r.start, r.end)).collect();
-            if !singles.is_empty() { conds.push(format!("b.__fr IN ({})", singles.join(", "))) }
-            format!(" WHERE NOT ({})", conds.join(" OR "))
-        };
-        let patched = format!("SELECT {pick} FROM ({base}) b LEFT JOIN {te} e ON e.__fr = b.__fr{del}");
-        let tail = if self.new.is_empty() { String::new() } else { format!(" UNION ALL SELECT * FROM {tn}") };
-        Ok(format!("CREATE VIEW {} AS {patched}{tail}", qi(name)))
+        let rec = |pre: &str| format!("{{{}}}", cols.iter().map(|c| format!("{}: {pre}{}", lit(c), qi(c))).collect::<Vec<_>>().join(", "));
+        let has_edits = !self.edits.is_empty();
+        let ed = if has_edits { format!(", (SELECT map(list(__fr), list({})) FROM {te})[b.__fr] AS __ed", rec("")) } else { String::new() };
+        let pick = cols.iter().map(|c| if has_edits { format!("coalesce(struct_extract(x.__ed, {}), x.{q}) AS {q}", lit(c), q = qi(c)) } else { format!("x.{q}", q = qi(c)) }).collect::<Vec<_>>().join(", ");
+        // deleted rows: long ranges are an inline predicate, short ones a lookup of the row's bucket (fr / long) in a constant map of its ranges
+        let mut conds = vec![];
+        // up to INLINE_RANGES ranges: a plain OR predicate is the cheapest; beyond that, lookups in a constant map
+        let inline_all = inline_ok(self.deleted.len(), long);
+        let is_long = |r: &std::ops::Range<usize>| inline_all || r.end - r.start >= long;
+        let long_conds: Vec<String> = self.deleted.iter().filter(|r| is_long(r)).map(|r| format!("(x.__fr >= {} AND x.__fr < {})", r.start, r.end)).collect();
+        if !long_conds.is_empty() { conds.push(format!("NOT ({})", long_conds.join(" OR "))) }
+        let short: Vec<&std::ops::Range<usize>> = self.deleted.iter().filter(|r| !is_long(r)).collect();
+        if !short.is_empty() {
+            let (mapq, key) = if short.iter().all(|r| r.end == r.start + 1) {
+                (format!("(SELECT map(list(bk), list(los)) FROM (SELECT bk, list(lo) AS los FROM {tdel} GROUP BY bk))[x.__fr // {long}]"), "list_contains(%, x.__fr)")
+            } else {
+                (format!("(SELECT map(list(bk), list(rs)) FROM (SELECT bk, list({{'lo': lo, 'hi': hi}}) AS rs FROM {tdel} GROUP BY bk))[x.__fr // {long}]"), "list_bool_or(list_transform(%, lambda r: x.__fr >= r.lo AND x.__fr < r.hi))")
+            };
+            conds.push(format!("NOT coalesce({}, false)", key.replace('%', &mapq)));
+        }
+        let del = if conds.is_empty() { String::new() } else { format!(" WHERE {}", conds.join(" AND ")) };
+        let has_anchored = self.anchored.iter().any(|(a, _)| a.is_some());
+        let rows = format!("SELECT x.__fr, {pick} FROM (SELECT b.*{ed} FROM ({base}) b) x{del}");
+        let patched = if has_anchored {
+            // every file row carries the inserted rows that follow it: [row] || following, unnested in order
+            format!("SELECT s.* FROM (SELECT unnest([{row}] || coalesce((SELECT map(list(__anchor), list(rs)) FROM (SELECT __anchor, list({irow} ORDER BY __k) AS rs FROM {tins} GROUP BY __anchor))[p.__fr], [])) AS s FROM ({rows}) p)",
+                row = rec("p."), irow = rec(""))
+        } else if has_edits || !conds.is_empty() {
+            format!("SELECT {} FROM ({rows}) p", cols.iter().map(|c| format!("p.{}", qi(c))).collect::<Vec<_>>().join(", "))
+        } else { format!("SELECT * EXCLUDE (__fr) FROM ({base})") };
+        let front: Vec<&Vec<String>> = self.anchored.iter().filter(|(a, _)| a.is_none()).map(|(_, v)| v).collect();
+        let mut out = patched;
+        if !front.is_empty() {
+            let rows = front.iter().map(|v| format!("({})", v.iter().map(|c| lit(c)).collect::<Vec<_>>().join(", "))).collect::<Vec<_>>().join(", ");
+            out = format!("SELECT * FROM (VALUES {rows}) AS f({}) UNION ALL {out}", cols.iter().map(|c| qi(c)).collect::<Vec<_>>().join(", "));
+        }
+        if !self.loose.is_empty() { out = format!("{out} UNION ALL SELECT * FROM {tn}") }
+        Ok(format!("CREATE VIEW {} AS {out}", qi(name)))
     }
 }

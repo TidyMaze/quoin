@@ -19,3 +19,4 @@ Config is TOML (keymap overrides, theme, `ai`, `control` switches, both off by d
 | K8 | settings panel: AI and agent control off by default and toggles land in the config; key capture (a conflict is flagged and nothing is written until Replace/Keep; Esc cancels, Backspace clears; a plain letter cannot be bound); reset all; TOML view applies or keeps the previous config with the line number | gui `panels_settings::*` (8) | done |
 | K9 | egui 0.38 panics on a character no font has: panels use none of U+2192, 2139, 25B6, 25C0, 26A0, 2715 | gui `panels_glyphs::every_special_character_in_the_panels_has_a_glyph` | done |
 | K10 | every panel string is French (keys English) | gui `panels_i18n` (1 test) | done (panels only; other screens not covered by this test) |
+| K11 | key bindings have contexts (global, grid, cell editor, SQL editor, panel, dialog), most specific wins; enables 'Garder les deux' | none yet | not done (owner decision, ADR 0026) |

@@ -934,3 +934,36 @@ fn group_by_accepts_every_aggregate_of_the_query_engine() {
         serde_json::from_str::<Command>(&j).unwrap_or_else(|e| panic!("{f}: {e}"));
     }
 }
+
+#[test]
+fn a_key_declared_on_the_shared_table_by_the_host_is_mirrored_into_the_sidecar_on_save() {
+    use std::sync::{Arc, RwLock};
+    let mut f = fx(true);
+    let p = f.write("m.csv", "id,v\n1,a\n2,b\n");
+    let tb = Arc::new(RwLock::new(csvedit_core::Table::open(std::path::Path::new(&p), &csvedit_core::OpenOptions::default()).unwrap()));
+    tb.write().unwrap().set_unique_key(&[0]).unwrap();
+    let info = f.ctl.attach_table(Some(std::path::PathBuf::from(&p)), tb.clone());
+    f.ctl.set_agent_write(&info.id, true).unwrap();
+    f.run(Command::Save { tab: info.id.clone() }).unwrap();
+    let side = std::fs::read_to_string(format!("{p}.csvedit.json")).expect("sidecar written on save");
+    assert!(side.contains("\"id\""), "{side}");
+    let Reply::ColumnSettings(s) = f.run(Command::ColumnSettings { tab: info.id }).unwrap() else { panic!() };
+    assert!(s.columns[0].unique_key);
+}
+
+/// Core re-opens a saved file of 256 MB or more lazily; the tab must be editable right after save_as (it was read-only forever).
+#[test]
+fn a_big_file_is_editable_right_after_save_as() {
+    let mut f = fx(true);
+    let mut body = String::from("id,name\n");
+    let row = "0123456789,abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz\n";
+    while body.len() < 270 << 20 { body.push_str(row) }
+    let p = f.write("big.csv", &body);
+    drop(body);
+    let t = f.open(&p);
+    let out = f.dir.path().join("big2.csv").to_string_lossy().into_owned();
+    f.run(Command::SaveAs { tab: t.clone(), path: out, overwrite: false }).unwrap();
+    let Reply::Proposal(pr) = f.run(Command::ProposeEdits { tab: t.clone(), edits: vec![sc(&t, 5, "name", "X")] }).expect("editable after save_as") else { panic!() };
+    f.run(Command::ApplyEdits { tab: t.clone(), approval_id: pr.approval_id }).unwrap();
+    assert_eq!(f.range(&t, 5, 1).rows[0].cells[1], "X");
+}

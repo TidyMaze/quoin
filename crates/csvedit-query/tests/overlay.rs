@@ -93,12 +93,70 @@ fn ten_gb_edited_table_queries_without_a_copy() {
     t.set_value(100_000_000, 1, "EDITED").unwrap();
     t.delete_row(7).unwrap();
     t.delete_row(70_000_000).unwrap();
+    let mut deleted = 2;
+    for k in 1..=3000usize { t.delete_row(1000 + 40_000 * (3000 - k)).unwrap(); deleted += 1 } // 3000 scattered single-row ranges
     t.insert_row(10).unwrap(); t.set_value(10, 0, "-1").unwrap(); t.set_value(10, 1, "EDITED").unwrap();
+    t.insert_row(90_000_000).unwrap(); t.set_value(90_000_000, 1, "EDITED").unwrap();
     let db = Db::new().unwrap();
     let t0 = std::time::Instant::now();
     assert_eq!(db.register("t", &t, Some(&p)).unwrap(), LoadPath::Overlay);
     let c = db.query("SELECT count(*), count(*) FILTER (WHERE name = 'EDITED') FROM t").unwrap().page(0, 1).unwrap();
     eprintln!("rows in file {} -> count {:?} in {:?}", n - 1, c, t0.elapsed());
-    assert_eq!(c[0][0].as_deref(), Some(&(n - 1 - 2 + 1).to_string()[..]));
-    assert_eq!(c[0][1].as_deref(), Some("3"));
+    assert_eq!(c[0][0].as_deref(), Some(&(n - 1 - deleted + 2).to_string()[..]));
+    assert_eq!(c[0][1].as_deref(), Some("4"));
+    let first = db.query_limit("SELECT id FROM t", 12).unwrap().page(0, 12).unwrap();
+    eprintln!("first rows {:?}", first.iter().map(|r| r[0].clone().unwrap()).collect::<Vec<_>>());
+}
+
+fn grid(t: &Table) -> Vec<Vec<Option<String>>> { (t.header_rows()..t.nrows()).map(|r| (0..t.ncols()).map(|c| Some(t.get(r, c).into_owned())).collect()).collect() }
+fn raw(db: &Db) -> Vec<Vec<Option<String>>> { let r = db.query("SELECT * FROM t").unwrap(); r.page(0, r.total_rows()).unwrap() }
+
+#[test]
+fn select_star_follows_the_grid_order_with_inserted_and_deleted_rows() {
+    let (_d, p) = file(SRC);
+    let mut t = Table::open(&p, &opts()).unwrap();
+    t.insert_row(1).unwrap(); t.set_value(1, 0, "first").unwrap();      // before every file row
+    t.insert_row(4).unwrap(); t.set_value(4, 0, "mid").unwrap();         // between file rows
+    t.insert_row(5).unwrap(); t.set_value(5, 0, "mid2").unwrap();        // two in a row
+    t.delete_row(7).unwrap();
+    t.set_value(3, 1, "ED").unwrap();
+    t.insert_row(t.nrows()).unwrap(); t.set_value(t.nrows() - 1, 0, "last").unwrap();
+    let db = Db::new().unwrap();
+    assert_eq!(db.register("t", &t, Some(&p)).unwrap(), LoadPath::Overlay);
+    assert_eq!(raw(&db), grid(&t));
+}
+#[test]
+fn many_deleted_ranges_stream_and_match_the_copy_path() {
+    let mut s = String::from("id,v\n");
+    for i in 0..30_000 { s.push_str(&format!("{i},x{}\n", i % 7)) }
+    let (_d, p) = file(&s);
+    let mut t = Table::open(&p, &opts()).unwrap();
+    // delete every other row of the first 24 000 (12 000 single-row ranges) and one long run
+    for k in (1..=12_000).rev() { t.delete_row(2 * k).unwrap() }
+    for _ in 0..3000 { t.delete_row(14_000).unwrap() }
+    let (a, b, how) = both(&t, &p);
+    assert_eq!(how, LoadPath::Overlay);
+    assert_eq!(a, b);
+}
+
+#[test]
+fn long_deleted_ranges_use_the_inline_predicate_and_short_ones_the_bucket_join() {
+    let mut s = String::from("id,v\n");
+    for i in 0..5000 { s.push_str(&format!("{i},x{}\n", i % 7)) }
+    let (_d, p) = file(&s);
+    let mut t = Table::open(&p, &opts()).unwrap();
+    for _ in 0..400 { t.delete_row(1000).unwrap() }     // one long run (400 rows)
+    for k in (1..=50).rev() { t.delete_row(3 * k).unwrap() } // short, spread over several buckets
+    t.delete_row(t.nrows() - 1).unwrap();
+    for long in [2usize, 7, 100, 1 << 20] {
+        let a = Db::new().unwrap();
+        a.set_overlay_long_range(long);
+        assert_eq!(a.register("t", &t, Some(&p)).unwrap(), LoadPath::Overlay);
+        let b = Db::new().unwrap();
+        b.register("t", &t, None).unwrap();
+        assert_eq!(dump(&a), dump(&b), "long_range {long}");
+        let (r, g) = (raw(&a), grid(&t));
+        eprintln!("long_range {long}: same order = {}; first diff {:?}", r == g, r.iter().zip(&g).position(|(x, y)| x != y).map(|i| (i, r[i].clone(), g[i].clone())));
+        assert!(r == g, "order, long_range {long}");
+    }
 }

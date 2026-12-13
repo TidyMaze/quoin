@@ -24,3 +24,4 @@ id,title,status,date,deciders
 0023,SQL completion: strict ranking rules win over the example lists in design/sql-join.md 7.1,Accepted,2026-12-13,lead (proposed by query)
 0024,egui_dock 0.23 for docking panels,Proposed,2026-12-13,not recorded (landed by gui; owner or lead confirmation pending)
 0025,"Local git commits as a safety net, never pushed without owner approval",Accepted,2026-12-13,owner and lead
+0026,Key bindings have contexts; the most specific wins,Accepted,2026-12-13,owner

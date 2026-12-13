@@ -3,18 +3,18 @@
 use csvedit_core::ColType;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum AggKind { CountRows, Count, Sum, Avg, Min, Max }
+pub enum AggKind { CountRows, Count, CountDistinct, Sum, Avg, Median, Stddev, Min, Max, First, Last }
 impl AggKind {
-    pub fn name(self) -> &'static str { match self { AggKind::CountRows | AggKind::Count => "count", AggKind::Sum => "sum", AggKind::Avg => "avg", AggKind::Min => "min", AggKind::Max => "max" } }
-    pub fn key(self) -> &'static str { match self { AggKind::CountRows => "agg.count_rows", AggKind::Count => "agg.count", AggKind::Sum => "agg.sum", AggKind::Avg => "agg.avg", AggKind::Min => "agg.min", AggKind::Max => "agg.max" } }
+    pub fn name(self) -> &'static str { match self { AggKind::CountRows | AggKind::Count => "count", AggKind::CountDistinct => "count_distinct", AggKind::Sum => "sum", AggKind::Avg => "avg", AggKind::Median => "median", AggKind::Stddev => "stddev", AggKind::Min => "min", AggKind::Max => "max", AggKind::First => "first", AggKind::Last => "last" } }
+    pub fn key(self) -> &'static str { match self { AggKind::CountRows => "agg.count_rows", AggKind::Count => "agg.count", AggKind::CountDistinct => "agg.count_distinct", AggKind::Sum => "agg.sum", AggKind::Avg => "agg.avg", AggKind::Median => "agg.median", AggKind::Stddev => "agg.stddev", AggKind::Min => "agg.min", AggKind::Max => "agg.max", AggKind::First => "agg.first", AggKind::Last => "agg.last" } }
 }
 fn numeric(t: ColType) -> bool { matches!(t, ColType::Int | ColType::Float) }
 /// The aggregates a column of this type can take: an invalid pair is not in the menu, so there is no error to make.
-/// (count distinct, median, stddev, first/last need the query engine to learn them: not offered yet.)
 pub fn offered(t: ColType) -> Vec<AggKind> {
-    let mut v = vec![AggKind::Count];
-    if numeric(t) { v.extend([AggKind::Sum, AggKind::Avg]) }
+    let mut v = vec![AggKind::Count, AggKind::CountDistinct];
+    if numeric(t) { v.extend([AggKind::Sum, AggKind::Avg, AggKind::Median, AggKind::Stddev]) }
     if !matches!(t, ColType::Bool | ColType::Empty) { v.extend([AggKind::Min, AggKind::Max]) }
+    v.extend([AggKind::First, AggKind::Last]);
     v
 }
 
@@ -28,7 +28,9 @@ impl Measure {
         match (&self.kind, &self.col) {
             (AggKind::CountRows, _) | (AggKind::Count, None) => "count(*)".into(),
             (AggKind::Count, Some(c)) => format!("count(NULLIF({}, ''))", q(c)),
-            (k @ (AggKind::Sum | AggKind::Avg), Some(c)) => format!("{}(TRY_CAST({} AS DOUBLE))", k.name(), q(c)),
+            (AggKind::CountDistinct, Some(c)) => format!("count(DISTINCT NULLIF({}, ''))", q(c)),
+            (AggKind::Sum | AggKind::Avg | AggKind::Median | AggKind::Stddev, Some(c)) => format!("{}(TRY_CAST({} AS DOUBLE))", match self.kind { AggKind::Stddev => "stddev_samp", k => k.name() }, q(c)),
+            (k @ (AggKind::First | AggKind::Last), Some(c)) => format!("{}(NULLIF({}, ''))", k.name(), q(c)),
             (k @ (AggKind::Min | AggKind::Max), Some(c)) => {
                 if types.iter().find(|t| &t.0 == c).is_some_and(|t| numeric(t.1)) { format!("{}(TRY_CAST({} AS DOUBLE))", k.name(), q(c)) } else { format!("{}(NULLIF({}, ''))", k.name(), q(c)) }
             }
@@ -125,30 +127,38 @@ pub const EMPTY_LABEL: &str = "(vide)";
 /// Empty combinations are NULL, not 0. Plain SQL (also shown to the owner, copied, edited).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PivotPlan { pub spec: PivotSpec, /// Pivot values that get a column, "" = the empty value.
-    pub values: Vec<String>, pub others: bool, pub total_col: bool, pub total_row: bool }
+    pub values: Vec<String>, pub others: bool, pub total_col: bool, pub total_row: bool, /// Up to 2 more measures after `spec.value` (1 to 3 in all).
+    pub extra: Vec<Measure> }
 impl PivotPlan {
     fn cond(&self, v: &str) -> String { format!("coalesce({}, '') = {}", qi(&self.spec.column), lit(v)) }
-    /// Output column names in order: row keys, one per value, Autres, Total (made unique when a value is called "Total" or like a key).
+    pub fn measures(&self) -> Vec<&Measure> { std::iter::once(&self.spec.value).chain(self.extra.iter()).collect() }
+    /// Output column names in order: row keys, then per pivot value (and per measure), Autres, Total (made unique when a value is called "Total" or like a key).
     pub fn column_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self.spec.rows.clone();
+        let ms = self.measures();
+        let multi = ms.len() > 1;
         let mut add = |base: String| { let mut n = base.clone(); let mut k = 2; while names.iter().any(|x| x.eq_ignore_ascii_case(&n)) { n = format!("{base}_{k}"); k += 1 } names.push(n); };
-        for v in &self.values { add(if v.is_empty() { EMPTY_LABEL.to_string() } else { v.clone() }) }
-        if self.others { add(OTHERS_LABEL.into()) }
-        if self.total_col { add(TOTAL_LABEL.into()) }
+        let mut group = |label: String| { for m in &ms { add(if multi { format!("{label} \u{b7} {}", m.alias()) } else { label.clone() }) } };
+        for v in &self.values { group(if v.is_empty() { EMPTY_LABEL.to_string() } else { v.clone() }) }
+        if self.others { group(OTHERS_LABEL.into()) }
+        if self.total_col { group(TOTAL_LABEL.into()) }
         names
     }
     fn cells(&self) -> Vec<String> {
-        let m = &self.spec.value;
-        let count_like = matches!(m.kind, AggKind::CountRows | AggKind::Count);
-        let wrap = |e: String| if count_like { format!("NULLIF({e}, 0)") } else { e };
         let mut out = vec![];
-        for v in &self.values { out.push(wrap(format!("{} FILTER (WHERE {})", m.expr(&[]), self.cond(v)))) }
+        let cell = |m: &Measure, cond: Option<&str>| {
+            let e = m.expr(&[]);
+            let Some(c) = cond else { return e };
+            let f = format!("{e} FILTER (WHERE {c})");
+            if matches!(m.kind, AggKind::CountRows | AggKind::Count | AggKind::CountDistinct) { format!("NULLIF({f}, 0)") } else { f }
+        };
+        for v in &self.values { let c = self.cond(v); for m in self.measures() { out.push(cell(m, Some(&c))) } }
         if self.others {
             let any = self.values.iter().map(|v| self.cond(v)).collect::<Vec<_>>();
-            let cond = if any.is_empty() { "TRUE".to_string() } else { format!("NOT ({})", any.join(" OR ")) };
-            out.push(wrap(format!("{} FILTER (WHERE {cond})", m.expr(&[]))));
+            let c = if any.is_empty() { "TRUE".to_string() } else { format!("NOT ({})", any.join(" OR ")) };
+            for m in self.measures() { out.push(cell(m, Some(&c))) }
         }
-        if self.total_col { out.push(m.expr(&[])) }
+        if self.total_col { for m in self.measures() { out.push(cell(m, None)) } }
         out
     }
     pub fn sql(&self) -> String {
@@ -175,6 +185,18 @@ impl PivotPlan {
         }
     }
 }
+/// 1 to 3 values in all (`spec.value` plus `extra`), each valid for its column, no measure twice.
+pub fn validate_pivot_values(spec: &PivotSpec, extra: &[Measure], cols: &[(String, ColType)]) -> Result<(), String> {
+    if extra.len() > 2 { return Err("a pivot takes 1 to 3 values".into()) }
+    spec.validate(cols)?;
+    let mut seen = vec![&spec.value];
+    for m in extra {
+        GroupBySpec { table: spec.table.clone(), keys: vec![], measures: vec![m.clone()], sort: None, limit: 0 }.validate(cols)?;
+        if seen.contains(&m) { return Err(format!("{} appears twice", m.alias())) }
+        seen.push(m);
+    }
+    Ok(())
+}
 /// The statements that choose the column values: the distinct count, then the values (all sorted, or the `n` most frequent).
 pub fn distinct_sql(table: &str, col: &str) -> String { format!("SELECT count(DISTINCT coalesce({}, '')) FROM {}", qi(col), qi(table)) }
 pub fn values_sql(table: &str, col: &str, top: Option<usize>) -> String {
@@ -187,7 +209,16 @@ pub fn values_sql(table: &str, col: &str, top: Option<usize>) -> String {
 
 /// Run a pivot with totals / Top 50 on the query engine and write the result as a CSV for a new tab (feature `sql`).
 #[cfg(feature = "sql")]
-pub fn run_pivot_plan(db: &csvedit_query::Db, spec: &PivotSpec, total_col: bool, total_row: bool, choice: TooManyChoice, out: &std::path::Path) -> Result<std::path::PathBuf, String> {
+pub fn run_pivot_plan(db: &csvedit_query::Db, spec: &PivotSpec, extra: &[Measure], total_col: bool, total_row: bool, choice: TooManyChoice, out: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let plan = build_plan(db, spec, extra, total_col, total_row, choice)?;
+    let r = db.query(&plan.sql()).map_err(|e| e.to_string())?;
+    if let Some(d) = out.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())? }
+    r.copy_to(out, "FORMAT CSV, HEADER").map_err(|e| e.to_string())?;
+    Ok(out.to_path_buf())
+}
+/// Choose the column values from the data (distinct count, then all values or the 50 most frequent) and build the plan.
+#[cfg(feature = "sql")]
+pub fn build_plan(db: &csvedit_query::Db, spec: &PivotSpec, extra: &[Measure], total_col: bool, total_row: bool, choice: TooManyChoice) -> Result<PivotPlan, String> {
     let one = |sql: &str| -> Result<csvedit_query::ResultTable, String> { db.query(sql).map_err(|e| e.to_string()) };
     let d = one(&distinct_sql(&spec.table, &spec.column))?;
     let distinct: usize = d.page(0, 1).ok().and_then(|r| r.first().and_then(|row| row.first().cloned().flatten())).and_then(|s| s.parse().ok()).ok_or("could not count the column values")?;
@@ -195,11 +226,8 @@ pub fn run_pivot_plan(db: &csvedit_query::Db, spec: &PivotSpec, total_col: bool,
     let vals = one(&values_sql(&spec.table, &spec.column, others.then_some(PIVOT_COLS)))?;
     let rows = vals.page(0, PIVOT_COLS + 1).map_err(|e| e.to_string())?;
     let values: Vec<String> = rows.iter().map(|r| r.first().cloned().flatten().unwrap_or_default()).collect();
-    let plan = PivotPlan { spec: spec.clone(), values, others, total_col, total_row };
-    let r = one(&plan.sql())?;
-    if let Some(d) = out.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())? }
-    r.copy_to(out, "FORMAT CSV, HEADER").map_err(|e| e.to_string())?;
-    Ok(out.to_path_buf())
+    let plan = PivotPlan { spec: spec.clone(), values, others, total_col, total_row, extra: extra.to_vec() };
+    Ok(plan)
 }
 
 // ---------- debounced preview ----------
@@ -280,15 +308,6 @@ pub fn run_group_by(db: &csvedit_query::Db, b: &Builder) -> Result<csvedit_query
     b.spec().validate(b.columns())?;
     db.query(&b.sql()).map_err(|e| e.to_string())
 }
-#[cfg(feature = "sql")]
-pub fn run_pivot(db: &csvedit_query::Db, p: &PivotSpec) -> Result<csvedit_query::ResultTable, String> {
-    use csvedit_query::Agg;
-    let agg = match p.value.kind { AggKind::CountRows | AggKind::Count => Agg::Count, AggKind::Sum => Agg::Sum, AggKind::Avg => Agg::Avg, AggKind::Min => Agg::Min, AggKind::Max => Agg::Max };
-    let rows: Vec<&str> = p.rows.iter().map(|s| s.as_str()).collect();
-    let value = p.value.col.as_deref().unwrap_or(p.rows[0].as_str());
-    db.pivot(&p.table, &rows, &p.column, agg, value).map_err(|e| e.to_string())
-}
-
 // ---------- the panel ----------
 use super::job::Job;
 use super::{Panel, PanelEvent};
@@ -308,13 +327,13 @@ enum Tab { Group, Pivot }
 pub struct GroupByPanel {
     b: Option<Builder>, built_for: Vec<String>, tab: Tab, now0: std::time::Instant,
     add_key: usize, add_kind: usize, add_col: usize, confirm_rebuild: bool,
-    pivot_rows: Vec<String>, pivot_col: usize, pivot_val: usize, pivot_kind: usize,
-    job: Option<(u64, Job<Result<PreviewRows, String>>)>, preview: Option<Result<PreviewRows, String>>, version: Option<u64>, excluded: usize, open_job: Option<Job<Result<std::path::PathBuf, String>>>,
+    pivot_rows: Vec<String>, pivot_col: usize, pivot_vals: Vec<(usize, usize)>, pivot_tc: bool, pivot_tr: bool, pivot_top: bool,
+    job: Option<(u64, Job<Result<PreviewRows, String>>)>, preview: Option<Result<PreviewRows, String>>, version: Option<u64>, excluded: usize, open_job: Option<Job<Result<std::path::PathBuf, String>>>, pv_job: Option<Job<Result<PreviewRows, String>>>,
 }
 impl Default for GroupByPanel { fn default() -> Self { GroupByPanel::new() } }
 impl GroupByPanel {
     pub fn new() -> GroupByPanel {
-        GroupByPanel { b: None, built_for: vec![], tab: Tab::Group, now0: std::time::Instant::now(), add_key: 0, add_kind: 0, add_col: 0, confirm_rebuild: false, pivot_rows: vec![], pivot_col: 0, pivot_val: 0, pivot_kind: 0, job: None, preview: None, version: None, excluded: 0, open_job: None }
+        GroupByPanel { b: None, built_for: vec![], tab: Tab::Group, now0: std::time::Instant::now(), add_key: 0, add_kind: 0, add_col: 0, confirm_rebuild: false, pivot_rows: vec![], pivot_col: 0, pivot_vals: vec![(0, 0)], pivot_tc: true, pivot_tr: true, pivot_top: true, job: None, preview: None, version: None, excluded: 0, open_job: None, pv_job: None }
     }
     pub fn builder(&self) -> Option<&Builder> { self.b.as_ref() }
 }
@@ -341,6 +360,30 @@ fn write_result(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, p
     r.copy_to(&out, "FORMAT CSV, HEADER").map_err(|e| e.to_string())?;
     Ok(out)
 }
+/// The first 100 rows of the pivot (feature `sql`): the plan is built from the data, then the SQL runs with the limit inside the statement.
+#[cfg(feature = "sql")]
+fn preview_pivot(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, spec: PivotSpec, extra: Vec<Measure>, tc: bool, tr: bool, top: bool) -> Result<PreviewRows, String> {
+    let t0 = std::time::Instant::now();
+    let g = table.read().map_err(|_| "lock".to_string())?;
+    let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
+    db.register(&spec.table, &g, path.as_deref()).map_err(|e| e.to_string())?;
+    let plan = build_plan(&db, &spec, &extra, tc, tr, if top { TooManyChoice::TopAndOthers } else { TooManyChoice::Refuse })?;
+    let r = db.query_limit(&plan.sql(), 100).map_err(|e| e.to_string())?;
+    let rows = r.page(0, 100).map_err(|e| e.to_string())?;
+    Ok(PreviewRows { columns: r.columns().to_vec(), total: r.total_rows(), rows, ms: t0.elapsed().as_millis() })
+}
+#[cfg(not(feature = "sql"))]
+fn preview_pivot(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Option<std::path::PathBuf>, _: PivotSpec, _: Vec<Measure>, _: bool, _: bool, _: bool) -> Result<PreviewRows, String> { Err(tp("groupby.nosql").to_string()) }
+/// Pivot with totals / Top 50 written as a CSV for a new tab (feature `sql`).
+#[cfg(feature = "sql")]
+fn write_pivot(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, spec: PivotSpec, extra: Vec<Measure>, tc: bool, tr: bool, top: bool, out: std::path::PathBuf) -> Result<std::path::PathBuf, String> {
+    let g = table.read().map_err(|_| "lock".to_string())?;
+    let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
+    db.register(&spec.table, &g, path.as_deref()).map_err(|e| e.to_string())?;
+    run_pivot_plan(&db, &spec, &extra, tc, tr, if top { TooManyChoice::TopAndOthers } else { TooManyChoice::Refuse }, &out)
+}
+#[cfg(not(feature = "sql"))]
+fn write_pivot(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Option<std::path::PathBuf>, _: PivotSpec, _: Vec<Measure>, _: bool, _: bool, _: bool, _: std::path::PathBuf) -> Result<std::path::PathBuf, String> { Err(tp("groupby.nosql").to_string()) }
 #[cfg(not(feature = "sql"))]
 fn write_result(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Option<std::path::PathBuf>, _: String, _: String, _: std::path::PathBuf) -> Result<std::path::PathBuf, String> { Err(tp("groupby.nosql").to_string()) }
 #[cfg(not(feature = "sql"))]
@@ -349,7 +392,7 @@ fn run_preview(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Opt
 impl Panel for GroupByPanel {
     fn id(&self) -> &'static str { "groupby" }
     fn title(&self) -> String { tp("groupby.title").to_string() }
-    fn busy(&self) -> bool { self.job.is_some() }
+    fn busy(&self) -> bool { self.job.is_some() || self.pv_job.is_some() }
     fn cancel(&mut self) { if let Some((_, j)) = &self.job { j.cancel() } }
     fn ui(&mut self, ui: &mut egui::Ui, p: &Palette, doc: Option<&mut Doc>) -> Vec<PanelEvent> {
         let Some(doc) = doc else { ui.label(RichText::new(tp("panel.no_file")).color(p.dim)); return vec![] };
@@ -365,6 +408,8 @@ impl Panel for GroupByPanel {
             self.version = Some(doc.version);
         }
         let mut ev = vec![];
+        if let Some(r) = self.pv_job.as_mut().and_then(|j| j.try_take()) { self.pv_job = None; self.preview = Some(r) }
+        if self.pv_job.is_some() { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)) }
         if let Some(r) = self.open_job.as_mut().and_then(|j| j.try_take()) { self.open_job = None; match r { Ok(path) => ev.push(PanelEvent::OpenFile(path)), Err(e) => self.preview = Some(Err(e)) } }
         let Some(b) = self.b.as_mut() else { return vec![] };
         if let Some((id, r)) = self.job.as_mut().and_then(|(id, j)| j.try_take().map(|r| (*id, r))) { if b.debounce.finish(id) { self.preview = Some(r) } self.job = None }
@@ -405,13 +450,45 @@ impl Panel for GroupByPanel {
                 for (n, _) in &cols { let on = self.pivot_rows.contains(n); if ui.selectable_label(on, n).clicked() { if on { self.pivot_rows.retain(|x| x != n) } else if self.pivot_rows.len() < 2 { self.pivot_rows.push(n.clone()) } } }
             });
             egui::ComboBox::from_label(tp("groupby.pivot.col")).selected_text(cols.get(self.pivot_col).map_or("", |c| c.0.as_str())).show_ui(ui, |ui| { for (i, (n, _)) in cols.iter().enumerate() { ui.selectable_value(&mut self.pivot_col, i, n); } });
-            egui::ComboBox::from_label(tp("groupby.pivot.val")).selected_text(cols.get(self.pivot_val).map_or("", |c| c.0.as_str())).show_ui(ui, |ui| { for (i, (n, _)) in cols.iter().enumerate() { ui.selectable_value(&mut self.pivot_val, i, n); } });
-            let kinds = cols.get(self.pivot_val).map_or(vec![], |c| offered(c.1));
-            if self.pivot_kind >= kinds.len() { self.pivot_kind = 0 }
-            ui.horizontal(|ui| { for (i, k) in kinds.iter().enumerate() { ui.selectable_value(&mut self.pivot_kind, i, tp(k.key())); } });
-            if let (Some(k), Some(v), Some(c)) = (kinds.get(self.pivot_kind), cols.get(self.pivot_val), cols.get(self.pivot_col)) {
-                let spec = PivotSpec { table: b.spec().table.clone(), rows: self.pivot_rows.clone(), column: c.0.clone(), value: Measure { kind: *k, col: Some(v.0.clone()) } };
-                match spec.validate(&cols) { Ok(()) => { let s = spec.sql(); ui.label(RichText::new(&s).monospace().small()); if ui.button(tp("groupby.copy_sql")).clicked() { ui.ctx().copy_text(s) } } Err(e) => { ui.colored_label(p.warn, e); } }
+            // 1 to 3 values: each is a column and an aggregate offered for its type
+            let mut remove: Option<usize> = None;
+            for vi in 0..self.pivot_vals.len() {
+                let (mut col, mut kind) = self.pivot_vals[vi];
+                ui.horizontal(|ui| {
+                    egui::ComboBox::from_id_salt(("pv_col", vi)).selected_text(cols.get(col).map_or("", |c| c.0.as_str())).show_ui(ui, |ui| { for (i, (n, _)) in cols.iter().enumerate() { ui.selectable_value(&mut col, i, n); } });
+                    let kinds = cols.get(col).map_or(vec![], |c| offered(c.1));
+                    if kind >= kinds.len() { kind = 0 }
+                    for (i, k) in kinds.iter().enumerate() { ui.selectable_value(&mut kind, i, tp(k.key())); }
+                    if self.pivot_vals.len() > 1 && ui.small_button("x").clicked() { remove = Some(vi) }
+                });
+                self.pivot_vals[vi] = (col, kind);
+            }
+            if let Some(i) = remove { self.pivot_vals.remove(i); }
+            if self.pivot_vals.len() < 3 && ui.small_button(tp("groupby.pivot.add_value")).clicked() { self.pivot_vals.push((0, 0)) }
+            let measures: Vec<Measure> = self.pivot_vals.iter().filter_map(|&(c, k)| { let col = cols.get(c)?; let kind = *offered(col.1).get(k)?; Some(Measure { kind, col: Some(col.0.clone()) }) }).collect();
+            if let (Some(first), Some(c)) = (measures.first(), cols.get(self.pivot_col)) {
+                let spec = PivotSpec { table: b.spec().table.clone(), rows: self.pivot_rows.clone(), column: c.0.clone(), value: first.clone() };
+                let extra: Vec<Measure> = measures[1..].to_vec();
+                ui.horizontal(|ui| { ui.checkbox(&mut self.pivot_tc, tp("groupby.pivot.total_col")); ui.checkbox(&mut self.pivot_tr, tp("groupby.pivot.total_row")); });
+                ui.checkbox(&mut self.pivot_top, tp("groupby.pivot.top"));
+                match validate_pivot_values(&spec, &extra, &cols) {
+                    Ok(()) => {
+                        let s = spec.sql(); ui.label(RichText::new(&s).monospace().small());
+                        ui.horizontal(|ui| {
+                            if ui.button(tp("groupby.copy_sql")).clicked() { ui.ctx().copy_text(s) }
+                            if ui.add_enabled(self.pv_job.is_none(), egui::Button::new(tp("groupby.pivot.preview"))).clicked() {
+                                let (table, path, sp, ex, tc, tr, top) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), spec.clone(), extra.clone(), self.pivot_tc, self.pivot_tr, self.pivot_top);
+                                self.pv_job = Some(Job::spawn(move |_, _| preview_pivot(table, path, sp, ex, tc, tr, top)));
+                            }
+                            if ui.add_enabled(self.open_job.is_none(), egui::Button::new(tp("groupby.pivot.run"))).clicked() {
+                                let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join(format!("pivot_{}.csv", spec.table));
+                                let (table, path, sp, ex, tc, tr, top) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), spec.clone(), extra.clone(), self.pivot_tc, self.pivot_tr, self.pivot_top);
+                                self.open_job = Some(Job::spawn(move |_, _| write_pivot(table, path, sp, ex, tc, tr, top, out)));
+                            }
+                        });
+                    }
+                    Err(e) => { ui.colored_label(p.warn, e); }
+                }
             }
         }
         // ---- debounced preview (group-by tab)

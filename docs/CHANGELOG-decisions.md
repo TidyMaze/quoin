@@ -18,3 +18,4 @@ Format: `date time | who | what | where`.
 2026-12-13T21:21Z | docs | gui2: panels_i18n proves French strings (K10); panels_bench 10 GB figures (O14, partial, not in perf-results); panels_ui snapshots are review aids | specs
 2026-12-13T21:21Z | docs | Owner: ADR 0019 Accepted (AI not over MCP); new ADR 0025 local git safety net (only lead commits, never pushed, .gitattributes -text); ADR 0022 licence stays Proposed | adr
 2026-12-13T21:22Z | docs | Owner: licence GPL-3.0, ADR 0022 Accepted (variant only/or-later to confirm at publication; dependency licence re-check before publication) | adr/0022
+2026-12-13T21:36Z | docs | Owner: keymap contexts (global, grid, cell editor, SQL editor, panel, dialog; most specific wins), ADR 0026, K11 not done; Homebrew DuckDB 2.0.1 build switch: waiting for query ADR line | adr/0026

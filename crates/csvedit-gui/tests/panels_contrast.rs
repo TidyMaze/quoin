@@ -22,3 +22,18 @@ fn panel_text_colours_reach_4_5_on_every_panel_surface() {
     }
     assert!(bad.is_empty(), "contrast failures: {bad:#?}");
 }
+
+/// The histogram bars are filled with the accent colour on the plot background (egui's `extreme_bg_color`): a graphic needs 3.0 (design/check_contrast.py "ui").
+#[test]
+fn histogram_bars_reach_3_on_the_plot_background_and_on_the_panel() {
+    let mut bad = vec![];
+    for (tn, t) in [("dark", Theme::Dark), ("light", Theme::Light)] {
+        let p = Palette::of(t);
+        let plot_bg = Palette::visuals(t).extreme_bg_color;
+        for (bname, b) in [("plot background", plot_bg), ("bg_panel", p.bg_panel)] {
+            let r = ratio(p.accent, b);
+            if r < 3.0 { bad.push(format!("{tn} bar (accent) on {bname}: {r:.2}")) }
+        }
+    }
+    assert!(bad.is_empty(), "contrast failures: {bad:#?}");
+}

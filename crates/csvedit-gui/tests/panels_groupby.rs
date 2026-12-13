@@ -141,7 +141,7 @@ fn result_tab_request_leaves_the_source_alone_and_is_named_from_the_source() {
 // ---- pivot: totals and "Top 50 + Autres" (design/types-stats.md section 8) ----
 fn plan(values: &[&str], others: bool, tc: bool, tr: bool) -> PivotPlan {
     PivotPlan { spec: PivotSpec { table: "orders".into(), rows: vec!["country".into()], column: "status".into(), value: m(AggKind::Sum, "amount") },
-        values: values.iter().map(|s| s.to_string()).collect(), others, total_col: tc, total_row: tr }
+        values: values.iter().map(|s| s.to_string()).collect(), others, total_col: tc, total_row: tr, extra: vec![] }
 }
 
 #[test]
@@ -205,4 +205,57 @@ fn value_selection_sql_golden() {
     assert_eq!(distinct_sql("orders", "status"), "SELECT count(DISTINCT coalesce(\"status\", '')) FROM \"orders\"");
     assert_eq!(values_sql("orders", "status", None), "SELECT DISTINCT coalesce(\"status\", '') AS v FROM \"orders\" ORDER BY 1");
     assert_eq!(values_sql("orders", "status", Some(50)), "SELECT coalesce(\"status\", '') AS v, count(*) AS n FROM \"orders\" GROUP BY 1 ORDER BY n DESC, v LIMIT 50");
+}
+
+// ---- the aggregates the query engine learned: count distinct, median, stddev, first, last ----
+#[test]
+fn new_aggregates_are_offered_by_type_only_where_they_make_sense() {
+    let names = |t| offered(t).iter().map(|k| k.name()).collect::<Vec<_>>();
+    assert_eq!(names(ColType::Float), vec!["count", "count_distinct", "sum", "avg", "median", "stddev", "min", "max", "first", "last"]);
+    assert_eq!(names(ColType::Text), vec!["count", "count_distinct", "min", "max", "first", "last"], "no median or stddev on text");
+    assert_eq!(names(ColType::Bool), vec!["count", "count_distinct", "first", "last"]);
+}
+
+#[test]
+fn new_aggregates_sql_golden_and_aliases_match_the_query_engine() {
+    let s = spec(&["country"], vec![m(AggKind::CountDistinct, "status"), m(AggKind::Median, "amount"), m(AggKind::Stddev, "amount"), m(AggKind::First, "status"), m(AggKind::Last, "day")]);
+    assert_eq!(s.sql(), "SELECT \"country\", count(DISTINCT NULLIF(\"status\", '')) AS \"count_distinct_status\", median(TRY_CAST(\"amount\" AS DOUBLE)) AS \"median_amount\", stddev_samp(TRY_CAST(\"amount\" AS DOUBLE)) AS \"stddev_amount\", first(NULLIF(\"status\", '')) AS \"first_status\", last(NULLIF(\"day\", '')) AS \"last_day\" FROM \"orders\" GROUP BY \"country\" ORDER BY \"country\"");
+    assert!(s.validate(&cols()).is_ok());
+    assert!(spec(&[], vec![m(AggKind::Median, "country")]).validate(&cols()).is_err());
+}
+
+#[test]
+fn count_distinct_in_a_pivot_is_null_on_an_empty_combination() {
+    let mut p = plan(&["paid"], false, false, false);
+    p.spec.value = m(AggKind::CountDistinct, "country");
+    assert!(p.sql().contains("NULLIF(count(DISTINCT NULLIF(\"country\", '')) FILTER (WHERE"), "{}", p.sql());
+}
+
+#[test]
+fn pivot_with_three_values_makes_one_column_per_value_and_measure_and_per_total() {
+    let mut p = plan(&["paid", "refund"], true, true, true);
+    p.extra = vec![Measure { kind: AggKind::CountRows, col: None }, m(AggKind::Median, "amount")];
+    assert_eq!(p.measures().len(), 3);
+    assert_eq!(p.column_names(), vec![
+        "country",
+        "paid \u{b7} sum_amount", "paid \u{b7} count", "paid \u{b7} median_amount",
+        "refund \u{b7} sum_amount", "refund \u{b7} count", "refund \u{b7} median_amount",
+        "Autres \u{b7} sum_amount", "Autres \u{b7} count", "Autres \u{b7} median_amount",
+        "Total \u{b7} sum_amount", "Total \u{b7} count", "Total \u{b7} median_amount"]);
+    let s = p.sql();
+    assert!(s.contains("median(TRY_CAST(\"amount\" AS DOUBLE)) FILTER (WHERE coalesce(\"status\", '') = 'paid') AS \"paid \u{b7} median_amount\""), "{s}");
+    assert!(s.contains("NULLIF(count(*) FILTER (WHERE coalesce(\"status\", '') = 'refund'), 0) AS \"refund \u{b7} count\""), "{s}");
+    assert_eq!(s.matches("UNION ALL").count(), 1);
+}
+
+#[test]
+fn pivot_values_are_limited_to_three_and_must_be_valid() {
+    let c = cols();
+    let ok = PivotSpec { table: "orders".into(), rows: vec!["country".into()], column: "status".into(), value: m(AggKind::Sum, "amount") };
+    assert!(validate_pivot_values(&ok, &[], &c).is_ok());
+    let three = vec![m(AggKind::Count, "status"), m(AggKind::Max, "day")];
+    assert!(validate_pivot_values(&ok, &three, &c).is_ok());
+    assert!(validate_pivot_values(&ok, &[three[0].clone(), three[1].clone(), three[0].clone()], &c).is_err(), "at most 3 values in all");
+    assert!(validate_pivot_values(&ok, &[m(AggKind::Sum, "country")], &c).is_err(), "sum of a text column is not offered");
+    assert!(validate_pivot_values(&ok, &[ok.value.clone()], &c).is_err(), "the same measure twice would make two identical columns");
 }
