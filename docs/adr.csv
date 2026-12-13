@@ -17,9 +17,10 @@ id,title,status,date,deciders
 0016,DuckDB gets typed TRY_CAST views from our ColType,Accepted,2026-12-13,owner
 0017,"100 % feature coverage over MCP, enforced by a test",Accepted,2026-12-13,owner
 0018,"Optional AI: off, exact preview, 5 USD/month cap, text in sent-log",Accepted,2026-12-13,owner
-0019,AI features are not exposed over MCP,Proposed,2026-12-13,lead (pending owner confirmation)
+0019,AI features are not exposed over MCP,Accepted,2026-12-13,owner (proposed by lead)
 0020,Full TDD,Accepted,2026-12-13,owner
 0021,Product name: quoin,Accepted,2026-12-13,owner
-0022,Licence MIT OR Apache-2.0,Proposed,2026-12-13,lead (pending owner)
+0022,Licence GPL-3.0,Accepted,2026-12-13,owner
 0023,SQL completion: strict ranking rules win over the example lists in design/sql-join.md 7.1,Accepted,2026-12-13,lead (proposed by query)
 0024,egui_dock 0.23 for docking panels,Proposed,2026-12-13,not recorded (landed by gui; owner or lead confirmation pending)
+0025,"Local git commits as a safety net, never pushed without owner approval",Accepted,2026-12-13,owner and lead

@@ -141,3 +141,8 @@ gui 20:49Z step 2 verdicts (no benchmark run unless stated): egui_table 0.12 NOT
 50 cell edits + 5 deletes + 1 insert, then overlay_layout + overlay_edits + overlay_deleted + file_row_offset + view_to_file_row: 0.49 ms total, peak RSS 30 MB (index itself 43 s under load).
 
 gui 21:10Z LOADED (load1 ~29, 1 run): sidecar unique key ["id"] on 10gb.csv (142,460,000 rows) as a background job: index complete at 27.4 s, key job finished at 91.1 s (64 s, disk-backed index), no conflict, max RSS 299 MB, footprint 523 MB. The grid stayed responsive (read lock).
+
+## 2026-12-13T21:21Z gui-perf 'post-dock egui_dock 10gb (loaded)' load1=6.45 LOADED binary=17519 KB
+| file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|
+| 10gb.csv | 129.6 | 157.7 | 13224.6 | 0.24/1.24 | 16.66/17.24 | 277 | 323 |

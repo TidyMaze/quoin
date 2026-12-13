@@ -15,3 +15,6 @@ Format: `date time | who | what | where`.
 2026-12-13T21:04Z | docs | core landed build_unique_key/install, overlay API, KeyColumn remap, parallel find_iter (T13 T14 F10 Q15); egui_dock 0.23 in gui: ADR 0024 Proposed, numbers in ui.md | specs, adr
 2026-12-13T21:05Z | docs | Lead: egui_dock (ADR 0024) and egui 0.38 vs 0.33 measured in one quiet perf window (>= 5 paired runs, load1 < 3), then owner decides; 0024 stays Proposed | adr/0024
 2026-12-13T21:17Z | docs | gui2 landed panels (replace, typing, stats, group-by/pivot, diff/join, export, settings); specs F11 T15 T16 Q16 J7 J8 E10 K8 K9 | specs
+2026-12-13T21:21Z | docs | gui2: panels_i18n proves French strings (K10); panels_bench 10 GB figures (O14, partial, not in perf-results); panels_ui snapshots are review aids | specs
+2026-12-13T21:21Z | docs | Owner: ADR 0019 Accepted (AI not over MCP); new ADR 0025 local git safety net (only lead commits, never pushed, .gitattributes -text); ADR 0022 licence stays Proposed | adr
+2026-12-13T21:22Z | docs | Owner: licence GPL-3.0, ADR 0022 Accepted (variant only/or-later to confirm at publication; dependency licence re-check before publication) | adr/0022

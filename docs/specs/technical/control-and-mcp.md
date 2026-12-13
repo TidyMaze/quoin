@@ -18,7 +18,7 @@ Directory `$XDG_RUNTIME_DIR/csvedit` else `$TMPDIR/csvedit-<uid>`, 0700, refused
 types in `file_info` sampled on 1000 rows; `column_stats` streamed with a 20 s budget (approx + scanned_pct), refused above 2 M rows when exact; whole-table `sort` via core external sort (view cap 4 M rows); `diff_files` above 2 M rows per side refused (DuckDB path with `sql`); preview copies up to about 100 MB.
 
 ## Coverage test
-`crates/csvedit-mcp/tests/coverage.rs` reads the GUI keymap actions and the public core/query/export function names and demands, for each, a tool, an Edit variant or a written reason. It prints the table appended to README-mcp.md. AI features are listed as not exposed (Proposed ADR 0019).
+`crates/csvedit-mcp/tests/coverage.rs` reads the GUI keymap actions and the public core/query/export function names and demands, for each, a tool, an Edit variant or a written reason. It prints the table appended to README-mcp.md. AI features are listed as not exposed (ADR 0019, Accepted).
 
 ## Not done
 SO_PEERCRED/getpeereid check, token rotation, Windows pipes, streamable HTTP, MCP evaluation set.

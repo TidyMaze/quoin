@@ -135,6 +135,13 @@ impl App {
             shot: std::env::var("CSVEDIT_SHOT").ok().map(|p| (p, false)),
         };
         app.timing.log("App::new (window + gpu ready)");
+        {
+            use crate::panels::{diff::DiffPanel, export::ExportPanel, groupby::GroupByPanel, replace::ReplacePanel, settings::SettingsPanel, stats::StatsPanel, typing::TypesPanel};
+            let c = app.res.config().clone();
+            app.register_panel(Box::new(ReplacePanel::new())); app.register_panel(Box::new(TypesPanel::new())); app.register_panel(Box::new(StatsPanel::new()));
+            app.register_panel(Box::new(GroupByPanel::new())); app.register_panel(Box::new(DiffPanel::new())); app.register_panel(Box::new(ExportPanel::new()));
+            app.register_panel(Box::new(SettingsPanel::new(c)));
+        }
         for f in files { app.start_open(&cc.egui_ctx, f, OpenOptions::default()) }
         app
     }

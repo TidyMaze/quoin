@@ -1,11 +1,11 @@
 # Optional AI
 
 Purpose: NL to SQL, explain a query, strict-error repair suggestion, regex from examples, column cleaning, describe file. Off by default.
-Design: [../../../design/ai.md](../../../design/ai.md). ADRs: 0018, 0019 (Proposed). Crate: csvedit-ai (library, no DuckDB), GUI feature `ai` + config `ai = true`.
+Design: [../../../design/ai.md](../../../design/ai.md). ADRs: 0018, 0019. Crate: csvedit-ai (library, no DuckDB), GUI feature `ai` + config `ai = true`.
 
 ## Behaviour
 Nothing is sent without an exact preview and an explicit Send; the previewed text is the sent text (sha256 logged). Masking of email/IBAN/phone/card; excluded columns renamed `col_N`, never named; placeholders unmasked locally. Hard cap 5 USD per month (config), blocked before any network; unpriced model refused unless a price is given; per-request cap. Sent-log is append-only, keeps text by default (`log_text` off stores sizes only); erasing texts keeps cost. Global kill switch. Key in keychain, never in logs or errors; plain HTTP to a remote host refused. A proposal is validated (one read-only statement accepted by the engine; regex must compile and satisfy examples; repair maps to known repairs) and never applied by itself.
-AI features are not exposed over MCP (proposed by lead, pending owner confirmation).
+AI features are not exposed over MCP (owner decision, ADR 0019).
 
 ## Acceptance criteria
 | # | Criterion | Test | Status |
@@ -22,4 +22,4 @@ AI features are not exposed over MCP (proposed by lead, pending owner confirmati
 | A10 | prices table dated and sourced | ai `prices::*` | done; OpenAI default model id taken from a search snippet (TDD 18:20), to verify |
 | A11 | GUI flow: preview == sent, send only from preview, proposal never applied, cancel | gui `ai_flow::*` (8) | done (TDD 19:37: written before module, green on first run, not seen red) |
 | A12 | real API call, real keychain | none | not done |
-| A13 | AI features not exposed over MCP | mcp `coverage::ai_features_are_listed_as_not_exposed` | done (decision Proposed) |
+| A13 | AI features not exposed over MCP | mcp `coverage::ai_features_are_listed_as_not_exposed` | done (decision Accepted by the owner) |

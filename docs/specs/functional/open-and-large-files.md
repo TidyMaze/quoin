@@ -28,4 +28,5 @@ Design: [../../../design/files.md](../../../design/files.md) section 2-3. ADRs: 
 | O10 | GUI first-grid-frame / RSS for 10 GB | qa/perf-results.md 2026-12-13T20:05Z 'egui 0.38 upgrade', load1 14.6 LOADED, 1 run: 10gb.csv first grid frame 294.5 ms, index done 18.3 s, max RSS 262 MB (footprint 311 MB); gui says it must be repeated alone before being quoted | partial |
 | O11 | encodings: UTF-8 only, UTF-16 explicit | see strict-format S6 | done |
 | O13 | `release_rows` hook and self-limiting RSS during scans (pages dropped every 96 MB read) | core `overlay::stats_limit_samples_and_release_rows_is_harmless`; API.md reports RSS 50-110 MB on 10 GB (no run recorded in qa/perf-results.md) | partial |
+| O14 | panel operations on 10 GB: replace preview 0.05 s, replace_all of a rare value 33.7 s, stats first snapshot 0.12 s, JSONL export of 2 M rows 3.6 s, peak RSS 122 MB | gui `panels_bench` (ignored, run by hand; figures from gui2's report, loaded, not recorded in qa/perf-results.md) | partial |
 | O12 | edit overlay without materialization | core `overlay::*` | done (see grid-and-editing) |
