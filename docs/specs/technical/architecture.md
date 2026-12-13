@@ -5,7 +5,7 @@ Workspace `.` (edition 2024, resolver 3). Crates keep the `csvedit-*` names unti
 | Crate | Role | Main deps | DuckDB |
 |---|---|---|---|
 | csvedit-core | strict parser, lazy index, table, overlay, edits, sort, find, types/stats | memchr, memmap2, regex, encoding_rs, rayon, tempfile, libc | no |
-| csvedit-query | DuckDB engine: select, group-by, pivot, join, diff, typed views, SQL completion, limits | duckdb (bundled), csvedit-core | yes |
+| csvedit-query | DuckDB engine: select, group-by, pivot, join, diff, typed views, SQL completion, limits | duckdb (system lib in dev, `duckdb-bundled` in release, ADR 0027), csvedit-core | yes |
 | csvedit-export | json, jsonl, md, sql, csv, xlsx, parquet | rust_xlsxwriter, serde_json; query (feature `sql`) | optional |
 | csvedit-ai | optional LLM client, payload, masking, cost cap, sent-log | reqwest (rustls), tokio, keyring, sha2 | no |
 | csvedit-control | agent protocol, controller, path policy, Unix-socket transport | core, export, serde, schemars; query (feature `sql`) | optional |

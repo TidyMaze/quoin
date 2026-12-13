@@ -9,7 +9,7 @@ name = "csvedit-mcp"
 path = "src/main.rs"
 
 [features]
-default = []
+default = ["sql"]
 sql = ["csvedit-control/sql"]
 duckdb-bundled = ["sql", "csvedit-control/duckdb-bundled"]
 

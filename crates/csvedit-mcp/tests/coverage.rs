@@ -99,6 +99,7 @@ fn table() -> BTreeMap<String, C> {
     for f in ["write_json", "write_jsonl", "write_markdown", "write_csv", "write_sql_insert", "write_xlsx", "write_parquet", "write_result_parquet"] { put(&format!("export:{f}"), Tool("export")); }
     put("query:typed_view_spec", Tool("sql_query")); put("core:disk_changed", Tool("poll_events")); put("model:disk_changed", Tool("poll_events")); put("model:start_unique_key", Tool("set_column_settings"));
     for f in ["free_space", "part_path", "write_atomic", "write_atomic_stream"] { put(&format!("export:{f}"), Not("file-writing helper behind export / save_as (atomic temp + rename, free-space check)")); }
+    put("query:set_overlay_long_range", Not("internal to csvedit-query: how an edited file-backed table is registered for SQL (overlay view)"));
     put("query:new", Tool("sql_query")); put("export:new", internal()); put("export:unique_names", internal());
     for f in ["md_escape"] { put(&format!("export:{f}"), internal()); }
     // ---- app settings (keymap.rs Config) and column / grid state (model.rs Doc)

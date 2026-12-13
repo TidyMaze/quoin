@@ -340,7 +340,7 @@ impl GroupByPanel {
 
 /// Run the statement (feature `sql`): the table is registered under its name in a private DuckDB and the first 100 rows come back.
 #[cfg(feature = "sql")]
-fn run_preview(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, name: String, sql: String) -> Result<PreviewRows, String> {
+pub fn run_preview(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, name: String, sql: String) -> Result<PreviewRows, String> {
     let t0 = std::time::Instant::now();
     let g = table.read().map_err(|_| "lock".to_string())?;
     let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
@@ -351,7 +351,7 @@ fn run_preview(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, pa
 }
 /// The whole result as a CSV file for a new tab (feature `sql`; DuckDB writes it, streamed).
 #[cfg(feature = "sql")]
-fn write_result(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, name: String, sql: String, out: std::path::PathBuf) -> Result<std::path::PathBuf, String> {
+pub fn write_result(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, name: String, sql: String, out: std::path::PathBuf) -> Result<std::path::PathBuf, String> {
     let g = table.read().map_err(|_| "lock".to_string())?;
     let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
     db.register(&name, &g, path.as_deref()).map_err(|e| e.to_string())?;
@@ -362,7 +362,7 @@ fn write_result(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, p
 }
 /// The first 100 rows of the pivot (feature `sql`): the plan is built from the data, then the SQL runs with the limit inside the statement.
 #[cfg(feature = "sql")]
-fn preview_pivot(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, spec: PivotSpec, extra: Vec<Measure>, tc: bool, tr: bool, top: bool) -> Result<PreviewRows, String> {
+pub fn preview_pivot(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, spec: PivotSpec, extra: Vec<Measure>, tc: bool, tr: bool, top: bool) -> Result<PreviewRows, String> {
     let t0 = std::time::Instant::now();
     let g = table.read().map_err(|_| "lock".to_string())?;
     let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
@@ -376,7 +376,7 @@ fn preview_pivot(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, 
 fn preview_pivot(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Option<std::path::PathBuf>, _: PivotSpec, _: Vec<Measure>, _: bool, _: bool, _: bool) -> Result<PreviewRows, String> { Err(tp("groupby.nosql").to_string()) }
 /// Pivot with totals / Top 50 written as a CSV for a new tab (feature `sql`).
 #[cfg(feature = "sql")]
-fn write_pivot(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, spec: PivotSpec, extra: Vec<Measure>, tc: bool, tr: bool, top: bool, out: std::path::PathBuf) -> Result<std::path::PathBuf, String> {
+pub fn write_pivot(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, spec: PivotSpec, extra: Vec<Measure>, tc: bool, tr: bool, top: bool, out: std::path::PathBuf) -> Result<std::path::PathBuf, String> {
     let g = table.read().map_err(|_| "lock".to_string())?;
     let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
     db.register(&spec.table, &g, path.as_deref()).map_err(|e| e.to_string())?;

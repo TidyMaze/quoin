@@ -19,3 +19,5 @@ Format: `date time | who | what | where`.
 2026-12-13T21:21Z | docs | Owner: ADR 0019 Accepted (AI not over MCP); new ADR 0025 local git safety net (only lead commits, never pushed, .gitattributes -text); ADR 0022 licence stays Proposed | adr
 2026-12-13T21:22Z | docs | Owner: licence GPL-3.0, ADR 0022 Accepted (variant only/or-later to confirm at publication; dependency licence re-check before publication) | adr/0022
 2026-12-13T21:36Z | docs | Owner: keymap contexts (global, grid, cell editor, SQL editor, panel, dialog; most specific wins), ADR 0026, K11 not done; Homebrew DuckDB 2.0.1 build switch: waiting for query ADR line | adr/0026
+2026-12-13T21:41Z | docs | ADR 0027: dev builds link system DuckDB 2.0.1 (.cargo/config.toml), release uses feature duckdb-bundled; refines ADR 0008 | adr/0027
+2026-12-13T21:41Z | docs | ADR 0027 deciders corrected to owner (switch + brew upgrade duckdb 2.0.1); memory re-measure with system lib planned in the quiet perf window | adr/0027

@@ -26,5 +26,8 @@ Red first (seen), minimal code, green; one line per cycle in TDD.md `time | what
 | gui | model, strict, jobs, keymap, rowset, completion, ai_flow, sql_session, control_host |
 | corpus | `qa/run.sh` (64 cases `qa/corpus/*.expect.json`), `qa/check.py`, `qa/editcheck.py`, `qa/gen.py`, `qa/mkcorpus.py` |
 
+## DuckDB linking
+Dev: `.cargo/config.toml` sets `DUCKDB_LIB_DIR` and `DUCKDB_INCLUDE_DIR` to Homebrew (`brew install duckdb`, 2.0.1). Release/publish: `--features duckdb-bundled` on the crate built (query, export, control, mcp, cli, gui). ADR 0027.
+
 ## Features
 `sql`, `control`, `ai`: all off by default; see architecture.md. `cargo test -p csvedit-control -p csvedit-mcp` runs the control and MCP tests; add `--features sql` only on the query agent's builds.
