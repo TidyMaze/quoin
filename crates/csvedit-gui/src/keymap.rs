@@ -34,6 +34,7 @@ actions! {
     SortAsc = "sort_asc", "Sort column ascending"; SortDesc = "sort_desc", "Sort column descending";
     ToggleTheme = "toggle_theme", "Toggle light/dark"; ToggleErrors = "toggle_errors", "Show/hide error panel"; Help = "help", "Help";
     PanelReplace = "panel_replace", "Find and replace panel"; PanelExport = "panel_export", "Export panel"; PanelSettings = "panel_settings", "Settings panel";
+    PanelTypes = "panel_types", "Types and unique key panel"; PanelStats = "panel_stats", "Statistics panel"; PanelGroupBy = "panel_groupby", "Group by / pivot panel"; PanelDiff = "panel_diff", "Compare two files panel";
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,6 +133,7 @@ pub const DEFAULT_KEYS: &[(&str, &str)] = &[
     ("mod+alt+up", "move_row_up"), ("mod+alt+down", "move_row_down"),
     ("mod+shift+equals", "insert_col_right"), ("mod+shift+minus", "delete_col"), ("mod+shift+d", "duplicate_col"),
     ("mod+shift+t", "toggle_theme"), ("mod+e", "toggle_errors"), ("f1", "help"), ("mod+h", "panel_replace"), ("mod+shift+e", "panel_export"), ("mod+,", "panel_settings"),
+    ("mod+shift+i", "panel_types"), ("mod+i", "panel_stats"), ("mod+shift+p", "panel_groupby"), ("mod+shift+m", "panel_diff"),
 ];
 const VIM_KEYS: &[(&str, &str)] = &[
     ("h", "move_left"), ("j", "move_down"), ("k", "move_up"), ("l", "move_right"),

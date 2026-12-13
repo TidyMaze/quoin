@@ -306,6 +306,10 @@ impl App {
             PanelReplace => { self.registry.open("replace"); return }
             PanelExport => { self.registry.open("export"); return }
             PanelSettings => { self.registry.open("settings"); return }
+            PanelTypes => { self.registry.open("types"); return }
+            PanelStats => { self.registry.open("stats"); return }
+            PanelGroupBy => { self.registry.open("groupby"); return }
+            PanelDiff => { self.registry.open("diff"); return }
             Escape => { if self.dialog.is_some() { self.dialog = Option::None } else if self.bar.is_some() { self.bar = Option::None } else if let Some(d) = self.ws.cur() { d.goto(d.cursor().0, d.cursor().1, false) } return }
             Action::None => return,
             _ => {}

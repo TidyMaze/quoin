@@ -35,7 +35,7 @@ fn group_by_result_goes_to_a_csv_for_a_new_tab_and_the_source_is_untouched() {
 #[test]
 fn pivot_preview_totals_equal_the_group_by_totals() {
     let r = preview_pivot(orders(), None, spec(), vec![], true, true, true).unwrap();
-    assert_eq!(r.columns, vec!["country", "late", "paid", "refund", "(vide)", "Total"].into_iter().map(String::from).collect::<Vec<_>>().iter().cloned().filter(|c| r.columns.contains(c)).collect::<Vec<_>>());
+    assert_eq!(r.columns, ["country", "(vide)", "late", "paid", "refund", "Total"].map(String::from).to_vec(), "values sorted, the empty one first");
     assert_eq!(r.rows.len(), 3, "DE, FR, Total");
     let last = r.rows.len() - 1;
     assert_eq!(cell(&r, last, "country").as_deref(), Some("Total"), "the Total row sorts last");
@@ -115,4 +115,19 @@ fn sql_diff_and_join_run_on_two_registered_tables() {
     assert_eq!(rows.len(), 3, "removed 1, changed 3, added 4: {txt:?}");
     let j = run_sql_join(&q, &JoinSpec { a: "a".into(), b: "b".into(), keys: vec!["id".into()], kind: JoinMode::Left }).unwrap();
     assert_eq!(j.total_rows(), 3);
+}
+
+#[test]
+fn sql_diff_and_join_results_go_to_csv_files_for_new_tabs() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = Arc::new(RwLock::new(tbl("id,city\n1,Paris\n2,Lyon\n3,Nice\n")));
+    let b = Arc::new(tbl("id,city\n2,Lyon\n3,Nantes\n4,Lille\n"));
+    let keys = vec!["id".to_string()];
+    let d = sql_diff_to_csv(a.clone(), None, b.clone(), None, &keys, dir.path().join("d").join("diff.csv")).unwrap();
+    let text = std::fs::read_to_string(&d).unwrap();
+    assert_eq!(text.lines().count(), 4, "header + removed 1 + changed 3 + added 4: {text}");
+    assert!(text.contains("Nantes") && text.contains("Lille") && text.contains("Paris"), "{text}");
+    let spec = JoinSpec { a: "a".into(), b: "b".into(), keys, kind: JoinMode::Inner };
+    let j = sql_join_to_csv(a, None, b, None, &spec, dir.path().join("join.csv")).unwrap();
+    assert_eq!(std::fs::read_to_string(&j).unwrap().lines().count(), 3, "header + ids 2 and 3");
 }

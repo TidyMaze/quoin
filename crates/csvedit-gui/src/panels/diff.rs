@@ -160,6 +160,35 @@ pub fn run_sql_diff(db: &csvedit_query::Db, a: &str, b: &str, keys: &[String]) -
     let k: Vec<&str> = keys.iter().map(|s| s.as_str()).collect();
     db.diff(a, b, &k).map_err(|e| e.to_string())
 }
+/// Both files registered as `a` and `b` in a private DuckDB; the result goes to a CSV for a new tab (feature `sql`).
+#[cfg(feature = "sql")]
+fn sql_pair(a: &Arc<RwLock<Table>>, a_path: Option<&std::path::Path>, b: &Table, b_path: Option<&std::path::Path>) -> Result<csvedit_query::Db, String> {
+    let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
+    db.register("a", &a.read().map_err(|_| "lock".to_string())?, a_path).map_err(|e| e.to_string())?;
+    db.register("b", b, b_path).map_err(|e| e.to_string())?;
+    Ok(db)
+}
+#[cfg(feature = "sql")]
+fn write_csv_result(r: &csvedit_query::ResultTable, out: PathBuf) -> Result<PathBuf, String> {
+    if let Some(d) = out.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())? }
+    r.copy_to(&out, "FORMAT CSV, HEADER").map_err(|e| e.to_string())?;
+    Ok(out)
+}
+#[cfg(feature = "sql")]
+pub fn sql_diff_to_csv(a: Arc<RwLock<Table>>, a_path: Option<PathBuf>, b: Arc<Table>, b_path: Option<PathBuf>, keys: &[String], out: PathBuf) -> Result<PathBuf, String> {
+    let db = sql_pair(&a, a_path.as_deref(), &b, b_path.as_deref())?;
+    write_csv_result(&run_sql_diff(&db, "a", "b", keys)?, out)
+}
+#[cfg(feature = "sql")]
+pub fn sql_join_to_csv(a: Arc<RwLock<Table>>, a_path: Option<PathBuf>, b: Arc<Table>, b_path: Option<PathBuf>, j: &JoinSpec, out: PathBuf) -> Result<PathBuf, String> {
+    let db = sql_pair(&a, a_path.as_deref(), &b, b_path.as_deref())?;
+    let j = JoinSpec { a: "a".into(), b: "b".into(), ..j.clone() };
+    write_csv_result(&run_sql_join(&db, &j)?, out)
+}
+#[cfg(not(feature = "sql"))]
+pub fn sql_diff_to_csv(_: Arc<RwLock<Table>>, _: Option<PathBuf>, _: Arc<Table>, _: Option<PathBuf>, _: &[String], _: PathBuf) -> Result<PathBuf, String> { Err(tp("diff.nosql").to_string()) }
+#[cfg(not(feature = "sql"))]
+pub fn sql_join_to_csv(_: Arc<RwLock<Table>>, _: Option<PathBuf>, _: Arc<Table>, _: Option<PathBuf>, _: &JoinSpec, _: PathBuf) -> Result<PathBuf, String> { Err(tp("diff.nosql").to_string()) }
 #[cfg(feature = "sql")]
 pub fn run_sql_join(db: &csvedit_query::Db, j: &JoinSpec) -> Result<csvedit_query::ResultTable, String> {
     use csvedit_query::JoinKind;

@@ -98,3 +98,14 @@ fn panel_keys() {
     assert_eq!(r.resolve(&k("e", "mod+shift")), Some(Action::PanelExport));
     assert_eq!(r.resolve(&k(",", "mod")), Some(Action::PanelSettings));
 }
+
+#[test]
+fn more_panel_keys_and_no_duplicates() {
+    let mut r = Resolver::new(Config::default());
+    assert_eq!(r.resolve(&k("i", "mod+shift")), Some(Action::PanelTypes));
+    assert_eq!(r.resolve(&k("i", "mod")), Some(Action::PanelStats));
+    assert_eq!(r.resolve(&k("p", "mod+shift")), Some(Action::PanelGroupBy));
+    assert_eq!(r.resolve(&k("m", "mod+shift")), Some(Action::PanelDiff));
+    let mut seen = std::collections::HashSet::new();
+    for (key, _) in csvedit_gui::keymap::DEFAULT_KEYS { assert!(seen.insert(*key), "duplicate default key {key}") }
+}
