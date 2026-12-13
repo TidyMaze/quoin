@@ -92,6 +92,7 @@ pub fn tp(key: &str) -> &str {
         "stats.as_table" => "Tableau",
         "stats.hist_wait" => "L'histogramme apparaît quand le calcul est terminé.",
         "stats.hist_max" => "Hauteur maximale : {n} valeurs par classe (survol : détail d'une classe).",
+        "stats.sampled_partial" => "Forme estimée sur {n} valeurs des lignes déjà indexées : l'indexation continue, le fichier entier n'est pas encore couvert.",
         "stats.sampled" => "Forme estimée sur {n} valeurs réparties dans le fichier.",
         "stats.others" => "autres",
         "stats.empty_label" => "(vide)",

@@ -159,8 +159,8 @@ impl Db {
         let mut sa = ca.clone(); sa.sort();
         let mut sb = cb.clone(); sb.sort();
         if sa != sb { return Err(QueryError::NoColumn(format!("columns of {a} and {b} differ"))) }
-        self.unique_key(a, keys)?;
-        self.unique_key(b, keys)?;
+        let big = self.is_big(a) || self.is_big(b);
+        if !big { self.unique_key(a, keys)?; self.unique_key(b, keys)?; } // big tables: checked on the key+hash tables below
         let others: Vec<&String> = ca.iter().filter(|c| !keys.contains(&c.as_str())).collect();
         let k0 = qi(keys[0]);
         let mut sel = vec![format!("CASE WHEN y.{k0} IS NULL THEN 'removed' WHEN x.{k0} IS NULL THEN 'added' ELSE 'changed' END AS status")];
@@ -172,7 +172,6 @@ impl Db {
             sel.push(format!("y.{} AS {}", qi(c), qi(&format!("{c} ({b})"))));
         }
         let on = keys.iter().map(|k| format!("x.{q} = y.{q}", q = qi(k))).collect::<Vec<_>>().join(" AND ");
-        let big = self.is_big(a) || self.is_big(b);
         let (mut from_a, mut from_b) = (qi(a), qi(b));
         let mut cleanup = vec![];
         if big {

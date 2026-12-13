@@ -129,3 +129,4 @@
 23:34 gui T25: diff errors French (panels_diff red then green), carry_keys (compile-red then green), numeric diff order (query test red then green, fix landed concurrently), Display-literal scan test; filename/hover and groupby spinner by screenshot only
 23:38 gui T06 keymap contexts: 7 tests in tests/keymap.rs red (compile) then green; app wiring (key_context) and ADR text checked by build only, not exercised in the app
 23:41 gui T09 settings contexts: 5 tests in panels_settings red (compile) then green; selector UI by screenshot only, shadow/keep-both buttons not exercised in the app (no key injection hook)
+23:44 gui T24: histogram partial label (stats.sampled_partial) and indexing click-tests on 10gb by screenshot only, no automated test for the label

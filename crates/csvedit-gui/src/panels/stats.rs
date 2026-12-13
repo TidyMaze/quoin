@@ -310,7 +310,7 @@ impl Panel for StatsPanel {
                         self.hist_job = Some((col, Job::spawn(move |cancel, _| { let g = table.read().map_err(|_| "lock".to_string())?; histogram(&g, col, &spec, BINS, range, HIST_ROWS, cancel) })));
                     }
                     match self.hist.as_ref().filter(|(c, _)| *c == col).map(|(_, h)| h) {
-                        Some(Ok(h)) => draw_histogram(ui, p, h, &name, self.show_table),
+                        Some(Ok(h)) => draw_histogram(ui, p, h, &name, self.show_table, self.partial.rows_covered(col).is_some() && doc.is_indexing()),
                         Some(Err(e)) => { ui.colored_label(p.error, e); }
                         None => { if s.pct < 1.0 { ui.label(RichText::new(tp("stats.hist_wait")).color(p.dim)); } else { ui.spinner(); } }
                     }
@@ -323,9 +323,9 @@ impl Panel for StatsPanel {
     }
 }
 
-fn draw_histogram(ui: &mut egui::Ui, p: &Palette, h: &Histogram, name: &str, as_table: bool) {
+fn draw_histogram(ui: &mut egui::Ui, p: &Palette, h: &Histogram, name: &str, as_table: bool, partial: bool) {
     ui.label(RichText::new(h.accessible_name(name)).small().color(p.dim));
-    if h.sampled { ui.label(RichText::new(tf("stats.sampled", &[("n", h.n.to_string())])).small().color(p.warn)); }
+    if h.sampled { ui.label(RichText::new(tf(if partial { "stats.sampled_partial" } else { "stats.sampled" }, &[("n", h.n.to_string())])).small().color(p.warn)); }
     if as_table {
         egui::ScrollArea::vertical().max_height(180.0).id_salt("hist_table").show(ui, |ui| { egui::Grid::new("hist_grid").striped(true).show(ui, |ui| { for (r, c) in h.table() { ui.label(RichText::new(r).monospace()); ui.label(c.to_string()); ui.end_row(); } }); });
         return;
