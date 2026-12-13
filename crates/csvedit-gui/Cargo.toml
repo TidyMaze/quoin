@@ -35,7 +35,7 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread"], optional = true }
 tokio-util = { version = "0.7.20", optional = true }
 
 [features]
-default = []
+default = ["sql"]
 # Optional AI panel (off by default at run time too: needs opt-in, consent, a key). No DuckDB.
 # SQL panel over DuckDB (built only by the query agent: bundled DuckDB is slow to compile)
 sql = ["dep:csvedit-query", "csvedit-export/sql"]

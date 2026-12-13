@@ -32,3 +32,13 @@ impl<T: Send + 'static> Job<T> {
     /// Block until done (tests, headless callers).
     pub fn wait(mut self) -> Option<T> { if self.finished { return None } self.finished = true; self.rx.recv().ok() }
 }
+
+/// Shown by Replace, Compare and Group-by while the file is still being indexed: results cover only the rows indexed so far.
+pub fn indexing_note(indexing: bool, pct: f32) -> Option<String> {
+    indexing.then(|| format!("Indexation en cours : {:.0} %. Les résultats ne portent que sur les lignes déjà indexées.", (pct * 100.0).floor()))
+}
+/// Actions that write or must be exact wait for the index to finish.
+pub fn indexing_block_reason(indexing: bool) -> Option<String> {
+    indexing.then(|| "Attendez la fin de l'indexation : l'action ne porterait que sur une partie du fichier.".to_string())
+}
+pub fn index_pct(doc: &crate::model::Doc) -> f32 { let ip = doc.index_progress(); if ip.bytes_total > 0 { ip.bytes_done as f32 / ip.bytes_total as f32 } else { 0.0 } }

@@ -272,10 +272,13 @@ impl Panel for ReplacePanel {
         let compiled = self.st.params.compile();
         if let Err(e) = &compiled { if !self.st.params.find.is_empty() { ui.colored_label(p.error, format!("! {e}")); } }
         let block = doc.is_read_only().then(|| tf("replace.readonly", &[("n", doc.error_count().to_string())]));
+        let indexing = doc.is_indexing();
+        if let Some(n) = super::job::indexing_note(indexing, super::job::index_pct(doc)) { ui.colored_label(p.warn, n); }
+        let block = block.or_else(|| super::job::indexing_block_reason(indexing));
         ui.horizontal(|ui| {
-            let can = compiled.is_ok() && self.pv.is_none() && self.ap.is_none() && block.is_none();
+            let can = compiled.is_ok() && self.pv.is_none() && self.ap.is_none() && (block.is_none() || indexing && !doc.is_read_only());
             let mut b = ui.add_enabled(can, egui::Button::new(tp("replace.preview")));
-            if let Some(r) = &block { b = b.on_disabled_hover_text(r.as_str()) }
+            if let Some(r) = block.as_ref().filter(|_| !indexing) { b = b.on_disabled_hover_text(r.as_str()) }
             if b.clicked() { self.start_preview(doc) }
             if self.st.has_preview() && self.pv.is_none() {
                 // Apply sits next to Preview, never below a long list

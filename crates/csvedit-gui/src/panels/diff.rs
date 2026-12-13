@@ -229,6 +229,8 @@ impl Panel for DiffPanel {
         let mut ev = vec![];
         let Some(doc) = doc else { ui.label(RichText::new(tp("panel.no_file")).color(p.dim)); return ev };
         if self.busy() { ui.ctx().request_repaint_after(std::time::Duration::from_millis(80)) }
+        let indexing = doc.is_indexing();
+        if let Some(n) = super::job::indexing_note(indexing, super::job::index_pct(doc)) { ui.colored_label(p.warn, n); }
         if let Some(r) = self.opening.as_mut().and_then(|j| j.try_take()) {
             self.opening = None;
             match r { Ok((path, t)) => { self.second = Some((path, Arc::new(t))); self.err = None; self.view = None } Err(e) => self.err = Some(e) }
@@ -263,7 +265,7 @@ impl Panel for DiffPanel {
         ui.horizontal_wrapped(|ui| { for (i, n) in common.iter().enumerate() { crate::theme::check(ui, &mut self.key_pick[i], n); } });
         let keys: Vec<String> = common.iter().enumerate().filter(|(i, _)| self.key_pick[*i]).map(|(_, n)| n.clone()).collect();
         ui.horizontal(|ui| {
-            let ok = !keys.is_empty() && self.run.is_none() && !doc.is_read_only();
+            let ok = !keys.is_empty() && self.run.is_none() && !doc.is_read_only() && !indexing;
             if ui.add_enabled(ok, egui::Button::new(tp("diff.run"))).clicked() {
                 let (a, b2, k) = (doc.table_arc(), b.clone(), keys.clone());
                 self.version = Some(doc.data_version);
@@ -271,7 +273,7 @@ impl Panel for DiffPanel {
                 self.run = Some(Job::spawn(move |cancel, prog| { let g = a.read().map_err(|_| DiffError::Cancelled)?; diff_tables(&g, &b2, &k, &DiffOpts::default(), cancel, &mut |d, n| prog.set(d, n)) }));
             }
             if let Some(j) = &self.run { ui.spinner(); ui.label(format!("{:.0} %", j.pct() * 100.0)); if ui.button(tp("job.cancel")).clicked() { j.cancel() } }
-            let sql_ok = !keys.is_empty() && self.sql_job.is_none() && !doc.is_read_only();
+            let sql_ok = !keys.is_empty() && self.sql_job.is_none() && !doc.is_read_only() && !indexing;
             if ui.add_enabled(sql_ok, egui::Button::new(tp("diff.sql_diff"))).clicked() {
                 let (a, ap, b2, bp, k) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.clone(), self.second.as_ref().map(|s| s.0.clone()), keys.clone());
                 let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join("differences_sql.csv");
@@ -287,7 +289,7 @@ impl Panel for DiffPanel {
             match j.validate(&a_names, &b_names) {
                 Ok(()) => { let sql = j.sql(&a_names, &b_names); ui.label(RichText::new(sql.clone()).monospace().small()); ui.horizontal(|ui| {
                     if ui.button(tp("diff.copy_sql")).clicked() { ui.ctx().copy_text(sql) }
-                    if ui.add_enabled(self.sql_job.is_none() && !doc.is_read_only(), egui::Button::new(tp("diff.join.run"))).clicked() {
+                    if ui.add_enabled(self.sql_job.is_none() && !doc.is_read_only() && !indexing, egui::Button::new(tp("diff.join.run"))).clicked() {
                         let (a, ap, b2, bp, spec) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.clone(), self.second.as_ref().map(|s| s.0.clone()), j.clone());
                         let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join("join.csv");
                         self.sql_job = Some(Job::spawn(move |_, _| sql_join_to_csv(a, ap, b2, bp, &spec, out)));

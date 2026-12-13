@@ -414,6 +414,7 @@ impl Panel for GroupByPanel {
             self.version = Some(doc.data_version);
         }
         let mut ev = vec![];
+        if let Some(n) = super::job::indexing_note(doc.is_indexing(), super::job::index_pct(doc)) { ui.colored_label(p.warn, n); }
         if let Some(r) = self.pv_job.as_mut().and_then(|j| j.try_take()) { self.pv_job = None; self.preview = Some(r) }
         if self.pv_job.is_some() { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)) }
         if let Some(r) = self.open_job.as_mut().and_then(|j| j.try_take()) { self.open_job = None; match r { Ok(path) => ev.push(PanelEvent::OpenFile(path)), Err(e) => self.preview = Some(Err(e)) } }
