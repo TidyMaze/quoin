@@ -926,3 +926,11 @@ fn unique_key_is_enforced_on_edits_refused_on_dup_data_and_restored_from_the_sid
     let Reply::Proposal(pr) = g.run(Command::ProposeEdits { tab: t2.clone(), edits: vec![sc(&t2, 2, "id", "1")] }).unwrap() else { panic!() };
     g.run(Command::ApplyEdits { tab: t2, approval_id: pr.approval_id }).unwrap();
 }
+
+#[test]
+fn group_by_accepts_every_aggregate_of_the_query_engine() {
+    for f in ["count", "sum", "avg", "min", "max", "count_distinct", "median", "stddev", "first", "last"] {
+        let j = format!(r#"{{"cmd":"group_by","tab":"t1","keys":["a"],"aggs":[{{"func":"{f}","column":"b"}}]}}"#);
+        serde_json::from_str::<Command>(&j).unwrap_or_else(|e| panic!("{f}: {e}"));
+    }
+}

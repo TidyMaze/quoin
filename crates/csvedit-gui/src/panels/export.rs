@@ -323,7 +323,26 @@ fn write_part(t: &Table, s: &ExportSpec, part: &Path, cancel: &AtomicBool, est: 
         }
         Format::Parquet => {
             #[cfg(feature = "sql")]
-            { if !whole_file(s) { return Err("parquet: whole file only (view and selection are not done)".into()) } csvedit_export::write_parquet(t, s.from.as_deref(), part).map_err(map_err)?; Ok(t.nrows().saturating_sub(t.header_rows())) }
+            {
+                if whole_file(s) { csvedit_export::write_parquet(t, s.from.as_deref(), part).map_err(map_err)?; return Ok(t.nrows().saturating_sub(t.header_rows())) }
+                // a view or a selection: the rows go to a strict CSV next to the target, DuckDB reads that, the CSV is always removed
+                let tmp = { let mut p = part.as_os_str().to_owned(); p.push(".subset.csv"); PathBuf::from(p) };
+                let mut cs = s.clone();
+                cs.format = Format::Csv; cs.raw = false; cs.always_quote = false; cs.eol = EolOpt::Keep; cs.bom = BomOpt::Keep; cs.path = tmp.clone();
+                let r = (|| -> Result<usize, String> {
+                    let f = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+                    let mut p = |d: u64| progress(d / 2, est.max(d));
+                    let mut w = CountingWriter { inner: io::BufWriter::with_capacity(1 << 20, f), cancel, done: 0, progress: &mut p };
+                    let n = write_text(t, &cs, &mut w, cancel, None)?;
+                    w.flush().map_err(|e| e.to_string())?;
+                    drop(w);
+                    let sub = Table::open(&tmp, &csvedit_core::OpenOptions { delimiter: Some(b','), ..Default::default() }).map_err(|e| e.to_string())?;
+                    csvedit_export::write_parquet(&sub, Some(&tmp), part).map_err(map_err)?;
+                    Ok(n)
+                })();
+                let _ = std::fs::remove_file(&tmp);
+                r
+            }
             #[cfg(not(feature = "sql"))]
             { let _ = part; Err("parquet needs the sql build (DuckDB)".into()) }
         }

@@ -47,7 +47,14 @@ impl From<duckdb::Error> for QueryError { fn from(e: duckdb::Error) -> Self { Qu
 pub type Result<T> = std::result::Result<T, QueryError>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LoadPath { ReadCsv, Appender }
+pub enum LoadPath {
+    /// the clean file, streamed through a `read_csv` view
+    ReadCsv,
+    /// the edited file: `read_csv` view patched with the (small) edited/deleted/inserted rows of the overlay, nothing copied
+    Overlay,
+    /// every cell copied into a DuckDB table (in-memory, lenient or column-edited tables)
+    Appender,
+}
 
 /// SQL string literal.
 pub fn lit(s: &str) -> String { format!("'{}'", s.replace('\'', "''")) }
@@ -131,6 +138,7 @@ impl Drop for Inner {
 
 /// Memory limit while a COPY (Parquet...) runs.
 const EXPORT_MEMORY_MB: usize = 400;
+const MAX_OVERLAY_RANGES: usize = 5000;
 const INITIAL_LINE: usize = 2 << 20;
 const NULLSTR: &str = "\u{1}csvedit-null\u{1}";
 
@@ -174,23 +182,31 @@ impl Db {
         let ddl = cols.iter().map(|c| format!("{} VARCHAR", qi(c))).collect::<Vec<_>>().join(", ");
         let kind: Option<String> = conn.query_row("SELECT table_type FROM information_schema.tables WHERE table_name = ?", [name], |r| r.get(0)).ok();
         match kind.as_deref() { Some("VIEW") => conn.execute_batch(&format!("DROP VIEW {}", qi(name)))?, Some(_) => conn.execute_batch(&format!("DROP TABLE {}", qi(name)))?, None => {} }
+        conn.execute_batch(&format!("DROP TABLE IF EXISTS {0}; DROP TABLE IF EXISTS {1}", qi(&format!("{name}__ov_edits")), qi(&format!("{name}__ov_new"))))?;
         let d = table.dialect();
         let enc = table.encoding();
+        let dirty = table.is_dirty();
+        // an edited file-backed table is patched from core's overlay (edited/deleted/inserted rows), as long as it only has row-level edits
+        let ov = if dirty { overlay_of(table, cols.len()) } else { None };
         let fast = path.filter(|_| {
-            !table.is_dirty() && !table.is_lossy() && matches!(enc, csvedit_core::Encoding::Utf8 | csvedit_core::Encoding::Utf8Bom)
+            (!dirty || ov.is_some()) && !table.is_lossy() && matches!(enc, csvedit_core::Encoding::Utf8 | csvedit_core::Encoding::Utf8Bom)
                 && table.ncols() > 1 /* blank line = 1 empty field for us, skipped by DuckDB */ && d.comment.is_none() && !d.tsv_escapes && table.allow().names().is_empty()
         });
         let how = if let Some(p) = fast {
             let colspec = cols.iter().map(|c| format!("{}: 'VARCHAR'", lit(c))).collect::<Vec<_>>().join(", ");
             let (quote, escape) = match d.quote { None => (String::new(), String::new()), Some(q) => ((q as char).to_string(), if d.backslash { "\\".to_string() } else { (q as char).to_string() }) };
             let size = INITIAL_LINE;
-            let sql = format!(
-                "CREATE VIEW {} AS SELECT * FROM read_csv({}, delim={}, quote={}, escape={}, header={}, columns={{{colspec}}}, nullstr={}, auto_detect=false, max_line_size=__SIZE__, parallel=true)",
-                qi(name), lit(&p.to_string_lossy()), lit(&(d.delim as char).to_string()), lit(&quote), lit(&escape), table.header_rows() == 1, lit(NULLSTR));
+            let scan = format!(
+                "read_csv({}, delim={}, quote={}, escape={}, header={}, columns={{{colspec}}}, nullstr={}, auto_detect=false, max_line_size=__SIZE__, parallel=true)",
+                lit(&p.to_string_lossy()), lit(&(d.delim as char).to_string()), lit(&quote), lit(&escape), table.header_rows() == 1, lit(NULLSTR));
+            let sql = match &ov {
+                None => format!("CREATE VIEW {} AS SELECT * FROM {scan}", qi(name)),
+                Some(ov) => ov.create_view(&conn, name, &cols, &scan, table.header_rows())?,
+            };
             let sql_now = sql.replace("__SIZE__", &size.to_string());
             conn.execute_batch(&sql_now)?; // a view: the file is streamed on every query, nothing is copied into RAM
             self.0.views.lock().unwrap().insert(name.to_string(), (sql, size));
-            LoadPath::ReadCsv
+            if ov.is_some() { LoadPath::Overlay } else { LoadPath::ReadCsv }
         } else {
             conn.execute_batch(&format!("CREATE TABLE {}({ddl})", qi(name)))?;
             let mut ap = conn.appender(name)?;
@@ -457,4 +473,52 @@ fn date_expr(v: &str, f: &DateFmt, time: bool) -> String {
         }
     };
     format!("CAST(COALESCE({}) AS {ty})", fmts.iter().map(|x| strp(x)).collect::<Vec<_>>().join(", "))
+}
+
+/// The row-level overlay of an edited file-backed table, when it can be applied to a `read_csv` scan of the source.
+struct Overlay { edits: Vec<(usize, Vec<String>)>, deleted: Vec<std::ops::Range<usize>>, new: Vec<Vec<String>> }
+fn overlay_of(t: &Table, ncols: usize) -> Option<Overlay> {
+    use csvedit_core::LayoutPiece;
+    let lay = t.overlay_layout()?;
+    let h = lay.header_rows;
+    let edits: Vec<_> = t.overlay_edits()?.into_iter().filter(|(fr, _)| *fr >= h).collect();
+    let deleted: Vec<_> = t.overlay_deleted().ok()?.into_iter().filter_map(|r| { let lo = r.start.max(h); (lo < r.end).then_some(lo..r.end) }).collect();
+    let new: Vec<Vec<String>> = lay.pieces.into_iter().filter_map(|p| match p { LayoutPiece::New(v) => Some(v), _ => None }).collect();
+    // a column operation changes the width of the rows: not a row-level overlay
+    // inline predicate size: beyond this many deleted ranges the copy path is the safer choice
+    if deleted.len() > MAX_OVERLAY_RANGES { return None }
+    if edits.iter().any(|(_, v)| v.len() != ncols) || new.iter().any(|v| v.len() != ncols) { return None }
+    Some(Overlay { edits, deleted, new })
+}
+impl Overlay {
+    /// Fills the small aux tables and returns the `CREATE VIEW` text (with `__SIZE__`).
+    fn create_view(&self, conn: &Connection, name: &str, cols: &[String], scan: &str, header_rows: usize) -> Result<String> {
+        let ddl = cols.iter().map(|c| format!("{} VARCHAR", qi(c))).collect::<Vec<_>>().join(", ");
+        let (te, tn) = (qi(&format!("{name}__ov_edits")), qi(&format!("{name}__ov_new")));
+        conn.execute_batch(&format!("CREATE TABLE {te}(__fr BIGINT, {ddl}); CREATE TABLE {tn}({ddl})"))?;
+        {
+            let mut ap = conn.appender(&format!("{name}__ov_edits"))?;
+            for (fr, v) in &self.edits {
+                let row = std::iter::once(duckdb::types::Value::BigInt(*fr as i64)).chain(v.iter().map(|c| duckdb::types::Value::Text(c.clone())));
+                ap.append_row(duckdb::appender_params_from_iter(row))?;
+            }
+            ap.flush()?;
+            let mut ap = conn.appender(&format!("{name}__ov_new"))?;
+            for v in &self.new { ap.append_row(duckdb::appender_params_from_iter(v.iter().cloned()))?; }
+            ap.flush()?;
+        }
+        let pick = cols.iter().map(|c| format!("CASE WHEN e.__fr IS NULL THEN b.{q} ELSE e.{q} END AS {q}", q = qi(c))).collect::<Vec<_>>().join(", ");
+        // streaming row numbers: DuckDB keeps scan order with preserve_insertion_order (checked on 142 M rows), file row = rn + header_rows - 1
+        let base = format!("SELECT row_number() OVER () + {} AS __fr, * FROM {scan}", header_rows as i64 - 1);
+        // deleted file rows as an inline predicate: a range join (NOT EXISTS ... >= lo AND < hi) makes DuckDB materialise the whole scan (measured 412 MB on 1 GB)
+        let del = if self.deleted.is_empty() { String::new() } else {
+            let singles: Vec<String> = self.deleted.iter().filter(|r| r.end == r.start + 1).map(|r| r.start.to_string()).collect();
+            let mut conds: Vec<String> = self.deleted.iter().filter(|r| r.end > r.start + 1).map(|r| format!("(b.__fr >= {} AND b.__fr < {})", r.start, r.end)).collect();
+            if !singles.is_empty() { conds.push(format!("b.__fr IN ({})", singles.join(", "))) }
+            format!(" WHERE NOT ({})", conds.join(" OR "))
+        };
+        let patched = format!("SELECT {pick} FROM ({base}) b LEFT JOIN {te} e ON e.__fr = b.__fr{del}");
+        let tail = if self.new.is_empty() { String::new() } else { format!(" UNION ALL SELECT * FROM {tn}") };
+        Ok(format!("CREATE VIEW {} AS {patched}{tail}", qi(name)))
+    }
 }

@@ -146,3 +146,18 @@ gui 21:10Z LOADED (load1 ~29, 1 run): sidecar unique key ["id"] on 10gb.csv (142
 | file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
 |---|---|---|---|---|---|---|---|
 | 10gb.csv | 129.6 | 157.7 | 13224.6 | 0.24/1.24 | 16.66/17.24 | 277 | 323 |
+
+## 2026-12-13T21:19Z gui2 'panel operations on 10gb.csv (142 460 000 rows)' LOADED load1=12.6 (end 6.8), 1 run, release, tests/panels_bench.rs (ignored test), whole run /usr/bin/time -l: max RSS 122 MB, footprint 20 MB
+| operation | time | note |
+|---|---|---|
+| index (wait_indexed) | 39.5 s | |
+| replace preview, frequent pattern, first 5000 hits | 0.047 s | lazy, stops at the limit |
+| replace preview, no match (full scan) | 74.5 s | cancellable, not cancelled in this run |
+| replace_all of one rare value on one column | 33.7 s | 7123 cells, one undo step |
+| stats, column amount: first snapshot / progress | 0.12 s / 45.8 % after 20 s | cancel gives phase Cancelled |
+| histogram, 200 000-row block sample | 0.19 s | sampled flag set |
+| type errors count, float with FR locale, whole column | 24.7 s | no per-row Vec |
+| export JSONL, selection of 2 000 000 rows | 3.6 s | 259 MB written through .part |
+| diff of the file against itself | 0.000 s | refused: above the 2 000 000-row in-memory limit, message names DuckDB |
+Not measured: unique-key declare (gui measured it: 64 s), group-by / pivot / SQL diff / Parquet (feature sql, not built by gui2). Single run each: repeat alone before relying on a number.
+- 21:29 query (load ~4-5): SQL over an EDITED 10gb.csv (4 edits, 2 deletes, 1 insert, overlay view): count + filter 21 s, peak RSS 110 MB; row_number() ordering verified on all 142.46 M rows (0 mismatches vs id).

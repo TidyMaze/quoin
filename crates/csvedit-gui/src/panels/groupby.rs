@@ -104,6 +104,104 @@ impl PivotSpec {
     }
 }
 
+/// Single-quoted SQL string.
+fn lit(s: &str) -> String { format!("'{}'", s.replace('\'', "''")) }
+
+/// What to do when the column key has more than `PIVOT_COLS` distinct values.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TooManyChoice { /// Keep the 50 most frequent values, everything else summed into "Autres".
+    TopAndOthers, /// Refuse: the owner narrows the data.
+    Refuse }
+/// Which values become columns, decided from the distinct count (never a silent cut: "Autres" is a visible column).
+/// Ok(true) = the remainder goes into "Autres"; Ok(false) = every value has its column.
+pub fn plan_width(distinct: usize, choice: TooManyChoice) -> Result<bool, PivotChoice> {
+    match check_pivot_width(distinct) { Ok(()) => Ok(false), Err(e) => match choice { TooManyChoice::TopAndOthers => Ok(true), TooManyChoice::Refuse => Err(e) } }
+}
+pub const TOTAL_LABEL: &str = "Total";
+pub const OTHERS_LABEL: &str = "Autres";
+pub const EMPTY_LABEL: &str = "(vide)";
+
+/// A pivot with its column values known: conditional aggregation, optional "Autres" column, "Total" column and "Total" row.
+/// Empty combinations are NULL, not 0. Plain SQL (also shown to the owner, copied, edited).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PivotPlan { pub spec: PivotSpec, /// Pivot values that get a column, "" = the empty value.
+    pub values: Vec<String>, pub others: bool, pub total_col: bool, pub total_row: bool }
+impl PivotPlan {
+    fn cond(&self, v: &str) -> String { format!("coalesce({}, '') = {}", qi(&self.spec.column), lit(v)) }
+    /// Output column names in order: row keys, one per value, Autres, Total (made unique when a value is called "Total" or like a key).
+    pub fn column_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.spec.rows.clone();
+        let mut add = |base: String| { let mut n = base.clone(); let mut k = 2; while names.iter().any(|x| x.eq_ignore_ascii_case(&n)) { n = format!("{base}_{k}"); k += 1 } names.push(n); };
+        for v in &self.values { add(if v.is_empty() { EMPTY_LABEL.to_string() } else { v.clone() }) }
+        if self.others { add(OTHERS_LABEL.into()) }
+        if self.total_col { add(TOTAL_LABEL.into()) }
+        names
+    }
+    fn cells(&self) -> Vec<String> {
+        let m = &self.spec.value;
+        let count_like = matches!(m.kind, AggKind::CountRows | AggKind::Count);
+        let wrap = |e: String| if count_like { format!("NULLIF({e}, 0)") } else { e };
+        let mut out = vec![];
+        for v in &self.values { out.push(wrap(format!("{} FILTER (WHERE {})", m.expr(&[]), self.cond(v)))) }
+        if self.others {
+            let any = self.values.iter().map(|v| self.cond(v)).collect::<Vec<_>>();
+            let cond = if any.is_empty() { "TRUE".to_string() } else { format!("NOT ({})", any.join(" OR ")) };
+            out.push(wrap(format!("{} FILTER (WHERE {cond})", m.expr(&[]))));
+        }
+        if self.total_col { out.push(m.expr(&[])) }
+        out
+    }
+    pub fn sql(&self) -> String {
+        let names = self.column_names();
+        let nk = self.spec.rows.len();
+        let cells = self.cells();
+        let table = qi(&self.spec.table);
+        let keys = self.spec.rows.iter().map(|k| qi(k)).collect::<Vec<_>>().join(", ");
+        let alias = |i: usize| qi(&names[i]);
+        let body = |keysel: Vec<String>, ord: u8, group: bool| {
+            let mut sel = vec![format!("{ord} AS _o")];
+            sel.extend(keysel.into_iter().enumerate().map(|(i, k)| format!("{k} AS {}", alias(i))));
+            sel.extend(cells.iter().enumerate().map(|(i, c)| format!("{c} AS {}", alias(nk + i))));
+            format!("SELECT {} FROM {table}{}", sel.join(", "), if group { format!(" GROUP BY {keys}") } else { String::new() })
+        };
+        let data = body(self.spec.rows.iter().map(|k| format!("CAST({} AS VARCHAR)", qi(k))).collect(), 0, true);
+        let outer: Vec<String> = (0..names.len()).map(|i| alias(i)).collect();
+        let order = std::iter::once("_o".to_string()).chain((0..nk).map(|i| alias(i))).collect::<Vec<_>>().join(", ");
+        if self.total_row {
+            let tot = body((0..nk).map(|i| if i == 0 { lit(TOTAL_LABEL) } else { "''".to_string() }).collect(), 1, false);
+            format!("SELECT {} FROM ({data} UNION ALL {tot}) ORDER BY {order}", outer.join(", "))
+        } else {
+            format!("SELECT {} FROM ({data}) ORDER BY {order}", outer.join(", "))
+        }
+    }
+}
+/// The statements that choose the column values: the distinct count, then the values (all sorted, or the `n` most frequent).
+pub fn distinct_sql(table: &str, col: &str) -> String { format!("SELECT count(DISTINCT coalesce({}, '')) FROM {}", qi(col), qi(table)) }
+pub fn values_sql(table: &str, col: &str, top: Option<usize>) -> String {
+    let c = format!("coalesce({}, '')", qi(col));
+    match top {
+        None => format!("SELECT DISTINCT {c} AS v FROM {} ORDER BY 1", qi(table)),
+        Some(n) => format!("SELECT {c} AS v, count(*) AS n FROM {} GROUP BY 1 ORDER BY n DESC, v LIMIT {n}", qi(table)),
+    }
+}
+
+/// Run a pivot with totals / Top 50 on the query engine and write the result as a CSV for a new tab (feature `sql`).
+#[cfg(feature = "sql")]
+pub fn run_pivot_plan(db: &csvedit_query::Db, spec: &PivotSpec, total_col: bool, total_row: bool, choice: TooManyChoice, out: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let one = |sql: &str| -> Result<csvedit_query::ResultTable, String> { db.query(sql).map_err(|e| e.to_string()) };
+    let d = one(&distinct_sql(&spec.table, &spec.column))?;
+    let distinct: usize = d.page(0, 1).ok().and_then(|r| r.first().and_then(|row| row.first().cloned().flatten())).and_then(|s| s.parse().ok()).ok_or("could not count the column values")?;
+    let others = plan_width(distinct, choice).map_err(|PivotChoice::TooMany { found, limit }| format!("{found} columns, limit {limit}"))?;
+    let vals = one(&values_sql(&spec.table, &spec.column, others.then_some(PIVOT_COLS)))?;
+    let rows = vals.page(0, PIVOT_COLS + 1).map_err(|e| e.to_string())?;
+    let values: Vec<String> = rows.iter().map(|r| r.first().cloned().flatten().unwrap_or_default()).collect();
+    let plan = PivotPlan { spec: spec.clone(), values, others, total_col, total_row };
+    let r = one(&plan.sql())?;
+    if let Some(d) = out.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())? }
+    r.copy_to(out, "FORMAT CSV, HEADER").map_err(|e| e.to_string())?;
+    Ok(out.to_path_buf())
+}
+
 // ---------- debounced preview ----------
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Start { pub id: u64, /// The previous run to cancel.

@@ -191,7 +191,7 @@ pub struct AggSpec { pub func: AggFunc, /// Column to aggregate (count may omit 
     #[serde(default)] pub column: Option<String> }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
-pub enum AggFunc { Count, Sum, Avg, Min, Max }
+pub enum AggFunc { Count, Sum, Avg, Min, Max, CountDistinct, Median, Stddev, /** first non-empty text in file order */ First, /** last non-empty text in file order */ Last }
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum JoinKind { #[default] Inner, Left, Full }

@@ -137,3 +137,72 @@ fn result_tab_request_leaves_the_source_alone_and_is_named_from_the_source() {
     let b = Builder::new("orders_2026", cols());
     assert_eq!(b.result_tab_name(), "group_orders_2026.csv");
 }
+
+// ---- pivot: totals and "Top 50 + Autres" (design/types-stats.md section 8) ----
+fn plan(values: &[&str], others: bool, tc: bool, tr: bool) -> PivotPlan {
+    PivotPlan { spec: PivotSpec { table: "orders".into(), rows: vec!["country".into()], column: "status".into(), value: m(AggKind::Sum, "amount") },
+        values: values.iter().map(|s| s.to_string()).collect(), others, total_col: tc, total_row: tr }
+}
+
+#[test]
+fn pivot_plan_sql_golden_with_both_totals() {
+    let p = plan(&["paid", "refund"], false, true, true);
+    let agg = "sum(TRY_CAST(\"amount\" AS DOUBLE))";
+    let data = format!("SELECT 0 AS _o, CAST(\"country\" AS VARCHAR) AS \"country\", {agg} FILTER (WHERE coalesce(\"status\", '') = 'paid') AS \"paid\", {agg} FILTER (WHERE coalesce(\"status\", '') = 'refund') AS \"refund\", {agg} AS \"Total\" FROM \"orders\" GROUP BY \"country\"");
+    let tot = format!("SELECT 1 AS _o, 'Total' AS \"country\", {agg} FILTER (WHERE coalesce(\"status\", '') = 'paid') AS \"paid\", {agg} FILTER (WHERE coalesce(\"status\", '') = 'refund') AS \"refund\", {agg} AS \"Total\" FROM \"orders\"");
+    assert_eq!(p.sql(), format!("SELECT \"country\", \"paid\", \"refund\", \"Total\" FROM ({data} UNION ALL {tot}) ORDER BY _o, \"country\""));
+    assert_eq!(p.column_names(), vec!["country", "paid", "refund", "Total"]);
+}
+
+#[test]
+fn pivot_without_totals_has_no_union_and_no_total_column() {
+    let s = plan(&["paid"], false, false, false).sql();
+    assert!(!s.contains("UNION") && !s.contains("\"Total\""), "{s}");
+    let s = plan(&["paid"], false, true, false).sql();
+    assert!(!s.contains("UNION") && s.contains("AS \"Total\""));
+}
+
+#[test]
+fn pivot_counts_show_empty_combinations_as_null_not_zero() {
+    let mut p = plan(&["paid"], false, false, false);
+    p.spec.value = Measure { kind: AggKind::CountRows, col: None };
+    assert!(p.sql().contains("NULLIF(count(*) FILTER (WHERE coalesce(\"status\", '') = 'paid'), 0)"), "{}", p.sql());
+    p.spec.value = m(AggKind::Sum, "amount");
+    assert!(!p.sql().contains("NULLIF("), "sum is already NULL on no rows");
+}
+
+#[test]
+fn others_column_collects_every_value_not_kept_and_the_empty_value_is_named() {
+    let p = plan(&["paid", ""], true, true, false);
+    assert_eq!(p.column_names(), vec!["country", "paid", "(vide)", "Autres", "Total"]);
+    let s = p.sql();
+    assert!(s.contains("FILTER (WHERE NOT (coalesce(\"status\", '') = 'paid' OR coalesce(\"status\", '') = '')) AS \"Autres\""), "{s}");
+    assert!(s.contains("coalesce(\"status\", '') = '' ) AS \"(vide)\"") || s.contains("FILTER (WHERE coalesce(\"status\", '') = '') AS \"(vide)\""), "{s}");
+}
+
+#[test]
+fn a_value_called_total_or_like_a_key_gets_a_distinct_column_name() {
+    let p = plan(&["Total", "country"], false, true, false);
+    assert_eq!(p.column_names(), vec!["country", "Total", "country_2", "Total_2"]);
+}
+
+#[test]
+fn quotes_in_values_are_escaped() {
+    let s = plan(&["it's"], false, false, false).sql();
+    assert!(s.contains("= 'it''s'"), "{s}");
+}
+
+#[test]
+fn width_plan_top_and_others_only_above_50_and_refusal_is_explicit() {
+    assert_eq!(plan_width(50, TooManyChoice::TopAndOthers), Ok(false));
+    assert_eq!(plan_width(51, TooManyChoice::TopAndOthers), Ok(true));
+    assert_eq!(plan_width(412, TooManyChoice::Refuse), Err(PivotChoice::TooMany { found: 412, limit: 50 }));
+    assert_eq!(plan_width(12, TooManyChoice::Refuse), Ok(false));
+}
+
+#[test]
+fn value_selection_sql_golden() {
+    assert_eq!(distinct_sql("orders", "status"), "SELECT count(DISTINCT coalesce(\"status\", '')) FROM \"orders\"");
+    assert_eq!(values_sql("orders", "status", None), "SELECT DISTINCT coalesce(\"status\", '') AS v FROM \"orders\" ORDER BY 1");
+    assert_eq!(values_sql("orders", "status", Some(50)), "SELECT coalesce(\"status\", '') AS v, count(*) AS n FROM \"orders\" GROUP BY 1 ORDER BY n DESC, v LIMIT 50");
+}

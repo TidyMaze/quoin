@@ -90,3 +90,11 @@ fn config_writes_toml_that_reads_back_the_same() {
     let back = Config::from_toml(&c.to_toml()).unwrap();
     assert_eq!((back.vim, back.ai, back.theme, back.keys), (true, true, c.theme, c.keys));
 }
+
+#[test]
+fn panel_keys() {
+    let mut r = Resolver::new(Config::default());
+    assert_eq!(r.resolve(&k("h", "mod")), Some(Action::PanelReplace));
+    assert_eq!(r.resolve(&k("e", "mod+shift")), Some(Action::PanelExport));
+    assert_eq!(r.resolve(&k(",", "mod")), Some(Action::PanelSettings));
+}

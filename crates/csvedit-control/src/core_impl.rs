@@ -911,6 +911,8 @@ impl CoreController {
             Err(e) => return Err(ControlError::Io { message: format!("{}: {e}", path.display()) }),
         }
         let bytes = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+        // core re-opens a big saved file lazily: the table is read-only until its index is rebuilt, so wait for it here
+        { let mut tb = t.tbm(); if tb.is_indexing() { tb.wait_indexed(); } }
         // a key declared on the table by someone else (the GUI) is mirrored into the sidecar
         let live = t.tb().unique_key_names();
         if live != t.sidecar.unique_key { t.sidecar.unique_key = live; let _ = t.store_sidecar(); }
@@ -1104,7 +1106,7 @@ impl CoreController {
         cols.iter().map(|c| Ok(names[Self::col(&tbg, c)?].clone())).collect()
     }
     #[cfg(feature = "sql")]
-    fn agg(f: AggFunc) -> csvedit_query::Agg { match f { AggFunc::Count => csvedit_query::Agg::Count, AggFunc::Sum => csvedit_query::Agg::Sum, AggFunc::Avg => csvedit_query::Agg::Avg, AggFunc::Min => csvedit_query::Agg::Min, AggFunc::Max => csvedit_query::Agg::Max } }
+    fn agg(f: AggFunc) -> csvedit_query::Agg { match f { AggFunc::Count => csvedit_query::Agg::Count, AggFunc::Sum => csvedit_query::Agg::Sum, AggFunc::Avg => csvedit_query::Agg::Avg, AggFunc::Min => csvedit_query::Agg::Min, AggFunc::Max => csvedit_query::Agg::Max, AggFunc::CountDistinct => csvedit_query::Agg::CountDistinct, AggFunc::Median => csvedit_query::Agg::Median, AggFunc::Stddev => csvedit_query::Agg::Stddev, AggFunc::First => csvedit_query::Agg::First, AggFunc::Last => csvedit_query::Agg::Last } }
     #[cfg(feature = "sql")]
     fn group_by(&self, id: &str, keys: &[String], aggs: &[AggSpec], offset: usize, limit: usize) -> R<Reply> {
         let db = self.sql_db(&[id])?;

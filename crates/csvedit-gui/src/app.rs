@@ -303,6 +303,9 @@ impl App {
             ToggleTheme => { let th = if self.theme == Theme::Dark { Theme::Light } else { Theme::Dark }; self.apply_theme(ctx, th); return }
             ToggleErrors => { self.errors_open = !self.errors_open; return }
             Help => { self.dialog = Some(Dialog::Help); return }
+            PanelReplace => { self.registry.open("replace"); return }
+            PanelExport => { self.registry.open("export"); return }
+            PanelSettings => { self.registry.open("settings"); return }
             Escape => { if self.dialog.is_some() { self.dialog = Option::None } else if self.bar.is_some() { self.bar = Option::None } else if let Some(d) = self.ws.cur() { d.goto(d.cursor().0, d.cursor().1, false) } return }
             Action::None => return,
             _ => {}
@@ -496,7 +499,7 @@ impl App {
             if let Some(f) = d.filter_active() { ui.separator(); ui.label(RichText::new(format!("filtre /{f}/")).color(pal.accent)); }
             if let Some((k, frac)) = d.job_progress() {
                 ui.separator();
-                ui.add(egui::ProgressBar::new(frac).desired_width(120.0).text(match k { JobKind::Filter => t("job.filter"), JobKind::Find => t("job.find"), JobKind::Sort => t("job.sort"), JobKind::Save => t("job.save"), JobKind::Key => t("job.key") }));
+                ui.add(egui::ProgressBar::new(frac).desired_width(220.0).text(match k { JobKind::Filter => t("job.filter"), JobKind::Find => t("job.find"), JobKind::Sort => t("job.sort"), JobKind::Save => t("job.save"), JobKind::Key => t("job.key") }));
                 if ui.small_button(t("job.cancel")).clicked() { self.cancel_job = true }
             }
             if let Some(v) = vim { ui.separator(); ui.label(RichText::new(match v { VimMode::Normal => "NORMAL", VimMode::Insert => "INSERT", VimMode::Visual => "VISUAL" }).strong()); }
@@ -820,6 +823,7 @@ impl eframe::App for App {
             #[cfg(feature = "ai")]
             "aisend" => { if let Some((p, _)) = self.ai.as_mut() { p.demo_send() } }
             #[cfg(feature = "ai")]
+            "panel" => { self.registry.open(arg); }
             "aipanel" => { if let Some((_, open)) = self.ai.as_mut() { *open = true } }
             #[cfg(feature = "control")]
             "agentwrite" => { if let Some(d) = self.ws.cur() { d.agent_write = true } }

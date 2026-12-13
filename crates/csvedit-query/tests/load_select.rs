@@ -65,9 +65,13 @@ fn edited_unsaved_table_is_what_the_query_sees() {
     t.set_value(1, 0, "EDITED".into()).unwrap();
     assert!(t.is_dirty());
     let db = Db::open(&t, Some(&corpus("ok_basic.csv"))).unwrap();
+    assert_eq!(db.load_path("t"), Some(LoadPath::Overlay), "an edited file-backed table is patched, not copied");
+    let r = db.query("SELECT * FROM t WHERE a = 'EDITED'").unwrap();
+    assert_eq!(r.total_rows(), 1);
+    // without the source path the cells are copied
+    let db = Db::open(&t, None).unwrap();
     assert_eq!(db.load_path("t"), Some(LoadPath::Appender));
-    let r = db.query("SELECT * FROM t LIMIT 1").unwrap();
-    assert_eq!(all(&r)[0][0], s("EDITED"));
+    assert_eq!(all(&db.query("SELECT * FROM t LIMIT 1").unwrap())[0][0], s("EDITED"));
 }
 
 #[test]
