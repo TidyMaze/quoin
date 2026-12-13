@@ -23,3 +23,4 @@ Format: `date time | who | what | where`.
 2026-12-13T21:41Z | docs | ADR 0027 deciders corrected to owner (switch + brew upgrade duckdb 2.0.1); memory re-measure with system lib planned in the quiet perf window | adr/0027
 2026-12-13T21:47Z | docs | Owner: TASKS.csv single task list (ADR 0028); docs row T14 noted | adr/0028
 2026-12-13T21:48Z | docs | ADR 0028: TASKS.csv edited only via qa/task.py (lead instruction) | adr/0028
+2026-12-13T22:03Z | docs | Owner rule: screenshot after every task, recorded in ADR 0028; docs screenshot of acceptance.csv taken | adr/0028
