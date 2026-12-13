@@ -164,7 +164,8 @@ pub fn run_sql_diff(db: &csvedit_query::Db, a: &str, b: &str, keys: &[String]) -
 #[cfg(feature = "sql")]
 fn sql_pair(a: &Arc<RwLock<Table>>, a_path: Option<&std::path::Path>, b: &Table, b_path: Option<&std::path::Path>) -> Result<csvedit_query::Db, String> {
     let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
-    db.register("a", &a.read().map_err(|_| "lock".to_string())?, a_path).map_err(|e| e.to_string())?;
+    let ga = a.read().map_err(|_| "lock".to_string())?;
+    db.register("a", &*ga, a_path).map_err(|e| e.to_string())?;
     db.register("b", b, b_path).map_err(|e| e.to_string())?;
     Ok(db)
 }
@@ -206,22 +207,23 @@ use crate::panels::i18n_panels::tp;
 use crate::theme::Palette;
 use eframe::egui::{self, RichText};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 pub struct DiffPanel {
     second: Option<(PathBuf, Arc<Table>)>, opening: Option<Job<Result<(PathBuf, Table), String>>>,
     key_pick: Vec<bool>, key_for: Vec<String>, run: Option<Job<Result<DiffResult, DiffError>>>, view: Option<DiffView>, err: Option<String>,
     cur: Option<usize>, join: JoinMode, show_join: bool, version: Option<u64>, stale: bool,
+    sql_job: Option<Job<Result<PathBuf, String>>>,
 }
 impl Default for DiffPanel { fn default() -> Self { DiffPanel::new() } }
 impl DiffPanel {
-    pub fn new() -> DiffPanel { DiffPanel { second: None, opening: None, key_pick: vec![], key_for: vec![], run: None, view: None, err: None, cur: None, join: JoinMode::Inner, show_join: false, version: None, stale: false } }
+    pub fn new() -> DiffPanel { DiffPanel { second: None, opening: None, key_pick: vec![], key_for: vec![], run: None, view: None, err: None, cur: None, join: JoinMode::Inner, show_join: false, version: None, stale: false, sql_job: None } }
 }
 fn status_label(s: Status) -> (&'static str, &'static str) { match s { Status::Added => ("+", "diff.added"), Status::Removed => ("−", "diff.removed"), Status::Changed => ("~", "diff.changed") } }
 impl Panel for DiffPanel {
     fn id(&self) -> &'static str { "diff" }
     fn title(&self) -> String { tp("diff.title").to_string() }
-    fn busy(&self) -> bool { self.run.is_some() || self.opening.is_some() }
+    fn busy(&self) -> bool { self.run.is_some() || self.opening.is_some() || self.sql_job.is_some() }
     fn cancel(&mut self) { if let Some(j) = &self.run { j.cancel() } }
     fn ui(&mut self, ui: &mut egui::Ui, p: &Palette, doc: Option<&mut Doc>) -> Vec<PanelEvent> {
         let mut ev = vec![];
@@ -235,6 +237,7 @@ impl Panel for DiffPanel {
             self.run = None;
             match r { Ok(res) => { self.view = Some(DiffView::new(res)); self.err = None; self.stale = false } Err(DiffError::Cancelled) => {} Err(e) => self.err = Some(e.to_string()) }
         }
+        if let Some(r) = self.sql_job.as_mut().and_then(|j| j.try_take()) { self.sql_job = None; match r { Ok(f) => ev.push(PanelEvent::OpenFile(f)), Err(e) => self.err = Some(e) } }
         if self.view.is_some() && self.version.is_some_and(|v| v != doc.version) { self.stale = true }
         ui.horizontal(|ui| {
             ui.label(tp("diff.second"));
@@ -268,6 +271,13 @@ impl Panel for DiffPanel {
                 self.run = Some(Job::spawn(move |cancel, prog| { let g = a.read().map_err(|_| DiffError::Cancelled)?; diff_tables(&g, &b2, &k, &DiffOpts::default(), cancel, &mut |d, n| prog.set(d, n)) }));
             }
             if let Some(j) = &self.run { ui.spinner(); ui.label(format!("{:.0} %", j.pct() * 100.0)); if ui.button(tp("job.cancel")).clicked() { j.cancel() } }
+            let sql_ok = !keys.is_empty() && self.sql_job.is_none() && !doc.is_read_only();
+            if ui.add_enabled(sql_ok, egui::Button::new(tp("diff.sql_diff"))).clicked() {
+                let (a, ap, b2, bp, k) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.clone(), self.second.as_ref().map(|s| s.0.clone()), keys.clone());
+                let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join("differences_sql.csv");
+                self.sql_job = Some(Job::spawn(move |_, _| sql_diff_to_csv(a, ap, b2, bp, &k, out)));
+            }
+            if self.sql_job.is_some() { ui.spinner(); }
             ui.checkbox(&mut self.show_join, tp("diff.join"));
         });
         if let Some(e) = &self.err { ui.colored_label(p.error, e); }
@@ -275,7 +285,14 @@ impl Panel for DiffPanel {
             ui.horizontal(|ui| { for (m, k) in [(JoinMode::Inner, "diff.join.inner"), (JoinMode::Left, "diff.join.left"), (JoinMode::Full, "diff.join.full")] { ui.selectable_value(&mut self.join, m, tp(k)); } });
             let j = JoinSpec { a: "A".into(), b: "B".into(), keys: keys.clone(), kind: self.join };
             match j.validate(&a_names, &b_names) {
-                Ok(()) => { let sql = j.sql(&a_names, &b_names); ui.label(RichText::new(sql.clone()).monospace().small()); if ui.button(tp("diff.copy_sql")).clicked() { ui.ctx().copy_text(sql) } ui.label(RichText::new(tp("diff.join.note")).small().color(p.dim)); }
+                Ok(()) => { let sql = j.sql(&a_names, &b_names); ui.label(RichText::new(sql.clone()).monospace().small()); ui.horizontal(|ui| {
+                    if ui.button(tp("diff.copy_sql")).clicked() { ui.ctx().copy_text(sql) }
+                    if ui.add_enabled(self.sql_job.is_none() && !doc.is_read_only(), egui::Button::new(tp("diff.join.run"))).clicked() {
+                        let (a, ap, b2, bp, spec) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.clone(), self.second.as_ref().map(|s| s.0.clone()), j.clone());
+                        let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join("join.csv");
+                        self.sql_job = Some(Job::spawn(move |_, _| sql_join_to_csv(a, ap, b2, bp, &spec, out)));
+                    }
+                }); ui.label(RichText::new(tp("diff.join.note")).small().color(p.dim)); }
                 Err(e) => { ui.colored_label(p.warn, e); }
             }
         }
