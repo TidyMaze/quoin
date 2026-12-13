@@ -1,5 +1,4 @@
 use csvedit_export::*;
-use std::io::Write;
 
 #[test]
 fn stream_goes_through_part_then_renames() {

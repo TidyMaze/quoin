@@ -115,7 +115,7 @@ fn query_runs_off_thread_and_can_be_cancelled() {
     let db = Db::open(&t, Some(&corpus("ok_basic.csv"))).unwrap();
     let job = db.spawn_query("SELECT count(*) FROM t".into());
     assert_eq!(all(&job.wait().unwrap()).len(), 1);
-    let slow = db.spawn_query("SELECT count(*) FROM range(3000000000) a".into());
+    let slow = db.spawn_query("SELECT count(*) FROM range(300000) a, range(300000) b WHERE (a.range * b.range) % 7 = 1".into());
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert!(slow.try_result().is_none());
     slow.cancel();

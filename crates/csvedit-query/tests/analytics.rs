@@ -111,3 +111,25 @@ fn join_diff_refuse_bad_files_at_register() {
     let bad = Table::from_bytes(b"a,b\n1\n".to_vec(), &opts()).unwrap();
     assert!(matches!(Db::new().unwrap().register("a", &bad, None), Err(QueryError::Invalid { .. })));
 }
+
+#[test]
+fn group_by_count_distinct_median_stddev_first_last() {
+    let db = Db::open(&mem(SALES), None).unwrap();
+    let r = db.group_by("t", &["region"], &[(Agg::CountDistinct, "product"), (Agg::Median, "qty"), (Agg::Stddev, "qty"), (Agg::First, "product"), (Agg::Last, "product")]).unwrap();
+    assert_eq!(r.columns(), ["region", "count_distinct_product", "median_qty", "stddev_qty", "first_product", "last_product"]);
+    let g = all(&r);
+    assert_eq!(g[0], vec![s("AS"), s("1"), s("1.0"), None, s("fig"), s("fig")]); // stddev of one value is NULL
+    assert_eq!(g[1][..4], [s("EU"), s("2"), s("2.5"), s("0.7071067811865476")]);
+    assert_eq!(g[1][4..], [s("apple"), s("pear")]);
+    assert_eq!(g[2][..3], [s("US"), s("2"), s("7.5")]); // the empty qty is ignored; distinct counts non-empty values only
+    assert_eq!(g[2][4..], [s("apple"), s("pear")]);
+}
+#[test]
+fn count_distinct_ignores_empty_and_pivot_accepts_new_aggregates() {
+    let db = Db::open(&mem("k,p,v\na,x,1\na,x,\na,y,3\nb,x,1\nb,y,1\n"), None).unwrap();
+    let r = db.group_by("t", &["k"], &[(Agg::CountDistinct, "v")]).unwrap();
+    assert_eq!(all(&r), rows(&[&["a", "2"], &["b", "1"]]));
+    let r = db.pivot("t", &["k"], "p", Agg::CountDistinct, "v").unwrap();
+    assert_eq!(all(&r), rows(&[&["a", "1", "1"], &["b", "1", "1"]]));
+    assert!(db.group_by("t", &["k"], &[(Agg::Median, "*")]).is_err(), "* only for count");
+}

@@ -1,0 +1,24 @@
+//! WCAG contrast of every palette colour the panels use for text (dim, ok, warn, error, accent, text) on every surface
+//! they sit on. Thresholds are those of design/check_contrast.py (text 4.5). A failure is reported, never loosened.
+use csvedit_gui::{keymap::Theme, theme::Palette};
+use eframe::egui::Color32;
+
+fn lin(c: u8) -> f64 { let x = c as f64 / 255.0; if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) } }
+fn lum(c: Color32) -> f64 { 0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b()) }
+fn ratio(a: Color32, b: Color32) -> f64 { let (x, y) = (lum(a), lum(b)); let (hi, lo) = if x > y { (x, y) } else { (y, x) }; (hi + 0.05) / (lo + 0.05) }
+
+#[test]
+fn panel_text_colours_reach_4_5_on_every_panel_surface() {
+    let mut bad = vec![];
+    for (tn, t) in [("dark", Theme::Dark), ("light", Theme::Light)] {
+        let p = Palette::of(t);
+        let fg = [("text", p.text), ("dim", p.dim), ("ok", p.ok), ("warn", p.warn), ("error", p.error), ("accent", p.accent)];
+        let bgs = [("bg", p.bg), ("bg_panel", p.bg_panel), ("bg_raised", p.bg_raised), ("bg_hover", p.bg_hover)];
+        for (fname, f) in fg { for (bname, b) in bgs { let r = ratio(f, b); if r < 4.5 { bad.push(format!("{tn} {fname} on {bname}: {r:.2}")) } } }
+        for (fname, f, bname, b) in [("error", p.error, "error_bg", p.error_bg), ("ok", p.ok, "ok_bg", p.ok_bg), ("warn", p.warn, "warn_bg", p.warn_bg), ("on_accent", p.on_accent, "accent", p.accent)] {
+            let r = ratio(f, b); if r < 4.5 { bad.push(format!("{tn} {fname} on {bname}: {r:.2}")) }
+        }
+        let r = ratio(p.border, p.bg_panel); if r < 3.0 { bad.push(format!("{tn} border on bg_panel: {r:.2} (ui 3.0)")) }
+    }
+    assert!(bad.is_empty(), "contrast failures: {bad:#?}");
+}

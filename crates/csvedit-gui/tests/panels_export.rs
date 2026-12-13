@@ -1,5 +1,5 @@
 //! Export dialog logic (design/files.md section 7, tests 28-34): scopes, per-format options, `.part` then rename, cancel removes the `.part`.
-use csvedit_core::{OpenOptions, Table};
+use csvedit_core::{ColType, OpenOptions, Table};
 use csvedit_gui::panels::export::*;
 use std::sync::atomic::AtomicBool;
 
@@ -198,4 +198,80 @@ fn parquet_without_the_sql_build_says_so() {
     let dir = tempfile::tempdir().unwrap();
     let r = run_export(&data(), &spec(Format::Parquet, &dir.path().join("o.parquet")), &no(), &mut |_, _| {});
     if cfg!(feature = "sql") { assert!(r.is_ok(), "{r:?}") } else { assert!(r.unwrap_err().contains("sql")) }
+}
+
+// ---- options: CSV line ending and BOM, JSON typed values ----
+fn bytes_of(t: &Table, s: &ExportSpec) -> Vec<u8> { run_export(t, s, &no(), &mut |_, _| {}).unwrap(); std::fs::read(&s.path).unwrap() }
+
+#[test]
+fn csv_eol_option_changes_record_ends_but_never_a_newline_inside_a_quoted_cell() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = tbl("id,note\n1,\"two\nlines\"\n2,x\n");
+    for (raw, eol, want) in [
+        (true, EolOpt::CrLf, "id,note\r\n1,\"two\nlines\"\r\n2,x\r\n"),
+        (false, EolOpt::CrLf, "id,note\r\n1,\"two\nlines\"\r\n2,x\r\n"),
+        (true, EolOpt::Lf, "id,note\n1,\"two\nlines\"\n2,x\n"),
+    ] {
+        let mut s = spec(Format::Csv, &dir.path().join(format!("o{raw}{eol:?}.csv")));
+        s.raw = raw; s.eol = eol;
+        assert_eq!(String::from_utf8(bytes_of(&t, &s)).unwrap(), want, "raw {raw} {eol:?}");
+    }
+    let mut s = spec(Format::Csv, &dir.path().join("keep.csv"));
+    assert_eq!(s.eol, EolOpt::Keep);
+    assert_eq!(bytes_of(&t, &s), t.to_bytes(), "Keep is byte-identical");
+    s.eol = EolOpt::CrLf; s.format = Format::Tsv; s.path = dir.path().join("o.tsv");
+    assert!(String::from_utf8(bytes_of(&t, &s)).unwrap().starts_with("id\tnote\r\n"));
+}
+
+#[test]
+fn eol_and_bom_do_not_apply_to_json() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = spec(Format::Json, &dir.path().join("o.json"));
+    s.eol = EolOpt::CrLf; s.bom = BomOpt::Add;
+    let b = bytes_of(&data(), &s);
+    assert!(b.starts_with(b"["), "no BOM, no CRLF in JSON");
+    assert!(!b.windows(2).any(|w| w == b"\r\n"));
+}
+
+#[test]
+fn bom_option_adds_removes_or_keeps_never_doubles() {
+    let dir = tempfile::tempdir().unwrap();
+    let plain = tbl("a,b\n1,2\n");
+    let with = Table::from_bytes(b"\xEF\xBB\xBFa,b\n1,2\n".to_vec(), &OpenOptions { delimiter: Some(b','), ..Default::default() }).unwrap();
+    let bom = [0xEF, 0xBB, 0xBF];
+    for (t, opt, has) in [(&plain, BomOpt::Keep, false), (&plain, BomOpt::Add, true), (&plain, BomOpt::Remove, false), (&with, BomOpt::Keep, true), (&with, BomOpt::Add, true), (&with, BomOpt::Remove, false)] {
+        for raw in [true, false] {
+            let mut s = spec(Format::Csv, &dir.path().join(format!("b{has}{opt:?}{raw}.csv")));
+            s.raw = raw; s.bom = opt;
+            let b = bytes_of(t, &s);
+            assert_eq!(b.starts_with(&bom), has, "{opt:?} raw {raw}");
+            assert!(!b.starts_with(&[0xEF, 0xBB, 0xBF, 0xEF, 0xBB, 0xBF]), "never doubled");
+            assert_eq!(&b[if has { 3 } else { 0 }..], b"a,b\n1,2\n");
+        }
+    }
+}
+
+#[test]
+fn json_typed_values_follow_the_column_types_and_keep_doubtful_cells_as_strings() {
+    let dir = tempfile::tempdir().unwrap();
+    let t = tbl("id,price,ok,code,name\n1,2.50,true,007,\"a\"\"b\"\n2,,false,12,x\n3,1e3,maybe,5,y\n");
+    let mut s = spec(Format::Jsonl, &dir.path().join("o.jsonl"));
+    s.json_types = Some(vec![ColType::Int, ColType::Float, ColType::Bool, ColType::Int, ColType::Text]);
+    let out = String::from_utf8(bytes_of(&t, &s)).unwrap();
+    let l: Vec<&str> = out.lines().collect();
+    assert_eq!(l[0], r#"{"id":1,"price":2.50,"ok":true,"code":"007","name":"a\"b"}"#, "leading zeros stay text; 2.50 written as in the file");
+    assert_eq!(l[1], r#"{"id":2,"price":null,"ok":false,"code":12,"name":"x"}"#, "an empty typed cell is null");
+    assert_eq!(l[2], r#"{"id":3,"price":1e3,"ok":"maybe","code":5,"name":"y"}"#, "not a bool stays a string");
+    // default: everything is a string
+    s.json_types = None; s.path = dir.path().join("p.jsonl");
+    assert!(String::from_utf8(bytes_of(&t, &s)).unwrap().starts_with(r#"{"id":"1","price":"2.50""#));
+    // arrays and a JSON array file too
+    s.json_types = Some(vec![ColType::Int, ColType::Text, ColType::Text, ColType::Text, ColType::Text]); s.json_objects = false; s.format = Format::Json; s.path = dir.path().join("q.json");
+    assert!(String::from_utf8(bytes_of(&t, &s)).unwrap().starts_with("[[1,\"2.50\",\"true\",\"007\""));
+}
+
+#[test]
+fn json_number_grammar_is_strict() {
+    assert!(json_number("0") && json_number("-12") && json_number("3.5") && json_number("-0.5e-3") && json_number("1E+3"));
+    for bad in ["", "007", "+1", ".5", "5.", "1,5", "NaN", "inf", "0x10", "1e", "-", " 1"] { assert!(!json_number(bad), "{bad}") }
 }

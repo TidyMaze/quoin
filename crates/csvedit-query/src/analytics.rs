@@ -5,12 +5,22 @@ pub const MAX_PIVOT: usize = 1000;
 
 /// Numeric aggregates parse the text (`TRY_CAST` to DOUBLE): empty and non-numeric cells are ignored, never an error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Agg { Count, Sum, Avg, Min, Max }
+pub enum Agg { Count, Sum, Avg, Min, Max, CountDistinct, Median, Stddev, First, Last }
 impl Agg {
-    fn name(self) -> &'static str { match self { Agg::Count => "count", Agg::Sum => "sum", Agg::Avg => "avg", Agg::Min => "min", Agg::Max => "max" } }
-    /// Aggregate over a per-row expression `v` (text column or CASE-wrapped).
+    fn name(self) -> &'static str {
+        match self { Agg::Count => "count", Agg::Sum => "sum", Agg::Avg => "avg", Agg::Min => "min", Agg::Max => "max", Agg::CountDistinct => "count_distinct", Agg::Median => "median", Agg::Stddev => "stddev", Agg::First => "first", Agg::Last => "last" }
+    }
+    /// Aggregate over a per-row expression `v` (text column or CASE-wrapped). Count/CountDistinct ignore empty cells, First/Last return
+    /// the first/last non-empty text in file order, the rest parse the text.
     fn expr(self, v: &str) -> String {
-        match self { Agg::Count => format!("count(NULLIF({v}, ''))"), a => format!("{}(TRY_CAST({v} AS DOUBLE))", a.name()) }
+        match self {
+            Agg::Count => format!("count(NULLIF({v}, ''))"),
+            Agg::CountDistinct => format!("count(DISTINCT NULLIF({v}, ''))"),
+            Agg::First => format!("first(NULLIF({v}, '')) FILTER (WHERE NULLIF({v}, '') IS NOT NULL)"),
+            Agg::Last => format!("last(NULLIF({v}, '')) FILTER (WHERE NULLIF({v}, '') IS NOT NULL)"),
+            Agg::Stddev => format!("stddev_samp(TRY_CAST({v} AS DOUBLE))"),
+            a => format!("{}(TRY_CAST({v} AS DOUBLE))", a.name()),
+        }
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

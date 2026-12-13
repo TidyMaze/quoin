@@ -71,7 +71,7 @@ fn e<T: std::fmt::Display>(x: T) -> String { x.to_string() }
 fn split(s: &str) -> Vec<&str> { s.split(',').map(str::trim).filter(|x| !x.is_empty()).collect() }
 #[cfg(feature = "sql")]
 fn agg_of(s: &str) -> Result<Agg, String> {
-    Ok(match s { "count" => Agg::Count, "sum" => Agg::Sum, "avg" | "mean" => Agg::Avg, "min" => Agg::Min, "max" => Agg::Max, _ => return Err(format!("unknown aggregate {s:?} (count|sum|avg|min|max)")) })
+    Ok(match s { "count" => Agg::Count, "sum" => Agg::Sum, "avg" | "mean" => Agg::Avg, "min" => Agg::Min, "max" => Agg::Max, "count_distinct" | "distinct" => Agg::CountDistinct, "median" => Agg::Median, "stddev" => Agg::Stddev, "first" => Agg::First, "last" => Agg::Last, _ => return Err(format!("unknown aggregate {s:?} (count|sum|avg|min|max|count_distinct|median|stddev|first|last)")) })
 }
 
 fn load(i: &Input) -> Result<(Table, PathBuf), String> { Ok((open_clean(i)?, i.file.clone())) }

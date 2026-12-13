@@ -123,7 +123,10 @@ struct Inner {
 pub struct Db(Arc<Inner>);
 
 impl Drop for Inner {
-    fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.limits.temp_dir); }
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.limits.temp_dir);
+        let _ = std::fs::remove_dir(self.limits.temp_dir.parent().unwrap_or(Path::new("/nonexistent"))); // the shared parent, only when empty
+    }
 }
 
 /// Memory limit while a COPY (Parquet...) runs.
@@ -134,7 +137,10 @@ const NULLSTR: &str = "\u{1}csvedit-null\u{1}";
 impl Db {
     /// In-memory DuckDB with `Limits::from_env()` (600 MB by default).
     pub fn new() -> Result<Db> { Db::with_limits(Limits::from_env()) }
-    pub fn with_limits(limits: Limits) -> Result<Db> {
+    pub fn with_limits(mut limits: Limits) -> Result<Db> {
+        // one spill directory per Db: dropping one instance must never delete another's files
+        static N: AtomicUsize = AtomicUsize::new(0);
+        limits.temp_dir = limits.temp_dir.join(format!("db{}", N.fetch_add(1, Ordering::Relaxed)));
         let conn = Connection::open_in_memory()?;
         let mem = limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
         let free_mb = free_space(&std::env::temp_dir()).map_or(u64::MAX, |f| f >> 21);

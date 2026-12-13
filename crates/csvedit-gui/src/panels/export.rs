@@ -1,6 +1,6 @@
 //! Export dialog logic (design/files.md section 7): format, scope, options, a `.part` file renamed on success and removed on cancel,
 //! a preview of the first rows. The writers are csvedit-export's; a table with parse errors is refused (strict is the authority).
-use csvedit_core::{Dialect, Table};
+use csvedit_core::{ColType, Dialect, Table};
 use csvedit_export::{ExportError, Row, Source, SqlDialect, SqlOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -14,6 +14,10 @@ impl Format {
     pub fn ext(self) -> &'static str { match self { Format::Csv => "csv", Format::Tsv => "tsv", Format::Json => "json", Format::Jsonl => "jsonl", Format::Markdown => "md", Format::SqlInsert => "sql", Format::Xlsx => "xlsx", Format::Parquet => "parquet" } }
     pub fn key(self) -> &'static str { match self { Format::Csv => "export.fmt.csv", Format::Tsv => "export.fmt.tsv", Format::Json => "export.fmt.json", Format::Jsonl => "export.fmt.jsonl", Format::Markdown => "export.fmt.md", Format::SqlInsert => "export.fmt.sql", Format::Xlsx => "export.fmt.xlsx", Format::Parquet => "export.fmt.parquet" } }
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EolOpt { Keep, Lf, CrLf }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BomOpt { Keep, Add, Remove }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope { View, Selection, All }
 /// The view is the default only when a filter is active; otherwise the whole file.
@@ -30,6 +34,10 @@ pub struct ExportSpec {
     /// CSV / TSV: copy the cells as they are in the file (raw quoting kept) instead of re-serialising.
     pub raw: bool, pub always_quote: bool,
     pub json_objects: bool,
+    /// JSON: per table column, the type that decides the JSON value (int, float, bool become numbers and booleans when the cell is exact). None = every value a string.
+    pub json_types: Option<Vec<ColType>>,
+    /// CSV / TSV: record terminator (Keep = as the file or the serializer has it) and byte order mark.
+    pub eol: EolOpt, pub bom: BomOpt,
     pub sql_table: String, pub sql_create: bool, pub sql_mysql: bool, pub sql_batch: usize,
     pub sheet: String,
     /// Source file of the table (lets Parquet read it directly).
@@ -38,7 +46,7 @@ pub struct ExportSpec {
 impl ExportSpec {
     pub fn new(format: Format, path: PathBuf) -> ExportSpec {
         let stem = default_sheet(&path);
-        ExportSpec { format, path, scope: Scope::All, view_rows: None, sel_rows: (0, 0), sel_cols: vec![], raw: true, always_quote: false, json_objects: true,
+        ExportSpec { format, path, scope: Scope::All, view_rows: None, sel_rows: (0, 0), sel_cols: vec![], raw: true, always_quote: false, json_objects: true, json_types: None, eol: EolOpt::Keep, bom: BomOpt::Keep,
             sql_table: "data".into(), sql_create: false, sql_mysql: false, sql_batch: 1000, sheet: stem, from: None }
     }
 }
@@ -139,16 +147,139 @@ fn is_cancel(e: &io::Error) -> bool { e.to_string() == CANCELLED }
 fn map_err(e: ExportError) -> String {
     match e { ExportError::Io(x) if is_cancel(&x) => CANCELLED.into(), e => e.to_string() }
 }
+/// Rewrites the record terminators outside quotes and the leading BOM of a CSV / TSV stream. Call `finish` at the end.
+struct EolBom<'a> { w: &'a mut dyn Write, eol: EolOpt, bom: BomOpt, quote: Option<u8>, head: Vec<u8>, decided: bool, in_q: bool, pending_cr: bool }
+const BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
+impl<'a> EolBom<'a> {
+    fn new(w: &'a mut dyn Write, eol: EolOpt, bom: BomOpt, quote: Option<u8>) -> Self { EolBom { w, eol, bom, quote, head: vec![], decided: false, in_q: false, pending_cr: false } }
+    fn term(&self) -> &'static [u8] { match self.eol { EolOpt::Lf => b"\n", EolOpt::CrLf => b"\r\n", EolOpt::Keep => b"\n" } }
+    fn decide(&mut self) -> io::Result<()> {
+        self.decided = true;
+        let mut head = std::mem::take(&mut self.head);
+        let has = head.starts_with(&BOM);
+        if has { head.drain(..3); }
+        if self.bom == BomOpt::Add || (self.bom == BomOpt::Keep && has) { self.w.write_all(&BOM)? }
+        self.body(&head)
+    }
+    fn body(&mut self, b: &[u8]) -> io::Result<()> {
+        if self.eol == EolOpt::Keep { return self.w.write_all(b) }
+        let term = self.term();
+        let mut from = 0;
+        for (i, &c) in b.iter().enumerate() {
+            if self.pending_cr {
+                self.pending_cr = false;
+                self.w.write_all(term)?;
+                if c == b'\n' { from = i + 1; continue }
+                from = i;
+            }
+            if Some(c) == self.quote { self.in_q = !self.in_q }
+            else if !self.in_q && c == b'\n' { self.w.write_all(&b[from..i])?; self.w.write_all(term)?; from = i + 1 }
+            else if !self.in_q && c == b'\r' { self.w.write_all(&b[from..i])?; self.pending_cr = true; from = i + 1 }
+        }
+        self.w.write_all(&b[from..])
+    }
+    fn finish(&mut self) -> io::Result<()> {
+        if !self.decided { self.decide()? }
+        if self.pending_cr { self.pending_cr = false; let t = self.term(); self.w.write_all(t)? }
+        Ok(())
+    }
+}
+impl Write for EolBom<'_> {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        if !self.decided {
+            self.head.extend_from_slice(b);
+            if self.head.len() >= 3 { self.decide()? }
+        } else { self.body(b)? }
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> io::Result<()> { self.w.flush() }
+}
+
+/// JSON number grammar (RFC 8259): no leading zeros, no plus sign, no bare dot, no NaN or inf.
+pub fn json_number(s: &str) -> bool {
+    let b = s.as_bytes();
+    let mut i = 0;
+    if b.get(i) == Some(&b'-') { i += 1 }
+    match b.get(i) { Some(b'0') => i += 1, Some(b'1'..=b'9') => { while b.get(i).is_some_and(u8::is_ascii_digit) { i += 1 } } _ => return false }
+    if b.get(i) == Some(&b'.') { i += 1; let st = i; while b.get(i).is_some_and(u8::is_ascii_digit) { i += 1 } if i == st { return false } }
+    if matches!(b.get(i), Some(b'e' | b'E')) { i += 1; if matches!(b.get(i), Some(b'+' | b'-')) { i += 1 } let st = i; while b.get(i).is_some_and(u8::is_ascii_digit) { i += 1 } if i == st { return false } }
+    i == b.len()
+}
+fn json_str(w: &mut dyn Write, s: &str) -> io::Result<()> {
+    w.write_all(b"\"")?;
+    let mut buf = [0u8; 4];
+    for c in s.chars() {
+        match c {
+            '"' => w.write_all(b"\\\"")?, '\\' => w.write_all(b"\\\\")?, '\n' => w.write_all(b"\\n")?, '\r' => w.write_all(b"\\r")?, '\t' => w.write_all(b"\\t")?,
+            c if (c as u32) < 0x20 => write!(w, "\\u{:04x}", c as u32)?,
+            c => w.write_all(c.encode_utf8(&mut buf).as_bytes())?,
+        }
+    }
+    w.write_all(b"\"")
+}
+/// JSON / JSONL where int, float and bool columns become numbers and booleans when the cell is exact (as written in the file);
+/// anything doubtful (leading zeros, "maybe" in a bool column) stays a string, an empty typed cell is null.
+fn write_json_typed(src: &Subset, types: &[ColType], w: &mut dyn Write, keyed: bool, lines: bool) -> Result<(), ExportError> {
+    let keys = csvedit_export::unique_names(&src.header());
+    let kinds: Vec<ColType> = src.cols.iter().map(|&c| types.get(c).copied().unwrap_or(ColType::Text)).collect();
+    if !lines { w.write_all(b"[")? }
+    for (n, r) in src.rows().enumerate() {
+        let r = r?;
+        if n > 0 && !lines { w.write_all(b",\n")? }
+        w.write_all(if keyed { b"{" } else { b"[" })?;
+        for (i, cell) in r.iter().enumerate() {
+            if i > 0 { w.write_all(b",")? }
+            if keyed { json_str(w, &keys[i])?; w.write_all(b":")? }
+            match (cell, kinds[i]) {
+                (None, _) => w.write_all(b"null")?,
+                (Some(v), ColType::Int | ColType::Float | ColType::Bool) if v.is_empty() => w.write_all(b"null")?,
+                (Some(v), ColType::Int) if json_number(v) && !v.contains(['.', 'e', 'E']) => w.write_all(v.as_bytes())?,
+                (Some(v), ColType::Float) if json_number(v) => w.write_all(v.as_bytes())?,
+                (Some(v), ColType::Bool) if v == "true" || v == "false" => w.write_all(v.as_bytes())?,
+                (Some(v), _) => json_str(w, v)?,
+            }
+        }
+        w.write_all(if keyed { b"}" } else { b"]" })?;
+        if lines { w.write_all(b"\n")? }
+    }
+    if !lines { w.write_all(b"]\n")? }
+    Ok(())
+}
+
+/// Column types for typed JSON: the sidecar override when there is one (plain number locale only), else the detected type over the first 50 000 rows.
+pub fn column_kinds(t: &Table, file: Option<&Path>) -> Vec<ColType> {
+    let side = file.and_then(|f| csvedit_core::Sidecar::load(f).ok().flatten());
+    let names = t.header_names();
+    (0..t.ncols()).map(|c| {
+        if let Some(Ok(sp)) = side.as_ref().and_then(|s| names.get(c).and_then(|n| s.type_of(n))) { return if sp.locale == csvedit_core::NumLocale::PLAIN { sp.ty } else { ColType::Text } }
+        let mut st = t.stats_state(c, None);
+        t.stats_step(&mut st, 50_000);
+        st.snapshot().ty
+    }).collect()
+}
+
 fn write_text(t: &Table, s: &ExportSpec, w: &mut dyn Write, cancel: &AtomicBool, limit: Option<usize>) -> Result<usize, String> {
     let src = subset(t, s, cancel, limit);
     let n = src.n_rows();
+    let cerr = |e: io::Error| if is_cancel(&e) { CANCELLED.to_string() } else { e.to_string() };
     match s.format {
         Format::Csv | Format::Tsv => {
-            if s.raw && s.format == Format::Csv && !s.always_quote && whole_file(s) && limit.is_none() { t.write_to(w).map_err(|e| if is_cancel(&e) { CANCELLED.to_string() } else { e.to_string() })?; return Ok(n) }
-            csvedit_export::write_csv(&src, w, &dialect_for(t, s)).map_err(map_err)?;
+            let dialect = dialect_for(t, s);
+            let raw = s.raw && s.format == Format::Csv && !s.always_quote && whole_file(s) && limit.is_none();
+            let quote = if raw { t.dialect().quote } else { dialect.quote };
+            let bom = if s.bom == BomOpt::Keep && t.encoding() == csvedit_core::Encoding::Utf8Bom { BomOpt::Add } else { s.bom };
+            let mut f = EolBom::new(w, s.eol, bom, quote);
+            if raw { t.write_to(&mut f).map_err(cerr)? } else { csvedit_export::write_csv(&src, &mut f, &dialect).map_err(map_err)? }
+            f.finish().map_err(cerr)?;
         }
-        Format::Json => csvedit_export::write_json(&src, w, s.json_objects).map_err(map_err)?,
-        Format::Jsonl => csvedit_export::write_jsonl(&src, w, s.json_objects).map_err(map_err)?,
+        Format::Json | Format::Jsonl => {
+            let lines = s.format == Format::Jsonl;
+            match &s.json_types {
+                Some(ty) => write_json_typed(&src, ty, w, s.json_objects, lines).map_err(map_err)?,
+                None if lines => csvedit_export::write_jsonl(&src, w, s.json_objects).map_err(map_err)?,
+                None => csvedit_export::write_json(&src, w, s.json_objects).map_err(map_err)?,
+            }
+        }
         Format::Markdown => csvedit_export::write_markdown(&src, w).map_err(map_err)?,
         Format::SqlInsert => csvedit_export::write_sql_insert(&src, w, &SqlOptions { table: sanitize_table(&s.sql_table), dialect: if s.sql_mysql { SqlDialect::MySql } else { SqlDialect::Ansi }, create_table: s.sql_create, batch: s.sql_batch.max(1) }).map_err(map_err)?,
         Format::Xlsx | Format::Parquet => return Err("not a text format".into()),
@@ -227,11 +358,11 @@ use eframe::egui::{self, RichText};
 use std::sync::RwLock;
 
 pub struct ExportPanel {
-    spec: ExportSpec, path_text: String, job: Option<(Job<Result<Done, String>>, Arc<AtomicU64>, std::time::Instant)>, pct: Arc<AtomicU64>, prev: Option<(String, Result<String, String>)>, msg: Option<(bool, String)>, scope_set: bool, last_doc: Option<PathBuf>,
+    spec: ExportSpec, path_text: String, job: Option<(Job<Result<Done, String>>, Arc<AtomicU64>, std::time::Instant)>, pct: Arc<AtomicU64>, prev: Option<(String, Result<String, String>)>, msg: Option<(bool, String)>, scope_set: bool, last_doc: Option<PathBuf>, typed_json: bool,
 }
 impl Default for ExportPanel { fn default() -> Self { ExportPanel::new() } }
 impl ExportPanel {
-    pub fn new() -> ExportPanel { ExportPanel { spec: ExportSpec::new(Format::Csv, PathBuf::new()), path_text: String::new(), job: None, pct: Arc::new(AtomicU64::new(0)), prev: None, msg: None, scope_set: false, last_doc: None } }
+    pub fn new() -> ExportPanel { ExportPanel { spec: ExportSpec::new(Format::Csv, PathBuf::new()), path_text: String::new(), job: None, pct: Arc::new(AtomicU64::new(0)), prev: None, msg: None, scope_set: false, last_doc: None, typed_json: false } }
     pub fn spec(&self) -> &ExportSpec { &self.spec }
 }
 impl Panel for ExportPanel {
@@ -283,9 +414,12 @@ impl Panel for ExportPanel {
             }
         });
         match self.spec.format {
-            Format::Csv => { ui.checkbox(&mut self.spec.raw, tp("export.raw")); ui.checkbox(&mut self.spec.always_quote, tp("export.always_quote")); }
-            Format::Tsv => {}
-            Format::Json | Format::Jsonl => { ui.horizontal(|ui| { ui.selectable_value(&mut self.spec.json_objects, true, tp("export.json.objects")); ui.selectable_value(&mut self.spec.json_objects, false, tp("export.json.arrays")); }); }
+            Format::Csv | Format::Tsv => {
+                if self.spec.format == Format::Csv { ui.checkbox(&mut self.spec.raw, tp("export.raw")); ui.checkbox(&mut self.spec.always_quote, tp("export.always_quote")); }
+                ui.horizontal(|ui| { ui.label(tp("export.eol")); for (v, k) in [(EolOpt::Keep, "export.eol.keep"), (EolOpt::Lf, "export.eol.lf"), (EolOpt::CrLf, "export.eol.crlf")] { ui.selectable_value(&mut self.spec.eol, v, tp(k)); } });
+                ui.horizontal(|ui| { ui.label(tp("export.bom")); for (v, k) in [(BomOpt::Keep, "export.bom.keep"), (BomOpt::Add, "export.bom.add"), (BomOpt::Remove, "export.bom.remove")] { ui.selectable_value(&mut self.spec.bom, v, tp(k)); } });
+            }
+            Format::Json | Format::Jsonl => { ui.horizontal(|ui| { ui.selectable_value(&mut self.spec.json_objects, true, tp("export.json.objects")); ui.selectable_value(&mut self.spec.json_objects, false, tp("export.json.arrays")); }); ui.checkbox(&mut self.typed_json, tp("export.json.typed")); }
             Format::SqlInsert => { ui.horizontal(|ui| { let l = ui.label(tp("export.sql.table")); ui.add(egui::TextEdit::singleline(&mut self.spec.sql_table)).labelled_by(l.id); }); ui.checkbox(&mut self.spec.sql_create, tp("export.sql.create")); ui.checkbox(&mut self.spec.sql_mysql, tp("export.sql.mysql")); }
             Format::Xlsx => { ui.horizontal(|ui| { let l = ui.label(tp("export.xlsx.sheet")); ui.add(egui::TextEdit::singleline(&mut self.spec.sheet)).labelled_by(l.id); }); if let Err(e) = validate_sheet(&self.spec.sheet) { ui.colored_label(p.error, format!("! {e}")); } }
             Format::Markdown => {}
@@ -321,7 +455,8 @@ impl Panel for ExportPanel {
                 let pct = Arc::new(AtomicU64::new(0));
                 self.pct = pct.clone();
                 let p2 = pct.clone();
-                self.job = Some((Job::spawn(move |cancel, _| { let g = table.read().map_err(|_| "lock".to_string())?; run_export(&g, &spec, cancel, &mut |d, n| p2.store(if n == 0 { 0 } else { (d.min(n) * 1000 / n) as u64 }, Ordering::Relaxed)) }), pct, std::time::Instant::now()));
+                let typed = self.typed_json && matches!(self.spec.format, Format::Json | Format::Jsonl);
+                self.job = Some((Job::spawn(move |cancel, _| { let g = table.read().map_err(|_| "lock".to_string())?; let mut spec = spec; if typed { spec.json_types = Some(column_kinds(&g, spec.from.as_deref())) } run_export(&g, &spec, cancel, &mut |d, n| p2.store(if n == 0 { 0 } else { (d.min(n) * 1000 / n) as u64 }, Ordering::Relaxed)) }), pct, std::time::Instant::now()));
             }
             if let Some((j, pct, t0)) = &self.job {
                 ui.spinner();
