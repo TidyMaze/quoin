@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>quoin · Aperçu IA</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+.app{--bg:#14161a;--pn:#1a1d23;--rs:#232730;--alt:#171a1f;--hv:#2a2e36;--bd:#6b7686;--sub:#2a2e36;--fg:#e6e9ee;--mu:#aab1bd;--ds:#7b8290;--ac:#8fa8ff;--acb:#2a3a7a;--onac:#0d1226;--ok:#5fd4a0;--okb:#12382a;--wn:#f0c050;--wnb:#3d2f08;--er:#ff9a9a;--erb:#3a1d22;--inf:#8fa8ff;--infb:#1f2638;width:1280px;height:800px;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+.app *{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.mu{color:var(--mu)}.xs{font-size:11px}.sm{font-size:12px}.b{font-weight:600}
+.tabs{height:32px;flex:none;display:flex;align-items:flex-end;gap:2px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:6px;color:var(--mu);border-radius:6px 6px 0 0}
+.tab.on{background:var(--bg);color:var(--fg);box-shadow:inset 0 2px 0 var(--ac)}
+.tool{height:36px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.stat{height:24px;flex:none;display:flex;align-items:center;gap:12px;padding:0 10px;background:var(--pn);border-top:1px solid var(--sub);font-size:12px}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--rs);color:var(--fg);font:inherit;white-space:nowrap}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--onac);font-weight:600}
+.btn[disabled]{color:var(--ds);border-color:var(--sub);background:var(--pn)}
+.btn.fo,.fo{outline:2px solid var(--ac);outline-offset:1px}
+.chip{height:24px;padding:0 4px 0 8px;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--bd);border-radius:999px;background:var(--rs);font-size:12px;white-space:nowrap}
+.pill{height:20px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;border-radius:999px;font-size:12px;white-space:nowrap}
+.ok{color:var(--ok);background:var(--okb)}.wn{color:var(--wn);background:var(--wnb)}.er{color:var(--er);background:var(--erb)}.inf{color:var(--inf);background:var(--infb)}
+.field{height:28px;padding:0 8px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex}
+.cell{height:26px;padding:0 8px;display:flex;align-items:center;flex:none;border-right:1px solid var(--sub);border-bottom:1px solid var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd{background:var(--pn);color:var(--mu);font-weight:600;height:30px}
+.num{justify-content:flex-end;font-family:'IBM Plex Mono',monospace}
+.lbl{font-size:11px;letter-spacing:.06em;color:var(--mu);text-transform:uppercase}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fs{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}.fs legend{padding:0;margin-bottom:2px}
+</style>
+</helmet>
+<div class="app">
+  <div class="tabs"><div class="tab on">clients.csv</div><div class="tab">orders_2026.csv</div></div>
+  <div class="tool"><button class="btn">Enregistrer</button><button class="btn">SQL</button><div style="flex:1"></div><span class="pill inf">IA activée</span></div>
+  <div style="flex:1;overflow:hidden">
+    <div class="row"><sc-for list="{{head}}" as="h" hint-placeholder-count="5"><div class="cell hd" style="width:{{h.w}}px">{{h.n}}</div></sc-for></div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="18"><div class="row"><sc-for list="{{r}}" as="c" hint-placeholder-count="5"><div class="cell" style="width:{{c.w}}px">{{c.v}}</div></sc-for></div></sc-for>
+  </div>
+  <div class="stat"><span class="pill ok">STRICT 0 erreur</span><div style="flex:1"></div><span class="pill inf">IA : 0,42 / 5,00 USD ce mois</span></div>
+  <div style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+  <div role="dialog" aria-labelledby="t" style="position:absolute;left:90px;top:24px;width:1100px;background:var(--rs);border:1px solid var(--bd);border-radius:10px;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;gap:10px;padding:14px 20px 10px"><span id="t" style="font-size:16px;font-weight:600;flex:1">Envoyer à Anthropic (claude-sonnet-5-5) ?</span><span class="pill inf">IA</span></div>
+    <div style="margin:0 20px;padding:10px 12px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);display:flex;gap:24px;align-items:center">
+      <div><div class="lbl">Tâche</div><div>Langage naturel vers SQL</div></div>
+      <div><div class="lbl">Estimation avant envoi</div><div class="mono sm">~1 840 jetons en · 2 000 en sortie au plus</div></div>
+      <div><div class="lbl">Coût et taille</div><div class="mono sm">~0,011 USD · 7,2 Ko</div></div>
+      <div style="flex:1;min-width:200px"><div class="lbl">Mois : 0,42 + 0,011 sur 5,00 USD (plafond strict)</div>
+        <div role="progressbar" aria-valuenow="9" aria-valuemin="0" aria-valuemax="100" style="height:10px;border:1px solid var(--bd);border-radius:5px;overflow:hidden;margin-top:4px;position:relative"><div style="width:8.6%;height:100%;background:var(--ac)"></div></div></div>
+    </div>
+    <div style="display:flex;gap:20px;padding:12px 20px 0">
+      <div style="width:470px;flex:none;display:flex;flex-direction:column;gap:10px">
+        <div><div class="lbl" style="margin-bottom:4px">Demande</div><div class="field" style="width:100%;justify-content:space-between">« clients ayant plus de 3 retards » <u class="sm">modifier</u></div></div>
+        <fieldset class="fs"><legend class="lbl">Mode</legend>
+          <label style="display:flex;gap:6px"><input type="radio" name="md" checked>Schéma + lignes d'exemple <span class="mu">&nbsp;5 <button class="btn" style="height:20px;width:22px;padding:0;justify-content:center" aria-label="Moins">-</button><button class="btn" style="height:20px;width:22px;padding:0;justify-content:center" aria-label="Plus">+</button></span></label>
+          <label style="display:flex;gap:6px"><input type="radio" name="md">Schéma seul : noms et types, aucune valeur de cellule</label>
+          <label style="display:flex;gap:6px"><input type="radio" name="md">Sélection seule</label></fieldset>
+        <div><div class="lbl" style="margin-bottom:4px">Colonnes envoyées</div>
+          <div style="border:1px solid var(--bd);border-radius:6px;overflow:hidden">
+            <sc-for list="{{cols}}" as="c" hint-placeholder-count="5"><div style="height:28px;display:flex;align-items:center;gap:8px;padding:0 8px;border-bottom:1px solid var(--sub);{{c.sty}}"><input type="checkbox" {{c.chk}} aria-label="Envoyer {{c.n}}"><span class="mono" style="width:90px">{{c.n}}</span><span class="mu xs mono" style="width:44px">{{c.t}}</span><span class="sm" style="flex:1">{{c.note}}</span></div></sc-for>
+          </div></div>
+        <fieldset class="fs"><legend class="lbl">Masques</legend>
+          <div style="display:flex;flex-wrap:wrap;gap:4px 14px"><label style="display:flex;gap:5px"><input type="checkbox" checked>e-mails</label><label style="display:flex;gap:5px"><input type="checkbox" checked>IBAN</label><label style="display:flex;gap:5px"><input type="checkbox" checked>téléphones</label><label style="display:flex;gap:5px"><input type="checkbox" checked>n° de carte</label><label style="display:flex;gap:5px"><input type="checkbox">perso…</label><span class="sm" style="color:var(--wn)">5 cellules masquées</span></div></fieldset>
+      </div>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;gap:6px"><span class="lbl" style="flex:1">Ce qui quitte cet ordinateur (texte exact envoyé)</span><span class="chip" style="background:var(--acb)">Payload</span><span class="chip">Brut</span></div>
+        <div class="mono sm" style="border:1px solid var(--bd);border-radius:6px;background:var(--bg);padding:8px;height:262px;overflow:hidden;line-height:1.5;white-space:pre"><sc-for list="{{pay}}" as="l" hint-placeholder-count="14"><div>{{l}}</div></sc-for></div>
+        <div class="lbl">Si « Schéma seul » : zéro valeur envoyée</div>
+        <div class="mono sm" style="border:1px dashed var(--bd);border-radius:6px;padding:8px;line-height:1.5;white-space:pre;color:var(--mu)"><sc-for list="{{pay2}}" as="l" hint-placeholder-count="3"><div>{{l}}</div></sc-for></div>
+      </div>
+    </div>
+    <div style="margin:12px 20px 0;padding:8px 12px;border-radius:6px;background:var(--infb);color:var(--inf);display:flex;gap:8px;align-items:flex-start"><svg width="14" height="14" viewBox="0 0 16 16" style="margin-top:2px"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8v.1"/></svg><span class="sm">Rien n'est envoyé sans cet aperçu exact, validé à chaque demande. La réponse est une proposition : rien n'est appliqué sans votre accord. Votre clé reste dans le trousseau macOS ; vous payez Anthropic directement. Le journal local garde ce texte (effaçable dans Réglages).</span></div>
+    <div style="display:flex;align-items:center;gap:8px;padding:12px 20px 14px"><span class="sm mu" style="flex:1">Hors plafond ou plus de 20 000 jetons : Envoyer est désactivé, avec le motif écrit ici.</span><button class="btn fo">Annuler Échap</button><button class="btn pri">Envoyer Cmd+Entrée</button></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const W = [80, 160, 220, 120, 140, 160];
+    const head = ['id', 'nom', 'email', 'montant', 'tel', 'retards'].map((n, i) => ({ n, w: W[i] }));
+    const nm = ['Dupont','Martin','Bernard','Petit','Durand','Leroy'];
+    const rows = [];
+    for (let i = 0; i < 20; i++) rows.push(W.map((w, j) => ({ w, v: [String(i + 1), nm[i % 6], nm[i % 6].toLowerCase() + '@exemple.fr', String(10 + i * 3) + '.50', '06 12 34 56 ' + String(10 + i), String(i % 5)][j] })));
+    const cols = [
+      { n:'id', t:'int', chk:'checked', note:'envoyée', sty:'' },
+      { n:'nom', t:'text', chk:'checked', note:'envoyée', sty:'' },
+      { n:'email', t:'text', chk:'', note:'exclue : nom remplacé par col_3', sty:'color:var(--mu)' },
+      { n:'montant', t:'dec', chk:'checked', note:'envoyée', sty:'' },
+      { n:'tel', t:'text', chk:'checked', note:'masquée : téléphone (5 cellules)', sty:'' }
+    ];
+    const pay = ['tâche   : nl_vers_sql','demande : "clients ayant plus de 3 retards"','table   : clients (2 400 lignes)','schéma  : id:int, nom:text, col_3:text,','          montant:dec, tel:text, retards:int','lignes  : 5 sur 2 400','  1 | Dupont  | - | 12.50 | [PHONE_1] | 0','  2 | Martin  | - | 15.50 | [PHONE_2] | 2','  3 | Bernard | - | 18.50 | [PHONE_3] | 4','  4 | Petit   | - | 21.50 | [PHONE_4] | 1','  5 | Durand  | - | 24.50 | [PHONE_5] | 0','sélection : aucune','réponse attendue : une requête SQL DuckDB'];
+    const pay2 = ['tâche   : nl_vers_sql','schéma  : id:int, nom:text, col_3:text, montant:dec, tel:text, retards:int','lignes  : 0'];
+    return { head, rows, cols, pay, pay2 };
+  }
+}
+</script>
+</body>
+</html>

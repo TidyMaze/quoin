@@ -1,0 +1,12 @@
+{
+ "byte": 0,
+ "class": "empty_header",
+ "col": 1,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "line": 1,
+ "note": "header is one empty field = empty header name (strict rule)",
+ "verdict": "error"
+}

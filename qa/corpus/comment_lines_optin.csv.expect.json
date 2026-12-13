@@ -1,0 +1,15 @@
+{
+ "args": [
+  "--comment",
+  "#"
+ ],
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "fields": 2,
+ "note": "comments skipped only via opt-in",
+ "roundtrip": false,
+ "rows": 2,
+ "verdict": "ok"
+}

@@ -1,0 +1,14 @@
+{
+ "args": [
+  "--tsv-escapes"
+ ],
+ "dialect": {
+  "delimiter": "\t",
+  "encoding": "utf-8"
+ },
+ "fields": 2,
+ "note": "IANA tsv: \\t \\n \\r \\\\ escapes decode to tab/LF/CR/backslash; field count stays 2",
+ "roundtrip": true,
+ "rows": 2,
+ "verdict": "ok"
+}

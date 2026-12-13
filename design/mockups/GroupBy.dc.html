@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>quoin · Grouper</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+.app{--bg:#14161a;--pn:#1a1d23;--rs:#232730;--alt:#171a1f;--hv:#2a2e36;--bd:#6b7686;--sub:#2a2e36;--fg:#e6e9ee;--mu:#aab1bd;--ds:#7b8290;--ac:#8fa8ff;--acb:#2a3a7a;--onac:#0d1226;--ok:#5fd4a0;--okb:#12382a;--wn:#f0c050;--wnb:#3d2f08;--er:#ff9a9a;--erb:#3a1d22;--inf:#8fa8ff;--infb:#1f2638;width:1280px;height:800px;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+.app *{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.mu{color:var(--mu)}.xs{font-size:11px}.sm{font-size:12px}.b{font-weight:600}
+.tabs{height:32px;flex:none;display:flex;align-items:flex-end;gap:2px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:6px;color:var(--mu);border-radius:6px 6px 0 0}
+.tab.on{background:var(--bg);color:var(--fg);box-shadow:inset 0 2px 0 var(--ac)}
+.tool{height:36px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.stat{height:24px;flex:none;display:flex;align-items:center;gap:12px;padding:0 10px;background:var(--pn);border-top:1px solid var(--sub);font-size:12px}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--rs);color:var(--fg);font:inherit;white-space:nowrap}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--onac);font-weight:600}
+.btn[disabled]{color:var(--ds);border-color:var(--sub);background:var(--pn)}
+.btn.fo,.fo{outline:2px solid var(--ac);outline-offset:1px}
+.chip{height:24px;padding:0 4px 0 8px;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--bd);border-radius:999px;background:var(--rs);font-size:12px;white-space:nowrap}
+.pill{height:20px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;border-radius:999px;font-size:12px;white-space:nowrap}
+.ok{color:var(--ok);background:var(--okb)}.wn{color:var(--wn);background:var(--wnb)}.er{color:var(--er);background:var(--erb)}.inf{color:var(--inf);background:var(--infb)}
+.field{height:28px;padding:0 8px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex}
+.cell{height:26px;padding:0 8px;display:flex;align-items:center;flex:none;border-right:1px solid var(--sub);border-bottom:1px solid var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd{background:var(--pn);color:var(--mu);font-weight:600;height:30px}
+.num{justify-content:flex-end;font-family:'IBM Plex Mono',monospace}
+.lbl{font-size:11px;letter-spacing:.06em;color:var(--mu);text-transform:uppercase}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+</style>
+</helmet>
+<div class="app">
+  <div class="tabs">
+    <div class="tab on">orders_2026.csv</div><div class="tab">customers.tsv</div><div class="tab">refunds.csv</div>
+    <div style="flex:1"></div>
+    <span class="pill ok" style="margin-bottom:5px"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.6-5.5 6.8C4.8 13.3 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT</span>
+  </div>
+  <div class="tool">
+    <button class="btn">Enregistrer</button><button class="btn">Annuler</button><button class="btn">Rétablir</button>
+    <span style="width:1px;height:20px;background:var(--sub)"></span>
+    <button class="btn">Filtrer</button><button class="btn">Trier</button>
+    <span style="width:1px;height:20px;background:var(--sub)"></span>
+    <button class="btn">SQL</button><button class="btn">Diff</button><button class="btn">Exporter</button>
+    <div style="flex:1"></div><span class="mu sm">Cmd-K palette</span>
+  </div>
+  <div style="height:232px;flex:none;overflow:hidden">
+    <div class="row">
+      <sc-for list="{{head}}" as="h" hint-placeholder-count="6"><div class="cell hd" style="width:{{h.w}}px;{{h.sty}}">{{h.n}}&nbsp;<span class="xs mu b" style="font-weight:400">{{h.t}}</span></div></sc-for>
+    </div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+      <div class="row"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="6"><div class="cell {{c.cls}}" style="width:{{c.w}}px">{{c.v}}</div></sc-for></div>
+    </sc-for>
+  </div>
+  <div style="flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--bd);background:var(--pn)">
+    <div style="height:32px;flex:none;display:flex;align-items:flex-end;gap:2px;padding:0 8px;border-bottom:1px solid var(--sub)">
+      <div class="tab">SQL</div><div class="tab on" style="background:var(--pn);color:var(--fg)">Grouper</div><div class="tab">Pivot</div><div class="tab">Erreurs <span class="pill ok" style="height:18px">0</span></div>
+      <div style="flex:1"></div><span class="xs mu" style="padding-bottom:8px">Cmd+Alt+G · menu Données &gt; Grouper</span>
+    </div>
+    <div style="flex:1;min-height:0;display:flex;gap:16px;padding:12px 12px 0">
+      <div style="width:500px;flex:none;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="width:60px">Clés</span>
+          <sc-for list="{{keys}}" as="k" hint-placeholder-count="2"><span class="chip">{{k.n}} <span class="xs mu mono">{{k.t}}</span><button class="btn" style="height:20px;width:20px;padding:0;justify-content:center;border:0;background:none" aria-label="Retirer {{k.n}}"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"/></svg></button></span></sc-for>
+          <button class="btn" style="height:24px;padding:0 8px" aria-label="Ajouter une clé">+</button></div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="lbl" style="width:60px">Mesures</span>
+          <sc-for list="{{meas}}" as="m" hint-placeholder-count="2"><span class="chip">{{m.n}} <button class="btn" style="height:20px;width:20px;padding:0;justify-content:center;border:0;background:none" aria-label="Retirer {{m.n}}"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"/></svg></button></span></sc-for>
+          <button class="btn fo" style="height:24px;padding:0 8px" aria-label="Ajouter une mesure">+</button></div>
+        <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="width:60px">Tri</span>
+          <span class="field">Somme amount ▾ ↓</span><span class="lbl" style="margin-left:8px">Limite</span><span class="field mono">1000 ▾</span></div>
+        <div class="sm mu" style="padding-left:68px">Glisser un en-tête de colonne vers Clés ou Mesures. Alt+Haut/Bas réordonne.</div>
+        <div style="border:1px solid var(--bd);border-radius:6px;background:var(--bg);margin-top:4px">
+          <div style="height:28px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;border-bottom:1px solid var(--sub)"><span class="lbl">SQL généré (lecture seule)</span><button class="btn" style="height:22px">Éditer en SQL</button></div>
+          <div class="mono sm" style="padding:8px;line-height:1.55;height:104px;overflow:hidden">
+            <sc-for list="{{sql}}" as="l" hint-placeholder-count="5"><div style="white-space:pre">{{l}}</div></sc-for>
+          </div>
+        </div>
+        <div class="xs mu">Éditer en SQL copie la requête dans le panneau SQL et détache le builder. Le SQL n'est jamais relu.</div>
+      </div>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;align-items:center;gap:8px"><span class="lbl">Aperçu · 100 premiers groupes</span><span class="mu sm">≈ 14 groupes</span><div style="flex:1"></div><span class="pill inf"><svg width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8v.1"/></svg>à jour</span></div>
+        <div style="border:1px solid var(--bd);border-radius:6px;background:var(--bg);overflow:hidden">
+          <div class="row"><sc-for list="{{ph}}" as="h" hint-placeholder-count="4"><div class="cell hd" style="width:{{h.w}}px;{{h.sty}}">{{h.n}}</div></sc-for></div>
+          <sc-for list="{{prev}}" as="r" hint-placeholder-count="7"><div class="row"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="4"><div class="cell {{c.cls}}" style="width:{{c.w}}px">{{c.v}}</div></sc-for></div></sc-for>
+        </div>
+        <div class="pill wn" style="height:28px;border-radius:6px;padding:0 10px;align-self:stretch"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg>Avertissement : 41 valeurs non typées exclues (NULL dans le résultat) · <u>Voir la liste</u></div>
+      </div>
+    </div>
+    <div style="height:44px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid var(--sub)">
+      <span class="sm mu">Source : orders_2026.csv, jamais modifiée. Résultat dans un nouvel onglet non enregistré.</span><div style="flex:1"></div>
+      <button class="btn">Annuler Échap</button><button class="btn pri">Ouvrir dans un onglet Ctrl+Entrée</button>
+    </div>
+  </div>
+  <div class="stat"><span class="pill ok"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.6-5.5 6.8C4.8 13.3 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT 0 erreur</span><span class="mu">UTF-8 · , · CRLF</span><div style="flex:1"></div><span class="mu">2 917 346 lignes × 7</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cols = [{n:'id',t:'int',w:110,r:1},{n:'ts',t:'datetime',w:180},{n:'user',t:'text',w:170},{n:'country',t:'enum',w:110},{n:'amount',t:'float',w:130,r:1},{n:'status',t:'enum',w:120}];
+    const users = ['amelie.r','jon.k','sofia.m','li.wei','nora.b','tomas.h','ines.d'];
+    const cc = ['FR','DE','ES','FR','IT','BE','FR'];
+    const st = ['paid','paid','refund','paid','pending','paid','paid'];
+    const am = ['19.90','128.40','64.00','9 840.00','5.50','212.37','37.20'];
+    const head = cols.map(c => ({ n:c.n, t:c.t, w:c.w, sty: c.r ? 'justify-content:flex-end' : '' }));
+    const rows = [];
+    for (let i = 0; i < 7; i++) {
+      const v = [String(2918344 + i), '2026-11-02 14:' + String(10 + i) + ':07', users[i], cc[i], am[i], st[i]];
+      rows.push({ cells: v.map((x, j) => ({ v:x, w:cols[j].w, cls: cols[j].r ? 'num' : (j === 0 ? 'mono' : '') })) });
+    }
+    const pc = [{n:'country',w:110},{n:'status',w:120},{n:'count',w:110,sty:'justify-content:flex-end'},{n:'sum(amount)',w:160,sty:'justify-content:flex-end'}];
+    const pd = [['FR','paid','412 380','88 214 905.20'],['DE','paid','301 944','71 902 110.55'],['ES','paid','198 007','40 118 733.00'],['FR','refund','37 211','5 902 118.40'],['IT','paid','150 332','31 450 009.90'],['BE','pending','12 804','2 301 774.10'],['DE','refund','24 090','4 118 220.35']];
+    const prev = pd.map(r => ({ cells: r.map((x, j) => ({ v:x, w:pc[j].w, cls: j > 1 ? 'num' : '' })) }));
+    return {
+      head, rows, prev, ph: pc.map(c => ({ n:c.n, w:c.w, sty:c.sty || '' })),
+      keys: [{n:'country',t:'enum'},{n:'status',t:'enum'}],
+      meas: [{n:'Nombre de lignes'},{n:'Somme amount'}],
+      sql: ['SELECT "country", "status",','       COUNT(*) AS "count",','       SUM(TRY_CAST("amount" AS DOUBLE)) AS "sum_amount"','FROM "orders_2026"','GROUP BY 1, 2 ORDER BY "sum_amount" DESC LIMIT 1000;']
+    };
+  }
+}
+</script>
+</body>
+</html>

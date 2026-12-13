@@ -1,0 +1,4 @@
+*.csv -text
+*.tsv -text
+*.txt -text
+qa/corpus/** -text

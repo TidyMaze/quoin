@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Grille principale (STRICT, inspecteur, agent)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.app{width:1280px;height:800px;display:flex;flex-direction:column;background:#14161a;color:#e6e9ee;font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+*{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mut{color:#aab1bd}.sm{font-size:12px}.xs{font-size:11px}
+.row{display:flex;align-items:center}.fl{flex:1;min-width:0}
+.tabs{height:32px;display:flex;align-items:flex-end;gap:2px;padding:0 8px;border-bottom:1px solid #2a2e36;background:#1a1d23;flex:none}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:8px;border-radius:6px 6px 0 0;color:#aab1bd;white-space:nowrap}
+.tab.on{background:#14161a;color:#e6e9ee;border:1px solid #2a2e36;border-bottom:0}
+.dot{width:8px;height:8px;border-radius:50%;background:#e6c07b;display:inline-block}
+.tb{height:36px;display:flex;align-items:center;gap:6px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none;overflow:hidden}
+.fx{height:28px;display:flex;align-items:center;gap:10px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none}
+.st{height:24px;display:flex;align-items:center;gap:12px;padding:0 8px;background:#1a1d23;border-top:1px solid #2a2e36;font-size:12px;flex:none;white-space:nowrap;overflow:hidden}
+.sep{width:1px;height:18px;background:#2a2e36;flex:none}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid #6b7686;border-radius:6px;background:#232730;color:#e6e9ee;font:inherit;white-space:nowrap}
+.btn.pri{background:#8fa8ff;border-color:#8fa8ff;color:#0d1226;font-weight:600}
+.btn.sm{height:24px;padding:0 8px;font-size:12px}
+.btn[disabled]{color:#7b8290;border-color:#2a2e36;background:#1a1d23}
+.badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;border:1px solid;font-size:12px;font-weight:600;white-space:nowrap}
+.b-strict{color:#5fd4a0;background:#12382a;border-color:#5fd4a0}
+.b-err{color:#ff9a9a;background:#3a1d22;border-color:#ff9a9a}
+.b-warn{color:#f0c050;background:#3d2f08;border-color:#f0c050}
+.b-info{color:#8fa8ff;background:#1f2638;border-color:#8fa8ff}
+.c{height:24px;padding:0 8px;display:flex;align-items:center;border-right:1px solid #2a2e36;border-bottom:1px solid #2a2e36;white-space:nowrap;overflow:hidden;flex:none;font-family:'IBM Plex Mono',monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.c.h{height:32px;background:#1a1d23;font-family:Inter,sans-serif;font-weight:600;color:#e6e9ee}
+.c.g{background:#171a1f;color:#aab1bd;justify-content:flex-end;font-size:12px}
+.c.n{justify-content:flex-end}
+.alt{background:#171a1f}
+.sel{background:#2a3a7a}
+.act{outline:2px solid #8fa8ff;outline-offset:-2px}
+.bad{background:#3a1d22;border-bottom:2px solid #ff9a9a;position:relative}
+.hat{background:repeating-linear-gradient(135deg,#232730 0 4px,#14161a 4px 8px);color:#aab1bd}
+.lbl{font-size:11px;letter-spacing:.06em;color:#aab1bd;text-transform:uppercase}
+.key{font-family:'IBM Plex Mono',monospace;font-size:11px;border:1px solid #6b7686;border-radius:3px;padding:0 4px;color:#e6e9ee}
+.pop{background:#232730;border:1px solid #6b7686;border-radius:3px;overflow:hidden}
+.it{height:28px;display:flex;align-items:center;gap:10px;padding:0 10px;font-family:'IBM Plex Mono',monospace;font-size:13px}
+.it.on{background:#2a3a7a;box-shadow:inset 2px 0 0 #8fa8ff}
+.tag{width:34px;text-align:center;font-size:11px;font-weight:600;border:1px solid #6b7686;border-radius:3px;color:#aab1bd;font-family:Inter,sans-serif;flex:none}
+.m{font-weight:600;text-decoration:underline}
+.dlg{background:#232730;border:1px solid #6b7686;border-radius:10px;padding:24px}
+.rb{width:14px;height:14px;border-radius:50%;border:2px solid #aab1bd;display:inline-block;flex:none}
+.rb.on{border-color:#8fa8ff;background:radial-gradient(#8fa8ff 0 3px,transparent 4px)}
+.cb{width:16px;height:16px;border-radius:3px;border:2px solid #aab1bd;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#0d1226;font-size:11px;font-weight:700}
+.cb.on{background:#8fa8ff;border-color:#8fa8ff}
+.ad{color:#7fd4c1;background:#12382a;text-decoration:underline}.dl{color:#ffb0b0;background:#3a1d22;text-decoration:line-through}
+.fe{border-right:2px solid #8fa8ff}
+.c.g{border-right:3px solid #8fa8ff}
+.c.bad::after{content:'';position:absolute;top:0;right:0;border-top:7px solid #ff9a9a;border-left:7px solid transparent}
+</style>
+</helmet>
+<div class="app">
+<div class="tabs"><div class="tab on">orders_2026.csv <span class="dot" title="modifié"></span><span class="xs mut">modifié</span></div><div class="tab">clients.tsv</div><div class="tab">refunds.csv</div><div class="tab">+</div><div class="fl"></div><div class="row" style="gap:8px;height:30px"><button class="btn sm"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg> STRICT ▾</button><button class="btn sm">Thème</button></div></div><div class="tb"><button class="btn">Ouvrir</button><button class="btn">Enreg.</button><button class="btn">Annuler</button><button class="btn">Rétablir</button><span class="sep"></span><button class="btn">Filtrer</button><button class="btn">Trier</button><span class="sep"></span><button class="btn">SQL</button><button class="btn">Diff</button><button class="btn">Export</button><div class="fl"></div><span class="key">Cmd-K</span></div>
+  <div class="fx"><span class="mono" style="color:#8fa8ff;width:96px">{{ui.act}}</span><span class="mut sm">fx</span><span class="mono fl" style="border:1px solid #6b7686;border-radius:3px;padding:2px 8px;background:#14161a">{{ui.actVal}}</span><span class="xs mut">Entrée valide · Maj+Entrée saut de ligne · Échap annule</span></div>
+  <div class="row" style="flex:1;min-height:0;align-items:stretch">
+    <div class="fl" style="display:flex;flex-direction:column;overflow:hidden">
+      <div class="row" style="height:28px;gap:8px;padding:0 8px;background:#1f2638;border-bottom:1px solid #2a2e36;flex:none">
+        <span class="badge b-info"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 5v.1"/></svg>Vue active</span>
+        <span class="sm">Filtre : status différent de paid</span><span class="sep"></span><span class="sm">Tri : ts décroissant</span><span class="sep"></span>
+        <span class="sm mut">Le fichier n'est pas modifié. Les numéros à gauche sont ceux du fichier.</span></div>
+      <div class="row" style="align-items:stretch;flex:1;min-height:0;overflow:hidden">
+        <div style="display:flex;flex-direction:column">
+          <div class="row">
+            <sc-for list="{{head}}" as="h" hint-placeholder-count="8">
+              <div class="c h {{h.cls}}" style="width: {{h.w}}px;flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.15"><span>{{h.n}}</span><span class="xs mut" style="font-weight:400">{{h.t}}</span></div>
+            </sc-for>
+          </div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="25">
+            <div class="row" style="opacity: {{r.op}}">
+              <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="8">
+                <div class="c {{c.cls}}" style="width: {{c.w}}px">{{c.v}}</div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+    <div style="width:280px;flex:none;padding:12px;display:flex;flex-direction:column;gap:8px;background:#1a1d23;border-left:1px solid #2a2e36;overflow:hidden">
+      <div class="lbl">Inspecteur · Colonne</div>
+      <div class="row" style="gap:8px"><span style="font-size:20px;font-weight:600">amount</span><span class="btn sm mono">float ▾</span></div>
+      <div>
+        <div class="row sm" style="gap:6px"><span>Confiance du type</span><span class="mono" style="font-weight:600">99,9 %</span><span class="badge b-warn" style="height:18px"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg>41 erreurs</span></div>
+        <div style="height:6px;border-radius:3px;background:#3d2f08;margin-top:6px;overflow:hidden"><div style="width:99.9%;height:6px;background:#8fa8ff"></div></div>
+        <div class="xs mut" style="margin-top:4px">Lues comme float : 2 917 305 sur 2 917 346 valeurs non vides.</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 12px">
+        <sc-for list="{{stats}}" as="s" hint-placeholder-count="6"><div><div class="xs mut">{{s.k}}</div><div class="mono">{{s.v}}</div></div></sc-for>
+      </div>
+      <div class="row"><span class="lbl fl">Histogramme (40 classes)</span><span class="btn sm" style="height:20px;font-size:11px">Tableau</span></div>
+      <div style="display:flex;align-items:flex-end;gap:1px;height:56px;border-bottom:1px solid #6b7686">
+        <sc-for list="{{bars}}" as="b" hint-placeholder-count="20"><div style="flex:1;background:#8fa8ff;height: {{b}}px"></div></sc-for>
+      </div>
+      <div class="row xs mut mono" style="justify-content:space-between"><span>0.50</span><span>4 920</span><span>9 840.00</span></div>
+      <div class="row"><span class="lbl fl">Valeurs fréquentes (top 5)</span><span class="btn sm" style="height:20px;font-size:11px">Tableau</span></div>
+      <sc-for list="{{top}}" as="t" hint-placeholder-count="6">
+        <div class="row xs" style="gap:6px;height:20px"><span class="mono" style="width:62px">{{t.v}}</span><div class="fl" style="height:10px"><div style="height:10px;width: {{t.w}}%;background: {{t.bg}};border:1px solid #8fa8ff"></div></div><span class="mono" style="width:78px;text-align:right">{{t.n}}</span></div>
+      </sc-for>
+      <div class="lbl" style="margin-top:2px">Fichier</div>
+      <div class="mono xs mut" style="line-height:1.6">UTF-8 · CRLF · séparateur , · guillemet "<br>200,3 Mo · 7 colonnes · 2 figées</div>
+    </div>
+  </div>
+  <div class="st">
+    <span class="badge b-strict"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT ✓ 0 erreur</span>
+    <span class="row" style="gap:5px;color:#f0c050"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg>41 erreurs de type</span><span class="sep"></span>
+    <button class="badge b-info" style="font:inherit;font-size:12px;font-weight:600" title="Un agent MCP est attaché. Écriture désactivée."><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 1.8v3.4M10.5 1.8v3.4M4 5.2h8v2.4a4 4 0 0 1-8 0zM8 11.6v2.8"/></svg>Agent connecté · lecture seule</button><span class="sep"></span>
+    <span class="mut">vue 3 / 12 408</span><div class="fl"></div>
+    <span class="mut">2 917 346 lignes × 7</span><span class="mut">modifié : 2 cellules</span><span class="mut">Index 100 %</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cols = [
+      {n:'#', t:'ligne', w:72, k:'g'}, {n:'id', t:'int · gelée', w:90}, {n:'user', t:'text · gelée', w:130, k:'fe'}, {n:'ts', t:'datetime', w:160},
+      {n:'country', t:'enum · 6', w:80}, {n:'amount', t:'float ⚠ 41', w:100, k:'n'}, {n:'status', t:'enum · 4', w:90}, {n:'note', t:'text', w:270}
+    ];
+    const users = ['amelie.r','jon.k','sofia.m','li.wei','nora.b','tomas.h'];
+    const cc = ['FR','DE','ES','FR','IT','BE'];
+    const st = ['refund','pending','refund','failed','pending','refund'];
+    const amt = ['19.90','128.40','64.00','9 840.00','5.50','212.37','37.20','0.50','12,5€','150.00','73.45','12.00'];
+    const notes = ['','cadeau, emballage','','retard livraison','','','code promo ETE','','','2 colis, 1 retour','',''];
+    const head = cols.map(c => ({ n: c.n, t: c.t, w: c.w, cls: (c.k === 'g' ? 'g' : '') + (c.k === 'fe' ? ' fe' : '') }));
+    const rows = [];
+    let gid = 17;
+    for (let i = 0; i < 25; i++) {
+      gid += 3 + ((i * 7) % 13);
+      const v = [String(gid), String(2918344 + gid * 5), users[i % 6], '2026-11-02 14:' + String(59 - i).padStart(2, '0') + ':07', cc[i % 6], amt[i % 12], st[i % 6], notes[i % 12]];
+      const cells = v.map((x, j) => {
+        let cls = cols[j].k === 'g' ? 'g' : '';
+        if (j === 0) cls += ' ';
+        if (j === 5) cls += ' n';
+        if (j === 2) cls += ' fe';
+        if (i % 2) cls += ' alt';
+        if (i >= 3 && i <= 5 && (j === 5 || j === 6)) cls += ' sel';
+        if (j === 5 && x === '12,5€') cls += ' bad';
+        if (i === 4 && j === 5) cls += ' act';
+        return { v: j === 0 && i === 6 ? x + ' ○' : x, w: cols[j].w, cls };
+      });
+      rows.push({ cells, op: i === 6 ? 0.6 : 1 });
+    }
+    const ui = { act: 'E' + rows[4].cells[0].v, actVal: rows[4].cells[5].v };
+    const stats = [['Valeurs','2 917 346'],['Vides','1 900'],['Distinctes','184 902'],['Min','0.50'],['Max','9 840.00'],['Moyenne','212.37']].map(a => ({ k: a[0], v: a[1] }));
+    const top = [['19.90','412 880',100],['9.90','388 120',94],['4.99','301 004',73],['29.90','240 551',58],['49.00','120 884',29],['autres','1 453 907',60]].map((a, i) => ({ v: a[0], n: a[1], w: a[2], bg: i === 5 ? 'repeating-linear-gradient(135deg,#aab1bd 0 2px,#1a1d23 2px 5px)' : '#8fa8ff' }));
+    return { head, rows, ui, stats, top, bars: [4,8,16,28,40,52,56,48,38,30,22,18,14,12,10,8,6,5,4,3] };
+  }
+}
+</script>
+</body>
+</html>

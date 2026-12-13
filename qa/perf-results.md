@@ -1,0 +1,143 @@
+
+## 2026-12-13T18:12Z open benchmark, load1=38.48 LOADED
+| file | bin | mode | run | first100 ms | full ms | peak RSS MB | rows | errors |
+|---|---|---|---|---|---|---|---|---|
+| 200mb.csv | before | eager | 1 | 5248.1 | 5248.1 | 353 | 2920001 | 0 |
+| 200mb.csv | after | eager | 1 | 503.8 | 503.8 | 219 | 2920001 | 0 |
+| 200mb.csv | after | lazy | 1 | 11.06 | 615.8 | 218 | 2920001 | 0 |
+| 200mb.csv | before | eager | 2 | 3831.1 | 3831.1 | 340 | 2920001 | 0 |
+| 200mb.csv | after | eager | 2 | 478.2 | 478.2 | 220 | 2920001 | 0 |
+| 200mb.csv | after | lazy | 2 | 1.25 | 498.1 | 219 | 2920001 | 0 |
+| 200mb.csv | before | eager | 3 | 3423.1 | 3423.1 | 353 | 2920001 | 0 |
+| 200mb.csv | after | eager | 3 | 362.1 | 362.1 | 222 | 2920001 | 0 |
+| 200mb.csv | after | lazy | 3 | 1.20 | 252.7 | 219 | 2920001 | 0 |
+
+## 2026-12-13T18:16Z open benchmark, load1=31.77 LOADED
+| file | bin | mode | run | first100 ms | full ms | peak RSS MB | rows | errors |
+|---|---|---|---|---|---|---|---|---|
+| 200mb.csv | before | eager | 1 | 4108.8 | 4108.8 | 405 | 2920001 | 0 |
+| 200mb.csv | after | eager | 1 | 460.7 | 460.7 | 38 | 2920001 | 0 |
+| 200mb.csv | after | lazy | 1 | 1.22 | 522.6 | 34 | 2920001 | 0 |
+| 200mb.csv | before | eager | 2 | 2852.8 | 2852.8 | 483 | 2920001 | 0 |
+| 200mb.csv | after | eager | 2 | 333.8 | 333.8 | 40 | 2920001 | 0 |
+| 200mb.csv | after | lazy | 2 | 1.24 | 480.8 | 41 | 2920001 | 0 |
+| 200mb.csv | before | eager | 3 | 6208.7 | 6208.7 | 414 | 2920001 | 0 |
+| 200mb.csv | after | eager | 3 | 675.0 | 675.0 | 38 | 2920001 | 0 |
+| 200mb.csv | after | lazy | 3 | 1.40 | 495.2 | 46 | 2920001 | 0 |
+| 1gb.csv | before | eager | 1 | 39283.5 | 39283.5 | 1078 | 14460001 | 0 |
+| 1gb.csv | after | eager | 1 | 6167.5 | 6167.5 | 64 | 14460001 | 0 |
+| 1gb.csv | after | lazy | 1 | 2.71 | 8286.3 | 43 | 14460001 | 0 |
+| 1gb.csv | before | eager | 2 | 31253.5 | 31253.5 | 1308 | 14460001 | 0 |
+| 1gb.csv | after | eager | 2 | 4655.5 | 4655.5 | 77 | 14460001 | 0 |
+| 1gb.csv | after | lazy | 2 | 1.39 | 2123.0 | 90 | 14460001 | 0 |
+| 1gb.csv | before | eager | 3 | 28234.8 | 28234.8 | 1275 | 14460001 | 0 |
+| 1gb.csv | after | eager | 3 | 2303.1 | 2303.1 | 90 | 14460001 | 0 |
+| 1gb.csv | after | lazy | 3 | 1.43 | 2208.8 | 69 | 14460001 | 0 |
+| one_100mb_field.csv | before | eager | 1 | 1216.7 | 1216.7 | 185 | 2 | 0 |
+| one_100mb_field.csv | after | eager | 1 | 772.4 | 772.4 | 186 | 2 | 0 |
+| one_100mb_field.csv | after | lazy | 1 | 608.15 | 608.2 | 185 | 2 | 0 |
+| one_100mb_field.csv | before | eager | 2 | 486.2 | 486.2 | 165 | 2 | 0 |
+| one_100mb_field.csv | after | eager | 2 | 591.7 | 591.7 | 140 | 2 | 0 |
+| one_100mb_field.csv | after | lazy | 2 | 517.42 | 517.4 | 178 | 2 | 0 |
+| one_100mb_field.csv | before | eager | 3 | 365.5 | 365.5 | 185 | 2 | 0 |
+| one_100mb_field.csv | after | eager | 3 | 450.3 | 450.3 | 186 | 2 | 0 |
+| one_100mb_field.csv | after | lazy | 3 | 453.80 | 453.8 | 186 | 2 | 0 |
+
+### Medians of 3 runs, final build (CHUNK 1 MB, page release); interleaved before/after at the same time
+Machine LOADED (load1 26-36: other agents' builds + a VM), run not alone and not repeated alone: absolute ms are inflated, ratios and RSS are indicative. Alone-rerun: not done.
+
+| file | version | first100 ms | full index ms | peak RSS MB |
+|---|---|---|---|---|
+| 200mb.csv | before (eager) | 4108.8 | 4109 | 414 |
+| 200mb.csv | after (eager) | 460.7 | 461 | 38 |
+| 200mb.csv | after (lazy) | 1.2 | 495 | 41 |
+| 1gb.csv | before (eager) | 31253.5 | 31254 | 1275 |
+| 1gb.csv | after (eager) | 4655.5 | 4656 | 77 |
+| 1gb.csv | after (lazy) | 1.4 | 2209 | 69 |
+| one_100mb_field.csv | before (eager) | 486.2 | 486 | 185 |
+| one_100mb_field.csv | after (eager) | 591.7 | 592 | 186 |
+| one_100mb_field.csv | after (lazy) | 517.4 | 517 | 185 |
+
+Extra (not interleaved, same load): crlf_alt.csv (200 MB, 3.04 M rows, every row has 2 quoted fields with embedded CRLF): before 3790 ms full; after lazy full 360/451/596 ms, first100 1.0-5.9 ms, RSS 44-51 MB; same row count.
+Findings: one_100mb_field.csv has no gain (first100 = scanning the single 100 MB row; the closing quote of row 1 must be found before row 1 can be shown): kept, not a regression within noise (before 365-1217 ms, after 450-772 ms, load 30). Cold/warm page cache not controlled.
+Method note: before = binary built from the pre-change code (target-fast/bench_open_before); after = qa/perf_open.sh on examples/bench_open (eager = Table::open, lazy = open_lazy + 100 rows then wait_indexed). qa/perf_open.sh appends here.
+
+## 2026-12-13T19:55Z gui-perf 'egui 0.33 baseline' load1=10.06 LOADED binary=14677 KB
+| file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|
+| 200mb.csv | 633.1 | 729.2 | 1008.5 | 0.75/1.74 | 16.66/19.67 | 132 | 445 |
+| 10gb.csv | 400.9 | 484.8 | 20189.2 | 0.30/1.41 | 16.67/17.03 | 381 | 443 |
+
+## 2026-12-13 core huge-file run (10gb.csv, 142 460 001 rows, 10.0 GB) 'core overlay+sort+stats' load1=8-13 LOADED (other agents running; times are upper bounds, RSS is not load-sensitive)
+| op | wall s | peak RSS MB (getrusage / time -l) | note |
+|---|---|---|---|
+| open_lazy, first 100 rows read | 0.002-0.05 | 3 | 3971 rows parsed before open_lazy returns |
+| full index + strict validation | 13-36 (best 13.6) | 30-49 | 0 errors |
+| edit 4 cells + insert row + delete row, streaming save (new file, 10 001 169 801 B) | 41-67 after index | 44-47 | verified: 200 119 rows compared to the original, 0 mismatches |
+| sort_view by numeric col (external merge, perm on disk 570 MB, 36 runs) | 42-57 after index | 410 | 6 random sorted rows read 2.5 ms; undo instant |
+| column stats col 2 (float, exact distinct 20 000, median, top) | 48 | 106 | single thread |
+| column stats col 1 (enum 12 values) | 49 | 103 | |
+| find, no hit (full cycle, 142 M rows) | 58-64 | 73 | single thread; first hit near the start: microseconds |
+| check_unique on id (142 M keys, 36 disk buckets, 1.7 GB temp) | 45 after index | 186 | 0 duplicates |
+Peak "memory footprint" of the first sort run was 350 MB; time -l reports the sort peak RSS 430 MB. Method: crates/csvedit-core/examples/big.rs (release), `/usr/bin/time -l`, one run alone per row after the machine stayed at load 8+ (could not get load < 3).
+
+Cold release build of csvedit-gui (egui 0.33, CARGO_BUILD_JOBS=4, fresh target dir, load1 ~10 LOADED): 125 s, 193 crates compiled. Baseline for the egui 0.38 upgrade (gui, 20:01Z).
+- 20:01 query (loaded, load1 5-16): peak RSS /usr/bin/time -l, release csvedit --features sql, memory_limit 600 MB, 2 threads. qa/data/10gb.csv: count(*) 37 s / 107 MB; group by active count 41 s / 112 MB; ORDER BY id DESC LIMIT 100 61 s / 110 MB; export --to parquet 73 s / 522 MB (output 1.9 GB). 1gb: count 4.9 s / 586 MB before the fix (view line size = file size), see TDD.md. Completion (release): mean 0.68 ms, worst 1.14 ms per keystroke over 200, 496 catalog functions (loaded).
+
+## 2026-12-13T20:05Z gui-perf 'egui 0.38 upgrade' load1=14.60 LOADED binary=16295 KB
+| file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|
+| 200mb.csv | 1316.3 | 1341.5 | 1798.1 | 1.08/1.81 | 16.66/24.28 | 262 | 315 |
+| 10gb.csv | 272.0 | 294.5 | 18262.7 | 0.31/1.81 | 16.66/18.02 | 262 | 311 |
+
+gui note 20:08Z: rows above labelled 'egui 0.33 baseline' vs 'egui 0.38 upgrade' were both taken at load1 9-15 (LOADED), 1 run each; the RSS drop (381->262 MB max RSS, 443->311 footprint on 10gb) is large enough to be real but must be repeated alone before it is quoted. Frame cpu p50 0.75->1.08 ms on 200mb is within load noise, also to repeat.
+
+gui 20:14Z LOADED (load1 ~13, 1 run): 10gb.csv filter 'true' via core filter_view (egui 0.38 build): 231 s after index, 47,560,271 matches (same count as before), max RSS 277 MB (was 5.69 GB with own scan), footprint 429 MB.
+
+## filter_view on 10gb.csv (core, release, 20:18 UTC, machine LOADED 8-14)
+filter_view regex "true" (47.5 M hits): 32.1 s after 24.7 s index, peak RSS 117 MB. No-hit regex: 29.7 s, 105 MB. 1gb.csv: 2.0 s no hit, 2.8 s "true". find_iter no-hit 1gb: 4.4 s (single thread). Not reproduced: gui's 231 s.
+
+gui 20:25Z LOADED (load1 ~14, nothing else of mine running), 10gb.csv filter 'true' via filter_view, instrumented: filter_view 30.1 s (47,560,271 hits), bitmap+rank 0.3 s, whole job 30.4 s (start filter at 18.4 s, finished 48.8 s), max RSS 296 MB, footprint 427 MB. The earlier 231 s run overlapped my own cargo test/build runs: that run is withdrawn.
+
+## Disk-backed unique key on 10gb.csv column id (core, release, 20:27 UTC, machine LOADED 12-14)
+declare 26.7 s after 30 s index; peak RSS 288 MB; 400 edits (200 refused, 200 accepted): median 0.14 ms, p99 2.30 ms, max 3.15 ms; undo + edit 0.1 ms. 1gb.csv: declare 2.2 s, RSS 302 MB, median 0.09 ms. Temp disk during build about 3.4 GB (anonymous, freed at exit).
+
+gui 20:49Z step 2 verdicts (no benchmark run unless stated): egui_table 0.12 NOT adopted, from its source: row offsets are f32 (row_top_offset = row_nr as f32 * height, scroll offset f32); on 142,460,000 rows f32 cannot hold the row number (off by 1 at the last row, positions off by 42 px = about 2 rows, scroll steps smaller than 256 px vanish above 3e9 px); our grid uses f64. Not benchmarked. egui-notify 0.24 needs egui 0.37: incompatible. egui_kittest 0.38: adopted as dev-dependency (no runtime cost; release binary unchanged). Others (dock, tiles, plot, commonmark, phosphor): compatible with 0.38 but not tried.
+
+## 2026-12-13T20:55Z gui-perf 'pre-dock egui 0.38 run 1' load1=38.29 LOADED binary=16663 KB
+| file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|
+| 200mb.csv | 2010.4 | 2045.9 | 3446.9 | 0.27/1.98 | 0.54/2.37 | 247 | 207 |
+
+## 2026-12-13T20:55Z gui-perf 'pre-dock egui 0.38 run 2' load1=38.51 LOADED binary=16663 KB
+| file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|
+| 200mb.csv | 629.8 | 665.5 | 1876.7 | 0.26/2.05 | 0.54/2.41 | 263 | 207 |
+
+## 2026-12-13T20:55Z gui-perf 'pre-dock egui 0.38 run 3' load1=38.51 LOADED binary=16663 KB
+| file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|
+| 200mb.csv | 459.3 | 530.7 | 1245.9 | 0.26/2.03 | 0.54/2.41 | 278 | 204 |
+
+## find_iter parallel waves (core, release, 20:58 UTC, machine LOADED 30-36, so absolute numbers are slow)
+1gb.csv no-hit regex, same period: before 5.7-6.7 s, after 3.66-3.73 s (filter_view 3.5-3.7 s); peak RSS 71 -> 108 MB. 10gb.csv no-hit: after 45.8 s at load 35 (before: 58-64 s at load 8-13, not same conditions). Clean-machine rerun not done.
+
+## 2026-12-13T21:01Z gui-perf 'post-dock egui_dock 0.23 run 1' load1=23.75 LOADED binary=16963 KB
+| file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|
+| 200mb.csv | 349.1 | 377.2 | 722.6 | 0.28/2.05 | 0.99/2.39 | 279 | 203 |
+
+## 2026-12-13T21:01Z gui-perf 'post-dock egui_dock 0.23 run 2' load1=23.75 LOADED binary=16963 KB
+| file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|
+| 200mb.csv | 333.6 | 362.8 | 613.8 | 0.84/2.06 | 1.19/2.41 | 279 | 203 |
+
+## 2026-12-13T21:01Z gui-perf 'post-dock egui_dock 0.23 run 3' load1=22.33 LOADED binary=16963 KB
+| file | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|
+| 200mb.csv | 330.2 | 360.4 | 657.9 | 0.32/2.10 | 1.10/2.44 | 279 | 204 |
+
+## overlay API on 10gb.csv (core, release, 21:04 UTC, load ~19-33)
+50 cell edits + 5 deletes + 1 insert, then overlay_layout + overlay_edits + overlay_deleted + file_row_offset + view_to_file_row: 0.49 ms total, peak RSS 30 MB (index itself 43 s under load).
+
+gui 21:10Z LOADED (load1 ~29, 1 run): sidecar unique key ["id"] on 10gb.csv (142,460,000 rows) as a background job: index complete at 27.4 s, key job finished at 91.1 s (64 s, disk-backed index), no conflict, max RSS 299 MB, footprint 523 MB. The grid stayed responsive (read lock).

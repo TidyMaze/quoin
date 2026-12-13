@@ -1,0 +1,10 @@
+{
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8-bom"
+ },
+ "fields": 2,
+ "roundtrip": true,
+ "rows": 2,
+ "verdict": "ok"
+}

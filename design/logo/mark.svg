@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>quoin</title>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#14161a"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="none" stroke="#6b7686" stroke-width="6"/>
+  <!-- straight double quote (RFC 4180 delimiter) drawn as two quoins (wedges) -->
+  <path d="M290 270H500L395 640Z" fill="#8fa8ff"/>
+  <path d="M530 270H740L635 640Z" fill="#8fa8ff"/>
+  <!-- locked cell: strict green -->
+  <rect x="600" y="690" width="140" height="140" fill="#5fd4a0"/>
+</svg>

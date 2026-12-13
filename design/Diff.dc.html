@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Comparaison de deux fichiers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.app{width:1280px;height:800px;display:flex;flex-direction:column;background:#f6f7f9;color:#1d2129;font:13px/1.35 'IBM Plex Sans',system-ui,sans-serif;overflow:hidden}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.bar{display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid #dfe2e8;background:#ffffff}
+.tab{padding:0 14px;height:34px;display:flex;align-items:center;gap:8px;border-radius:8px 8px 0 0;color:#5b6472}
+.tab.on{background:#f6f7f9;color:#1d2129}
+.btn{height:28px;padding:0 10px;display:flex;align-items:center;gap:6px;border:1px solid #cfd4dc;border-radius:6px;background:#fff;color:#1d2129;font:inherit}
+.btn.pri{background:#3b5bdb;border-color:#3b5bdb;color:#fff;font-weight:600}
+.row{display:flex}
+.cell{box-sizing:border-box;height:30px;padding:0 10px;display:flex;align-items:center;border-right:1px solid #e6e9ee;border-bottom:1px solid #e6e9ee;white-space:nowrap;overflow:hidden;flex:none;font-family:'IBM Plex Mono',monospace}
+.hd{background:#eceff3;color:#4a5361;font-weight:600;font-family:'IBM Plex Sans',sans-serif;height:32px}
+.chg{background:#fff1c7;color:#6b4a00}
+.add{background:#d8f3e3;color:#0f5132}
+.del{background:#fde0e0;color:#8a1c1c;text-decoration:line-through}
+.lbl{color:#5b6472;font-size:12px}
+.pill{padding:1px 8px;border-radius:10px;font-size:12px;border:1px solid}
+</style>
+</helmet>
+<div class="app">
+  <div class="bar" style="height:40px;padding-top:6px;align-items:flex-end;gap:2px;background:#eceff3">
+    <div class="tab">orders_2026.csv</div>
+    <div class="tab on">Comparaison : octobre ↔ novembre</div>
+  </div>
+  <div class="bar" style="height:56px;gap:14px">
+    <div><div class="lbl">Fichier A</div><div class="mono">orders_2026-10.csv</div></div>
+    <div style="font-size:18px;color:#5b6472">↔</div>
+    <div><div class="lbl">Fichier B</div><div class="mono">orders_2026-11.csv</div></div>
+    <div style="border-left:1px solid #dfe2e8;padding-left:14px"><div class="lbl">Clé de jointure</div><div class="mono">id</div></div>
+    <div><div class="lbl">Type de jointure</div><div>Complète (A ∪ B)</div></div>
+    <div style="flex:1"></div>
+    <button class="btn">Inverser A / B</button>
+    <button class="btn pri">Exporter le diff ▾</button>
+  </div>
+  <div class="bar" style="height:44px;gap:10px;background:#f6f7f9">
+    <span class="pill" style="border-color:#e0b43a;background:#fff1c7;color:#6b4a00">4 modifiées</span>
+    <span class="pill" style="border-color:#4caf7d;background:#d8f3e3;color:#0f5132">3 ajoutées</span>
+    <span class="pill" style="border-color:#d96a6a;background:#fde0e0;color:#8a1c1c">2 supprimées</span>
+    <span class="lbl">7 identiques masquées</span>
+    <div style="flex:1"></div>
+    <label class="lbl" for="hide">Masquer les lignes identiques</label>
+    <input id="hide" type="checkbox" checked>
+  </div>
+  <div style="flex:1;min-height:0;overflow:hidden;background:#fff">
+    <div class="row">
+      <sc-for list="{{head}}" as="h" hint-placeholder-count="6">
+        <div class="cell hd" style="width: {{h.w}}px">{{h.n}}</div>
+      </sc-for>
+    </div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="9">
+      <div class="row">
+        <sc-for list="{{r}}" as="c" hint-placeholder-count="6">
+          <div class="cell {{c.cls}}" style="width: {{c.w}}px">{{c.v}}</div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+  <div style="padding:12px 16px;border-top:1px solid #dfe2e8;background:#fff;display:flex;gap:24px;align-items:center">
+    <div class="lbl">Cellule sélectionnée : <span class="mono" style="color:#1d2129">amount (id 2918351)</span></div>
+    <div class="mono">A <span class="del" style="padding:0 4px">64.00</span> → B <span class="chg" style="padding:0 4px">69.00</span></div>
+    <div style="flex:1"></div>
+    <button class="btn">Prendre la valeur de A</button>
+    <button class="btn">Prendre la valeur de B</button>
+  </div>
+  <div class="bar" style="height:30px;border-top:1px solid #dfe2e8;border-bottom:0;gap:14px;font-size:12px">
+    <span class="pill" style="border-color:#4caf7d;color:#0f5132">STRICT ✓ A et B valides</span>
+    <span class="lbl">Jointure exécutée par DuckDB · la valeur d'origine de chaque fichier reste intacte</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const w = [60, 130, 170, 90, 120, 130];
+    const head = ['', 'id', 'user', 'country', 'amount', 'status'].map((n, i) => ({ n, w: w[i] }));
+    const c = (v, i, cls) => ({ v, w: w[i], cls: cls || '' });
+    const mk = (tag, vals, cls) => [c(tag, 0, cls ? cls[0] : '')].concat(vals.map((v, i) => c(v, i + 1, cls ? cls[i + 1] : '')));
+    const rows = [
+      mk('~', ['2918351','sofia.m','ES','64.00 → 69.00','paid'], ['chg','','','','chg','']),
+      mk('~', ['2918353','li.wei','DE','5.50','pending → paid'], ['chg','','','','','chg']),
+      mk('~', ['2918357','nora.b','IT','88.10 → 81.10','paid'], ['chg','','','','chg','']),
+      mk('~', ['2918360','tomas.h','FR','12.00','paid → refund'], ['chg','','','','','chg']),
+      mk('+', ['2918402','amelie.r','FR','19.90','paid'], ['add','add','add','add','add','add']),
+      mk('+', ['2918403','jon.k','DE','128.40','paid'], ['add','add','add','add','add','add']),
+      mk('+', ['2918404','sofia.m','ES','37.20','pending'], ['add','add','add','add','add','add']),
+      mk('−', ['2918299','li.wei','BE','150.00','pending'], ['del','del','del','del','del','del']),
+      mk('−', ['2918311','nora.b','FR','0.50','paid'], ['del','del','del','del','del','del'])
+    ];
+    return { head, rows };
+  }
+}
+</script>
+</body>
+</html>

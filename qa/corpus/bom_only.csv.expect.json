@@ -1,0 +1,11 @@
+{
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8-bom"
+ },
+ "fields": 0,
+ "note": "BOM only = empty file, derived",
+ "roundtrip": true,
+ "rows": 0,
+ "verdict": "ok"
+}

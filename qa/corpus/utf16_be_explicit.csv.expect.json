@@ -1,0 +1,14 @@
+{
+ "args": [
+  "--encoding",
+  "utf-16"
+ ],
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-16-be"
+ },
+ "fields": 2,
+ "roundtrip": true,
+ "rows": 3,
+ "verdict": "ok"
+}

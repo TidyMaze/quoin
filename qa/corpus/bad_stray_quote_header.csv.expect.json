@@ -1,0 +1,11 @@
+{
+ "byte": 1,
+ "class": "stray_quote",
+ "col": 2,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "line": 1,
+ "verdict": "error"
+}

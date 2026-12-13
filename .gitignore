@@ -1,0 +1,5 @@
+/target
+/target-*/
+/qa/data/
+*.part
+.DS_Store

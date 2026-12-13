@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Erreurs strictes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.app{width:1280px;height:800px;display:flex;flex-direction:column;background:#14161a;color:#d9dde4;font:13px/1.35 'IBM Plex Sans',system-ui,sans-serif;overflow:hidden}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.bar{display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid #2a2e36;background:#1a1d23}
+.tab{padding:0 14px;height:34px;display:flex;align-items:center;gap:8px;border-radius:8px 8px 0 0;color:#8a919e}
+.tab.on{background:#14161a;color:#d9dde4}
+.btn{height:28px;padding:0 10px;display:flex;align-items:center;gap:6px;border:1px solid #2a2e36;border-radius:6px;background:#1f232a;color:#d9dde4;font:inherit}
+.btn.pri{background:#6c8cff;border-color:#6c8cff;color:#0d1226;font-weight:600}
+.btn.off{opacity:.45}
+.row{display:flex}
+.cell{box-sizing:border-box;height:28px;padding:0 10px;display:flex;align-items:center;border-right:1px solid #232730;border-bottom:1px solid #232730;white-space:nowrap;overflow:hidden;flex:none}
+.hd{background:#1a1d23;color:#9aa1ad;font-weight:600}
+.rn{color:#7b8290;justify-content:flex-end;background:#171a1f}
+.bad{background:#3a1d22;box-shadow:inset 0 -2px 0 #ff6b6b}
+.gone{color:#6b7280;font-style:italic}
+.lbl{color:#8a919e;font-size:12px}
+.err{color:#ff8f8f;border:1px solid #6b2c33;padding:1px 8px;border-radius:10px;font-size:12px}
+</style>
+</helmet>
+<div class="app">
+  <div class="bar" style="height:40px;padding-top:6px;align-items:flex-end;gap:2px">
+    <div class="tab on">orders_2026-11.csv <span style="color:#ff8f8f">●</span></div>
+    <div class="tab">customers.tsv</div>
+  </div>
+  <div class="bar" style="height:46px">
+    <button class="btn off">Enregistrer</button>
+    <button class="btn off">Annuler</button>
+    <button class="btn off">+ Ligne</button>
+    <div style="flex:1"></div>
+    <button class="btn">Mode indulgent ▾</button>
+    <button class="btn pri">Réparer…</button>
+  </div>
+  <div style="background:#2a1b1f;border-bottom:1px solid #6b2c33;padding:10px 16px;display:flex;gap:16px;align-items:center">
+    <div style="flex:1">
+      <div style="font-weight:600;color:#ffb0b0">Lecture seule : 5 erreurs strictes dans ce fichier</div>
+      <div class="lbl" style="color:#d4a5a5">Rien n'a été corrigé en silence. L'enregistrement est refusé tant qu'une erreur reste ou qu'une réparation n'est pas choisie.</div>
+    </div>
+    <div style="border-left:1px solid #6b2c33;padding-left:16px">
+      <div class="lbl" style="color:#d4a5a5">Séparateur non confirmé : <span class="mono">;</span> semble plus probable que <span class="mono">,</span></div>
+      <button class="btn" style="margin-top:4px">Utiliser ;</button>
+    </div>
+  </div>
+  <div style="flex:1;min-height:0;overflow:hidden">
+    <div class="row">
+      <sc-for list="{{head}}" as="h" hint-placeholder-count="5">
+        <div class="cell hd" style="width: {{h.w}}px;height:32px">{{h.n}}</div>
+      </sc-for>
+    </div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+      <div class="row">
+        <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="5">
+          <div class="cell mono {{c.cls}}" style="width: {{c.w}}px">{{c.v}}</div>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+  <div style="height:236px;border-top:1px solid #2a2e36;background:#171a1f;display:flex;flex-direction:column">
+    <div class="bar" style="height:34px;background:#171a1f"><b>Erreurs</b><span class="err">5</span><span class="lbl">Cliquez une ligne pour y aller · FICHIER:LIGNE:COL · décalage en octets</span></div>
+    <sc-for list="{{errs}}" as="e" hint-placeholder-count="5">
+      <div class="row" style="height:34px;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid #232730">
+        <span class="mono" style="width:70px;color:#ff8f8f">{{e.pos}}</span>
+        <span class="mono lbl" style="width:90px">octet {{e.off}}</span>
+        <span class="mono" style="width:150px">{{e.cls}}</span>
+        <span style="flex:1;color:#b4bac5">{{e.msg}}</span>
+        <button class="btn" style="height:24px">Aller</button>
+      </div>
+    </sc-for>
+  </div>
+  <div class="bar" style="height:30px;border-top:1px solid #2a2e36;border-bottom:0;gap:14px;font-size:12px">
+    <span class="err">STRICT ✕ 5 erreurs · LECTURE SEULE</span>
+    <span class="lbl">, · UTF-8 · LF/CRLF mélangés</span>
+    <div style="flex:1"></div>
+    <span class="lbl">9 lignes × 4</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const head = [{n:'#',w:64},{n:'order_id',w:150},{n:'customer',w:230},{n:'amount',w:150},{n:'comment',w:300}];
+    const data = [
+      ['1','A-1001','amelie.r','19.90','—'],
+      ['2','A-1002','jon "JK" k','64.00','stray'],
+      ['3','A-1003','sofia.m','128.40','—'],
+      ['4','A-1004','li.wei','5.50','—'],
+      ['5','A-1005','nora.b','absent','absent'],
+      ['6','A-1006','tomas.h','37.20','—'],
+      ['7','A-1006','tomas.h','12.00','doublon'],
+      ['8','A-1007','"ouvert','88.10','coupé'],
+    ];
+    const bad = {'1,2':1,'1,1':0,'4,3':1,'4,4':1,'6,1':1,'7,2':1};
+    const rows = data.map((r, i) => ({ cells: r.map((v, j) => {
+      let cls = j === 0 ? 'rn' : '';
+      if ((i === 1 && j === 2) || (i === 4 && (j === 3 || j === 4)) || (i === 6 && j === 1) || (i === 7 && j === 2)) cls += ' bad';
+      if (v === 'absent') v = '';
+      return { v, w: head[j].w, cls };
+    })}));
+    const errs = [
+      {pos:'2:12', off:'61', cls:'stray_quote', msg:'Guillemet dans un champ non protégé : jon "JK" k'},
+      {pos:'5:1', off:'118', cls:'ragged_row', msg:'3 champs trouvés, 5 attendus'},
+      {pos:'6:1', off:'139', cls:'mixed_eol', msg:'Fin de ligne CRLF dans un fichier LF'},
+      {pos:'7:1', off:'158', cls:'duplicate_key', msg:'order_id A-1006 déjà vu ligne 6 (règle de clé activée)'},
+      {pos:'8:10', off:'196', cls:'unterminated_quote', msg:'Guillemet ouvrant sans fermeture avant la fin du fichier'}
+    ];
+    return { head, rows, errs };
+  }
+}
+</script>
+</body>
+</html>

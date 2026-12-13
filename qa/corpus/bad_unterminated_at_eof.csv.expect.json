@@ -1,0 +1,15 @@
+{
+ "byte": 6,
+ "class": "unterminated_quote",
+ "col": 3,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "line": 2,
+ "positions": [
+  "2:3",
+  "2:7"
+ ],
+ "verdict": "error"
+}

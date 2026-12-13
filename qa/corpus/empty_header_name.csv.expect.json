@@ -1,0 +1,15 @@
+{
+ "byte": 2,
+ "class": "empty_header",
+ "col": 3,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "line": 1,
+ "positions": [
+  "1:2",
+  "1:3"
+ ],
+ "verdict": "error"
+}

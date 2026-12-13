@@ -1,0 +1,112 @@
+//! Diff / join of two files (design/sql-join.md section 5): added / removed / changed rows by key, strict inputs, caps. Core path (no DuckDB).
+use csvedit_core::{OpenOptions, Table};
+use csvedit_gui::panels::diff::*;
+use std::sync::atomic::AtomicBool;
+
+fn tbl(s: &str) -> Table { Table::from_bytes(s.as_bytes().to_vec(), &OpenOptions { delimiter: Some(b','), ..Default::default() }).unwrap() }
+fn no() -> AtomicBool { AtomicBool::new(false) }
+fn keys(k: &[&str]) -> Vec<String> { k.iter().map(|s| s.to_string()).collect() }
+fn a() -> Table { tbl("id,name,city\n1,Ann,Paris\n2,Bob,Lyon\n3,Cid,Nice\n") }
+fn b() -> Table { tbl("id,name,city\n2,Bob,Lille\n3,Cid,Nice\n4,Dan,Brest\n") }
+
+#[test]
+fn added_removed_changed_with_the_columns_that_differ() {
+    let r = diff_tables(&a(), &b(), &keys(&["id"]), &DiffOpts::default(), &no(), &mut |_, _| {}).unwrap();
+    assert_eq!((r.added, r.removed, r.changed, r.same), (1, 1, 1, 1));
+    let e: Vec<_> = r.entries.iter().map(|e| (e.status, e.key.clone(), e.changed_cols.clone())).collect();
+    assert_eq!(e, vec![(Status::Removed, keys(&["1"]), vec![]), (Status::Changed, keys(&["2"]), keys(&["city"])), (Status::Added, keys(&["4"]), vec![])]);
+    assert_eq!((r.entries[1].a_row, r.entries[1].b_row), (Some(2), Some(1)));
+    assert!(!r.truncated);
+}
+
+#[test]
+fn columns_may_come_in_another_order() {
+    let b2 = tbl("city,id,name\nLille,2,Bob\n");
+    let r = diff_tables(&a(), &b2, &keys(&["id"]), &DiffOpts::default(), &no(), &mut |_, _| {}).unwrap();
+    assert_eq!(r.changed, 1);
+    assert_eq!(r.entries.iter().find(|e| e.status == Status::Changed).unwrap().changed_cols, keys(&["city"]));
+}
+
+#[test]
+fn composite_key_and_identical_files() {
+    let x = tbl("a,b,v\n1,x,1\n1,y,2\n");
+    let r = diff_tables(&x, &x, &keys(&["a", "b"]), &DiffOpts::default(), &no(), &mut |_, _| {}).unwrap();
+    assert_eq!((r.added, r.removed, r.changed, r.same, r.entries.len()), (0, 0, 0, 2, 0));
+}
+
+#[test]
+fn errors_are_named_not_guessed() {
+    let o = DiffOpts::default();
+    assert_eq!(diff_tables(&a(), &b(), &[], &o, &no(), &mut |_, _| {}).unwrap_err(), DiffError::NoKey);
+    assert_eq!(diff_tables(&a(), &b(), &keys(&["zz"]), &o, &no(), &mut |_, _| {}).unwrap_err(), DiffError::UnknownKey("zz".into()));
+    let other = tbl("id,name\n1,Ann\n");
+    assert_eq!(diff_tables(&a(), &other, &keys(&["id"]), &o, &no(), &mut |_, _| {}).unwrap_err(), DiffError::ColumnsDiffer);
+    let dup = tbl("id,name,city\n1,a,b\n1,c,d\n");
+    assert_eq!(diff_tables(&dup, &b(), &keys(&["id"]), &o, &no(), &mut |_, _| {}).unwrap_err(), DiffError::DuplicateKey { side: Side::A, key: "1".into() });
+    assert_eq!(diff_tables(&a(), &dup, &keys(&["id"]), &o, &no(), &mut |_, _| {}).unwrap_err(), DiffError::DuplicateKey { side: Side::B, key: "1".into() });
+}
+
+#[test]
+fn a_file_with_parse_errors_is_refused() {
+    let bad = tbl("id,name,city\n1,a\n");
+    assert!(bad.is_read_only());
+    assert_eq!(diff_tables(&bad, &b(), &keys(&["id"]), &DiffOpts::default(), &no(), &mut |_, _| {}).unwrap_err(), DiffError::ReadOnly(Side::A));
+}
+
+#[test]
+fn big_inputs_are_refused_with_the_engine_hint_and_the_entry_list_is_capped_not_the_counts() {
+    let o = DiffOpts { max_rows: 3, entry_cap: 2 };
+    let e = diff_tables(&tbl("id\n1\n2\n3\n4\n"), &tbl("id\n1\n"), &keys(&["id"]), &o, &no(), &mut |_, _| {}).unwrap_err();
+    assert_eq!(e, DiffError::TooLarge { rows: 4, limit: 3 });
+    assert!(e.to_string().contains("DuckDB"));
+    let o = DiffOpts { max_rows: 100, entry_cap: 2 };
+    let r = diff_tables(&tbl("id\n1\n2\n3\n4\n"), &tbl("id\n9\n"), &keys(&["id"]), &o, &no(), &mut |_, _| {}).unwrap();
+    assert_eq!((r.removed, r.added, r.entries.len(), r.truncated), (4, 1, 2, true));
+}
+
+#[test]
+fn cancel_stops_the_diff() {
+    let c = AtomicBool::new(true);
+    assert_eq!(diff_tables(&a(), &b(), &keys(&["id"]), &DiffOpts::default(), &c, &mut |_, _| {}).unwrap_err(), DiffError::Cancelled);
+}
+
+#[test]
+fn view_paging_filter_and_next_prev_navigation() {
+    let r = diff_tables(&a(), &b(), &keys(&["id"]), &DiffOpts::default(), &no(), &mut |_, _| {}).unwrap();
+    let mut v = DiffView::new(r);
+    assert_eq!(v.len(), 3);
+    v.set_filter(Some(Status::Added));
+    assert_eq!(v.len(), 1);
+    assert_eq!(v.page(0, 10)[0].key, keys(&["4"]));
+    v.set_filter(None);
+    assert_eq!(v.next_after(None), Some(0));
+    assert_eq!(v.next_after(Some(0)), Some(1));
+    assert_eq!(v.next_after(Some(2)), Some(0), "wraps");
+    assert_eq!(v.prev_before(Some(0)), Some(2));
+    assert_eq!(v.page(1, 1).len(), 1);
+}
+
+#[test]
+fn join_spec_validation_and_sql_text() {
+    let ca = keys(&["id", "name"]);
+    let cb = keys(&["id", "city"]);
+    let j = JoinSpec { a: "a".into(), b: "b".into(), keys: keys(&["id"]), kind: JoinMode::Left };
+    assert!(j.validate(&ca, &cb).is_ok());
+    assert!(JoinSpec { keys: vec![], ..j.clone() }.validate(&ca, &cb).is_err());
+    assert!(JoinSpec { keys: keys(&["name"]), ..j.clone() }.validate(&ca, &cb).unwrap_err().contains("name"));
+    assert!(j.sql(&ca, &cb).contains("LEFT JOIN \"b\" y ON x.\"id\" = y.\"id\""));
+    assert!(j.sql(&ca, &cb).contains("y.\"city\" AS \"b.city\""));
+}
+
+#[test]
+fn the_differences_export_as_a_strict_csv_for_a_new_tab() {
+    let r = diff_tables(&a(), &b(), &keys(&["id"]), &DiffOpts::default(), &no(), &mut |_, _| {}).unwrap();
+    let csv = r.to_csv();
+    assert_eq!(csv, "status,id,changed,row_a,row_b\nremoved,1,,1,\nchanged,2,city,2,1\nadded,4,,,3\n");
+    let t = tbl(&csv);
+    assert!(!t.is_read_only());
+    let tricky = diff_tables(&tbl("k,v\n\"a,b\",1\n"), &tbl("k,v\n\"a,b\",2\n"), &keys(&["k"]), &DiffOpts::default(), &no(), &mut |_, _| {}).unwrap();
+    let t = tbl(&tricky.to_csv());
+    assert!(!t.is_read_only());
+    assert_eq!(t.get(1, 1), "a,b");
+}

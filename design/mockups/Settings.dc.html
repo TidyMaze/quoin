@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>quoin · Réglages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+.app{--bg:#14161a;--pn:#1a1d23;--rs:#232730;--alt:#171a1f;--hv:#2a2e36;--bd:#6b7686;--sub:#2a2e36;--fg:#e6e9ee;--mu:#aab1bd;--ds:#7b8290;--ac:#8fa8ff;--acb:#2a3a7a;--onac:#0d1226;--ok:#5fd4a0;--okb:#12382a;--wn:#f0c050;--wnb:#3d2f08;--er:#ff9a9a;--erb:#3a1d22;--inf:#8fa8ff;--infb:#1f2638;width:1280px;height:800px;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+.app *{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.mu{color:var(--mu)}.xs{font-size:11px}.sm{font-size:12px}.b{font-weight:600}
+.tabs{height:32px;flex:none;display:flex;align-items:flex-end;gap:2px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:6px;color:var(--mu);border-radius:6px 6px 0 0}
+.tab.on{background:var(--bg);color:var(--fg);box-shadow:inset 0 2px 0 var(--ac)}
+.tool{height:36px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.stat{height:24px;flex:none;display:flex;align-items:center;gap:12px;padding:0 10px;background:var(--pn);border-top:1px solid var(--sub);font-size:12px}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--rs);color:var(--fg);font:inherit;white-space:nowrap}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--onac);font-weight:600}
+.btn[disabled]{color:var(--ds);border-color:var(--sub);background:var(--pn)}
+.btn.fo,.fo{outline:2px solid var(--ac);outline-offset:1px}
+.chip{height:24px;padding:0 4px 0 8px;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--bd);border-radius:999px;background:var(--rs);font-size:12px;white-space:nowrap}
+.pill{height:20px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;border-radius:999px;font-size:12px;white-space:nowrap}
+.ok{color:var(--ok);background:var(--okb)}.wn{color:var(--wn);background:var(--wnb)}.er{color:var(--er);background:var(--erb)}.inf{color:var(--inf);background:var(--infb)}
+.field{height:28px;padding:0 8px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex}
+.cell{height:26px;padding:0 8px;display:flex;align-items:center;flex:none;border-right:1px solid var(--sub);border-bottom:1px solid var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd{background:var(--pn);color:var(--mu);font-weight:600;height:30px}
+.num{justify-content:flex-end;font-family:'IBM Plex Mono',monospace}
+.lbl{font-size:11px;letter-spacing:.06em;color:var(--mu);text-transform:uppercase}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sec{display:flex;flex-direction:column;gap:8px}.sec h2{margin:0 0 2px;font-size:16px;font-weight:600;display:flex;align-items:center}
+.rw{display:flex;align-items:center;gap:8px;min-height:28px}.k{width:100px;flex:none;color:var(--mu)}
+.seg{height:28px;padding:0 8px;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--bd);border-radius:6px;white-space:nowrap}
+.sw{width:36px;height:20px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);padding:0;position:relative;flex:none}.sw i{position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:7px;background:var(--mu)}
+.sw.on{background:var(--ac);border-color:var(--ac)}.sw.on i{left:18px;background:var(--onac)}
+</style>
+</helmet>
+<div class="app">
+  <div class="tabs"><div class="tab">orders_2026.csv</div><div class="tab">customers.tsv</div><div class="tab on">Réglages</div><div style="flex:1"></div>
+    <span class="pill ok" style="margin-bottom:5px"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.6-5.5 6.8C4.8 13.3 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT</span></div>
+  <div style="flex:1;min-height:0;display:flex">
+    <nav aria-label="Sections" style="width:180px;flex:none;background:var(--pn);border-right:1px solid var(--sub);padding:12px 8px;display:flex;flex-direction:column;gap:2px">
+      <sc-for list="{{nav}}" as="n" hint-placeholder-count="7"><div style="height:28px;display:flex;align-items:center;padding:0 10px;border-radius:6px;{{n.sty}}">{{n.n}}</div></sc-for>
+      <div style="flex:1"></div><button class="btn">Éditer le TOML</button>
+    </nav>
+    <div style="flex:1;min-width:0;display:flex;gap:32px;padding:16px 16px;overflow:hidden">
+      <div style="width:500px;flex:none;display:flex;flex-direction:column;gap:18px">
+        <section class="sec"><h2>Apparence</h2>
+          <div class="rw"><span class="k">Thème</span><sc-for list="{{themes}}" as="t" hint-placeholder-count="4"><label class="seg" style="{{t.sty}}"><input type="radio" name="th" {{t.chk}}>{{t.n}}</label></sc-for></div>
+          <div class="rw"><span class="k">Densité</span><sc-for list="{{dens}}" as="t" hint-placeholder-count="3"><label class="seg" style="{{t.sty}}"><input type="radio" name="de" {{t.chk}}>{{t.n}}</label></sc-for></div>
+          <div class="rw"><span class="k">Taille du texte</span><span class="field mono" style="width:70px;justify-content:space-between">13 <span>▾</span></span><span class="sm mu">11 à 20 · zoom 50 à 300 % à part</span></div>
+        </section>
+        <section class="sec"><h2>Raccourcis</h2>
+          <div class="rw"><span class="field" style="flex:1;color:var(--mu)">Rechercher une action…</span><button class="btn">Réinitialiser</button></div>
+          <div class="rw" style="justify-content:space-between"><label style="display:flex;gap:8px;align-items:center"><button role="switch" aria-checked="false" class="sw"><i></i></button><span><b>Mode Vim</b> <span class="mu sm">Désactivé · badge VIM N/I/V dans la barre d'état</span></span></label><span class="field sm" style="width:100px;justify-content:space-between">Défaut <span>▾</span></span></div>
+          <div style="border:1px solid var(--bd);border-radius:6px;overflow:hidden">
+            <div class="row" style="background:var(--pn);height:28px;align-items:center;font-weight:600;font-size:12px;color:var(--mu)"><span style="width:170px;padding:0 8px">Action</span><span style="width:120px">Raccourci</span><span style="width:80px">Contexte</span><span>Conflit</span></div>
+            <sc-for list="{{keys}}" as="k" hint-placeholder-count="7"><div style="border-top:1px solid var(--sub);min-height:28px;display:flex;align-items:center;{{k.sty}}"><span style="width:170px;padding:0 8px">{{k.a}}</span><span class="mono" style="width:120px">{{k.k}}</span><span class="mu sm" style="width:80px">{{k.c}}</span><span class="sm" style="flex:1;padding:2px 8px 2px 0">{{k.x}}</span></div></sc-for>
+          </div>
+          <div class="rw" style="gap:8px"><span class="pill wn"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg>1 conflit</span><button class="btn fo">Garder les deux</button><button class="btn">Remplacer</button><span class="xs mu">Un conflit n'est jamais enregistré en silence.</span></div>
+        </section>
+      <section class="sec"><h2>À propos</h2><div class="rw" style="gap:12px"><svg width="40" height="40" viewBox="0 0 1024 1024" aria-label="quoin" style="stroke:none;flex:none"><rect x="100" y="100" width="824" height="824" rx="185" fill="#14161a" stroke="#6b7686" stroke-width="6"/><path d="M290 270H500L395 640Z" fill="#8fa8ff"/><path d="M530 270H740L635 640Z" fill="#8fa8ff"/><rect x="600" y="690" width="140" height="140" fill="#5fd4a0"/></svg><div><div><b>quoin</b> <span class="mono sm mu">0.1.0</span></div><div class="sm mu">Vos octets restent les vôtres</div></div></div></section>
+      </div>
+      <div style="width:500px;flex:none;display:flex;flex-direction:column;gap:18px">
+        <section class="sec"><h2>Assistant IA <span class="pill" style="background:var(--rs);border:1px solid var(--bd);margin-left:6px">Désactivé par défaut</span></h2>
+          <div class="rw" style="justify-content:space-between"><label style="display:flex;gap:8px;align-items:center"><button role="switch" aria-checked="false" class="sw"><i></i></button><b>Activer les fonctions IA</b><span class="mu sm">Désactivé</span></label><span class="sm mu">Coupe-circuit Cmd+Alt+.</span></div>
+          <div class="rw"><span class="k">Fournisseur</span><label class="seg" style="background:var(--acb)"><input type="radio" name="pv" checked disabled>Anthropic</label><label class="seg"><input type="radio" name="pv" disabled>OpenAI</label></div>
+          <div class="rw"><span class="k">Clé API</span><span class="field mono" style="flex:1;color:var(--ds);border-color:var(--sub)">aucune clé enregistrée</span><button class="btn" disabled>Ajouter</button></div>
+          <div class="xs mu" style="padding-left:108px">Stockée dans le trousseau macOS, jamais dans un fichier ni dans le journal.</div>
+          <div class="rw"><span class="k">Plafond mensuel</span><span class="field mono" style="width:80px;color:var(--ds);border-color:var(--sub)">5,00</span><span class="sm">USD</span><span class="mu sm">Utilisé 0,00</span><label style="display:flex;gap:5px;color:var(--ds)"><input type="checkbox" checked disabled>Arrêt strict au plafond</label></div>
+          <div class="rw"><span class="k">Journal des envois</span><label style="display:flex;gap:5px;color:var(--ds)"><input type="checkbox" checked disabled>Garder le texte envoyé (local, effaçable)</label></div>
+          <div class="rw" style="padding-left:108px;gap:8px"><button class="btn" disabled>Ouvrir le journal</button><button class="btn" disabled>Effacer</button><span class="mu sm">Conservé 90 jours</span></div>
+        </section>
+        <section class="sec"><h2>Accès des agents (MCP)</h2>
+          <div class="rw" style="justify-content:space-between"><label style="display:flex;gap:8px;align-items:center"><button role="switch" aria-checked="true" class="sw on"><i></i></button><b>Mode attaché</b><span class="sm" style="color:var(--ok)">Activé</span></label><span class="pill ok">1 agent connecté</span></div>
+          <div class="rw"><span class="k">Socket</span><span class="field mono sm" style="flex:1">~/.config/csvedit/attach.sock</span><button class="btn">Copier</button></div>
+          <div class="lbl" style="margin-top:4px">Écriture par onglet (désactivée par défaut)</div>
+          <sc-for list="{{tabsw}}" as="t" hint-placeholder-count="2"><div class="rw" style="height:28px;justify-content:space-between;border-bottom:1px solid var(--sub)"><span class="mono sm">{{t.n}}</span><label style="display:flex;gap:8px;align-items:center"><span class="sm mu">{{t.s}}</span><button role="switch" aria-checked="false" class="sw" aria-label="Écriture {{t.n}}"><i></i></button></label></div></sc-for>
+          <div class="lbl" style="margin-top:4px">Agents connectés</div>
+          <div class="rw" style="height:32px;gap:10px;border-bottom:1px solid var(--sub)"><span class="b">claude-code</span><span class="mono xs mu">pid 4821</span><span class="sm mu">depuis 14:02 · lecture seule</span><div style="flex:1"></div><button class="btn" style="height:24px">Déconnecter</button></div>
+          <div class="xs mu">Chaque écriture d'un agent entre dans l'historique Annuler et reste visible dans l'onglet.</div>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div class="stat"><span class="pill ok">STRICT</span><span class="mu">config.toml valide · rechargement automatique</span><div style="flex:1"></div><span class="pill" style="background:var(--rs);border:1px solid var(--bd)">AI off</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const on = 'background:var(--acb);outline:1px solid var(--ac);font-weight:600';
+    const nav = ['Général','Apparence','Raccourcis','Assistant IA','Accès des agents','Fichiers','Avancé','À propos'].map((n, i) => ({ n, sty: i === 1 ? on : '' }));
+    const themes = ['Sombre','Clair','Contraste élevé','Système'].map((n, i) => ({ n, chk: i === 0 ? 'checked' : '', sty: i === 0 ? 'background:var(--acb)' : '' }));
+    const dens = ['Compacte','Normale','Confortable'].map((n, i) => ({ n, chk: i === 1 ? 'checked' : '', sty: i === 1 ? 'background:var(--acb)' : '' }));
+    const keys = [
+      { a:'Ouvrir', k:'Cmd+O', c:'Global', x:'', sty:'' },
+      { a:'Enregistrer', k:'Cmd+S', c:'Global', x:'', sty:'' },
+      { a:'Palette de commandes', k:'Cmd+K', c:'Global', x:'', sty:'' },
+      { a:'Rechercher / remplacer', k:'Cmd+F / Cmd+H', c:'Grille', x:'', sty:'' },
+      { a:'Basculer STRICT / TOLÉRANT', k:'Cmd+Maj+L', c:'Global', x:'', sty:'' },
+      { a:'Grouper', k:'Cmd+Maj+L', c:'Grille', x:'Conflit avec « Basculer STRICT / TOLÉRANT »', sty:'background:var(--wnb);color:var(--wn);box-shadow:inset 3px 0 0 var(--wn);min-height:44px' },
+      { a:'Coupe-circuit IA', k:'Cmd+Alt+.', c:'Global', x:'', sty:'' }
+    ];
+    const tabsw = [{ n:'orders_2026.csv', s:'Lecture seule' }, { n:'customers.tsv', s:'Lecture seule' }];
+    return { nav, themes, dens, keys, tabsw };
+  }
+}
+</script>
+</body>
+</html>

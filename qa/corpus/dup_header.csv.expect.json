@@ -1,0 +1,11 @@
+{
+ "byte": 2,
+ "class": "duplicate_header",
+ "col": 3,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "line": 1,
+ "verdict": "error"
+}

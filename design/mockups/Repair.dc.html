@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Réparer : aperçu avant/après</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.app{width:1280px;height:800px;display:flex;flex-direction:column;background:#14161a;color:#e6e9ee;font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+*{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mut{color:#aab1bd}.sm{font-size:12px}.xs{font-size:11px}
+.row{display:flex;align-items:center}.fl{flex:1;min-width:0}
+.tabs{height:32px;display:flex;align-items:flex-end;gap:2px;padding:0 8px;border-bottom:1px solid #2a2e36;background:#1a1d23;flex:none}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:8px;border-radius:6px 6px 0 0;color:#aab1bd;white-space:nowrap}
+.tab.on{background:#14161a;color:#e6e9ee;border:1px solid #2a2e36;border-bottom:0}
+.dot{width:8px;height:8px;border-radius:50%;background:#e6c07b;display:inline-block}
+.tb{height:36px;display:flex;align-items:center;gap:6px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none;overflow:hidden}
+.fx{height:28px;display:flex;align-items:center;gap:10px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none}
+.st{height:24px;display:flex;align-items:center;gap:12px;padding:0 8px;background:#1a1d23;border-top:1px solid #2a2e36;font-size:12px;flex:none;white-space:nowrap;overflow:hidden}
+.sep{width:1px;height:18px;background:#2a2e36;flex:none}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid #6b7686;border-radius:6px;background:#232730;color:#e6e9ee;font:inherit;white-space:nowrap}
+.btn.pri{background:#8fa8ff;border-color:#8fa8ff;color:#0d1226;font-weight:600}
+.btn.sm{height:24px;padding:0 8px;font-size:12px}
+.btn[disabled]{color:#7b8290;border-color:#2a2e36;background:#1a1d23}
+.badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;border:1px solid;font-size:12px;font-weight:600;white-space:nowrap}
+.b-strict{color:#5fd4a0;background:#12382a;border-color:#5fd4a0}
+.b-err{color:#ff9a9a;background:#3a1d22;border-color:#ff9a9a}
+.b-warn{color:#f0c050;background:#3d2f08;border-color:#f0c050}
+.b-info{color:#8fa8ff;background:#1f2638;border-color:#8fa8ff}
+.c{height:24px;padding:0 8px;display:flex;align-items:center;border-right:1px solid #2a2e36;border-bottom:1px solid #2a2e36;white-space:nowrap;overflow:hidden;flex:none;font-family:'IBM Plex Mono',monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.c.h{height:32px;background:#1a1d23;font-family:Inter,sans-serif;font-weight:600;color:#e6e9ee}
+.c.g{background:#171a1f;color:#aab1bd;justify-content:flex-end;font-size:12px}
+.c.n{justify-content:flex-end}
+.alt{background:#171a1f}
+.sel{background:#2a3a7a}
+.act{outline:2px solid #8fa8ff;outline-offset:-2px}
+.bad{background:#3a1d22;border-bottom:2px solid #ff9a9a;position:relative}
+.hat{background:repeating-linear-gradient(135deg,#232730 0 4px,#14161a 4px 8px);color:#aab1bd}
+.lbl{font-size:11px;letter-spacing:.06em;color:#aab1bd;text-transform:uppercase}
+.key{font-family:'IBM Plex Mono',monospace;font-size:11px;border:1px solid #6b7686;border-radius:3px;padding:0 4px;color:#e6e9ee}
+.pop{background:#232730;border:1px solid #6b7686;border-radius:3px;overflow:hidden}
+.it{height:28px;display:flex;align-items:center;gap:10px;padding:0 10px;font-family:'IBM Plex Mono',monospace;font-size:13px}
+.it.on{background:#2a3a7a;box-shadow:inset 2px 0 0 #8fa8ff}
+.tag{width:34px;text-align:center;font-size:11px;font-weight:600;border:1px solid #6b7686;border-radius:3px;color:#aab1bd;font-family:Inter,sans-serif;flex:none}
+.m{font-weight:600;text-decoration:underline}
+.dlg{background:#232730;border:1px solid #6b7686;border-radius:10px;padding:24px}
+.rb{width:14px;height:14px;border-radius:50%;border:2px solid #aab1bd;display:inline-block;flex:none}
+.rb.on{border-color:#8fa8ff;background:radial-gradient(#8fa8ff 0 3px,transparent 4px)}
+.cb{width:16px;height:16px;border-radius:3px;border:2px solid #aab1bd;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#0d1226;font-size:11px;font-weight:700}
+.cb.on{background:#8fa8ff;border-color:#8fa8ff}
+.ad{color:#7fd4c1;background:#12382a;text-decoration:underline}.dl{color:#ffb0b0;background:#3a1d22;text-decoration:line-through}
+</style>
+</helmet>
+<div class="app" style="background:#0b0c0f;padding:0 10px;flex-direction:column">
+<div class="row" style="height:36px;flex:none;gap:12px"><span class="sm mut">Feuille de réparation (modale, Échap annule, focus piégé). Largeur réduite à 620 px pour montrer deux variantes.</span><div class="fl"></div><span class="badge b-strict"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT</span></div>
+<div class="row" style="align-items:flex-start;gap:20px;flex:1;min-height:0">
+<div style="width:620px;flex:none">
+  <div class="sm" style="font-weight:600;margin-bottom:6px">A · Réparer avec aperçu (guillemets parasites)</div>
+  <div class="dlg" style="display:flex;flex-direction:column;gap:10px;padding:20px" role="dialog" aria-label="Réparer guillemets parasites">
+<div class="row" style="height:32px"><span class="fl" style="font-size:16px;font-weight:600">Réparer · guillemet parasite (2 erreurs)</span><button class="btn sm" aria-label="Fermer" style="width:28px;justify-content:center">×</button></div>
+    <div class="row sm" style="gap:6px 16px;flex-wrap:wrap"><span class="mut">Classe</span>
+      <sc-for list="{{cls}}" as="k" hint-placeholder-count="4"><label class="row" style="gap:6px;height:24px"><span class="rb {{k.on}}"></span>{{k.t}} <b class="mono">{{k.n}}</b></label></sc-for></div>
+    <div style="background:#1f2638;border-left:4px solid #8fa8ff;padding:8px 12px;border-radius:3px">
+      <div class="row sm" style="gap:6px;font-weight:600"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 5v.1"/></svg>Pourquoi : RFC 4180 §2.5</div>
+      <div class="sm">Un champ qui n'est pas entre guillemets ne peut pas contenir de guillemet ("). Ici deux champs en contiennent un.</div>
+      <div class="sm mut" style="margin-top:4px">Proposition : doubler le guillemet ("") et protéger tout le champ. Rien d'autre n'est touché.</div></div>
+    <div>
+      <div class="row" style="height:24px"><span class="lbl fl">Aperçu · 2 modifications</span><span class="xs mut">cochez pour exclure une ligne</span></div>
+      <div class="mono" style="border:1px solid #6b7686;border-radius:3px;font-size:12px;background:#14161a">
+        <div class="row xs mut" style="height:24px;border-bottom:1px solid #2a2e36;font-family:Inter,sans-serif"><span style="width:28px"></span><span style="width:56px">ligne:col</span><span class="fl">avant</span><span class="fl">après</span></div>
+        <sc-for list="{{diff}}" as="d" hint-placeholder-count="2">
+          <div class="row" style="height:32px;border-bottom:1px solid #2a2e36"><span class="cb on" style="margin:0 6px">✓</span><span style="width:56px">{{d.pos}}</span>
+            <span class="fl dl" style="margin-right:8px;padding:0 4px">- {{d.before}}</span><span class="fl ad" style="padding:0 4px">+ {{d.after}}</span></div>
+        </sc-for>
+      </div>
+    </div>
+    <label class="row sm" style="gap:8px"><span class="cb"></span>Appliquer seulement la sélection (par défaut : toutes les erreurs de la classe)</label>
+    <div class="row sm" style="gap:8px;color:#aab1bd"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8l2.4 1.6"/></svg>Une seule étape d'annulation : Mod-Z défait les 2 corrections. Le fichier d'origine reste intact tant que vous n'enregistrez pas.</div>
+    <div class="row" style="gap:8px;justify-content:flex-end"><span class="sm mut fl">Ensuite : 3 erreurs restantes</span><button class="btn">Annuler</button><button class="btn pri">Appliquer 2 corrections</button></div>
+  </div>
+  <div class="row sm" style="gap:10px;margin-top:10px;background:#232730;border:1px solid #6b7686;border-left:4px solid #5fd4a0;border-radius:6px;height:40px;padding:0 12px;width:360px"><span style="color:#5fd4a0" class="row"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg></span><span class="fl">2 corrigées.</span><button class="btn sm">Annuler</button><span class="xs mut">après Appliquer</span></div>
+</div>
+<div style="width:620px;flex:none">
+  <div class="sm" style="font-weight:600;margin-bottom:6px">B · Variante « Accepter » (octets non valides, mode tolérant)</div>
+  <div class="dlg" style="display:flex;flex-direction:column;gap:10px;padding:20px" role="dialog" aria-label="Accepter la lecture approximative">
+<div class="row" style="height:32px"><span class="fl" style="font-size:16px;font-weight:600">Réparer · octets non valides en UTF-8 (1 erreur)</span><button class="btn sm" aria-label="Fermer" style="width:28px;justify-content:center">×</button></div>
+    <div class="row sm" style="gap:6px 16px;flex-wrap:wrap"><span class="mut">Classe</span>
+      <sc-for list="{{cls2}}" as="k" hint-placeholder-count="2"><label class="row" style="gap:6px;height:24px"><span class="rb {{k.on}}"></span>{{k.t}} <b class="mono">{{k.n}}</b></label></sc-for></div>
+    <div style="background:#3d2f08;border-left:4px solid #f0c050;padding:8px 12px;border-radius:3px">
+      <div class="row sm" style="gap:6px;font-weight:600;color:#f0c050"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg>Pourquoi : ce n'est pas de l'UTF-8 valide</div>
+      <div class="sm">À l'octet 4 120, la suite d'octets n'existe pas en UTF-8. Aucun octet n'est réécrit : quoin lit ce passage de façon approximative.</div>
+      <div class="sm mut" style="margin-top:4px">RFC 4180 ne fixe pas d'encodage : cette règle vient du mode strict de quoin.</div></div>
+    <div>
+      <div class="row" style="height:24px"><span class="lbl fl">Aperçu · lecture seule, rien n'est modifié</span></div>
+      <div class="mono" style="border:1px solid #6b7686;border-radius:3px;font-size:12px;background:#14161a">
+        <div class="row xs mut" style="height:24px;border-bottom:1px solid #2a2e36;font-family:Inter,sans-serif"><span style="width:64px;padding-left:8px">ligne:col</span><span class="fl">octets du fichier</span><span class="fl">lu comme</span></div>
+        <div class="row" style="height:32px"><span style="width:64px;padding-left:8px">88:2</span><span class="fl">43 61 66 <span class="dl">E9</span> 20 4C 79</span><span class="fl">Caf<span class="ad">�</span> Ly</span></div>
+      </div>
+    </div>
+    <label class="row sm" style="gap:8px;color:#e6e9ee"><span class="cb"></span>J'ai compris : des octets seront lus de façon approximative</label>
+    <div class="row sm" style="gap:8px;flex-wrap:wrap"><span class="mut">Effet sur cet onglet :</span><span class="badge b-strict"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT</span><span>→</span><span class="badge b-warn"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg>TOLÉRANT</span><span class="badge b-warn" style="height:18px" title="LENIENT(lossy)">lossy</span></div>
+    <div class="row sm" style="gap:8px;color:#aab1bd"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8l2.4 1.6"/></svg>Une étape d'annulation. Repasser en STRICT réaffiche cette erreur.</div>
+    <div class="row" style="gap:8px;justify-content:flex-end"><span class="sm mut fl">Appliquer reste inactif tant que la case n'est pas cochée</span><button class="btn">Annuler</button><button class="btn" disabled>Accepter la lecture approximative</button></div>
+  </div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cls = [['Guillemets parasites', 2, 'on'], ['Lignes irrégulières', 1, ''], ['Fins de ligne mélangées', 1, ''], ['En-tête en double', 1, '']].map(a => ({ t: a[0], n: a[1], on: a[2] }));
+    const cls2 = [['Octets non valides', 1, 'on'], ['Encodage déclaré incorrect', 0, '']].map(a => ({ t: a[0], n: a[1], on: a[2] }));
+    const diff = [
+      { pos: '2:12', before: 'jon "JK" k', after: '"jon ""JK"" k"' },
+      { pos: '9:3', before: '5" pipe', after: '"5"" pipe"' }
+    ];
+    return { cls, cls2, diff };
+  }
+}
+</script>
+</body>
+</html>

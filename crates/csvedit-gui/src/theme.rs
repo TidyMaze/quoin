@@ -1,0 +1,46 @@
+//! Palette from design/tokens.toml (v1). Status is never colour alone: callers add an icon and a word.
+use crate::keymap::Theme;
+use eframe::egui::{Color32, Visuals};
+
+#[derive(Clone, Copy)]
+pub struct Palette {
+    pub bg: Color32, pub bg_alt: Color32, pub bg_panel: Color32, pub bg_raised: Color32, pub bg_hover: Color32,
+    pub text: Color32, pub dim: Color32, pub grid: Color32, pub border: Color32,
+    pub header_bg: Color32, pub header_text: Color32, pub gutter_bg: Color32,
+    pub sel_fill: Color32, pub cursor: Color32, pub accent: Color32, pub on_accent: Color32,
+    pub error: Color32, pub error_bg: Color32, pub ok: Color32, pub ok_bg: Color32, pub warn: Color32, pub warn_bg: Color32, pub info: Color32, pub info_bg: Color32,
+    pub match_fill: Color32,
+}
+fn h(s: u32) -> Color32 { Color32::from_rgb((s >> 16) as u8, (s >> 8) as u8, s as u8) }
+impl Palette {
+    pub fn of(t: Theme) -> Palette {
+        match t {
+            Theme::Dark => Palette {
+                bg: h(0x14161a), bg_alt: h(0x171a1f), bg_panel: h(0x1a1d23), bg_raised: h(0x232730), bg_hover: h(0x2a2e36),
+                text: h(0xe6e9ee), dim: h(0xaab1bd), grid: h(0x2a2e36), border: h(0x6b7686),
+                header_bg: h(0x1a1d23), header_text: h(0xe6e9ee), gutter_bg: h(0x1a1d23),
+                sel_fill: Color32::from_rgba_unmultiplied(0x2a, 0x3a, 0x7a, 200), cursor: h(0x8fa8ff), accent: h(0x8fa8ff), on_accent: h(0x0d1226),
+                error: h(0xff9a9a), error_bg: h(0x3a1d22), ok: h(0x5fd4a0), ok_bg: h(0x12382a), warn: h(0xf0c050), warn_bg: h(0x3d2f08), info: h(0x8fa8ff), info_bg: h(0x1f2638),
+                match_fill: Color32::from_rgba_unmultiplied(0xf0, 0xc0, 0x50, 60),
+            },
+            Theme::Light => Palette {
+                bg: h(0xffffff), bg_alt: h(0xf6f7f9), bg_panel: h(0xf6f7f9), bg_raised: h(0xffffff), bg_hover: h(0xeceff3),
+                text: h(0x171a1f), dim: h(0x4a5361), grid: h(0xdfe2e8), border: h(0x6b7280),
+                header_bg: h(0xf6f7f9), header_text: h(0x171a1f), gutter_bg: h(0xf6f7f9),
+                sel_fill: Color32::from_rgba_unmultiplied(0xdb, 0xe3, 0xff, 220), cursor: h(0x2f4fc4), accent: h(0x2f4fc4), on_accent: h(0xffffff),
+                error: h(0x8a1c1c), error_bg: h(0xfde0e0), ok: h(0x0f5132), ok_bg: h(0xd8f3e3), warn: h(0x6b4a00), warn_bg: h(0xfff1c7), info: h(0x2f4fc4), info_bg: h(0xdbe3ff),
+                match_fill: Color32::from_rgba_unmultiplied(0xff, 0xd0, 0x40, 110),
+            },
+        }
+    }
+    pub fn visuals(t: Theme) -> Visuals {
+        let mut v = match t { Theme::Dark => Visuals::dark(), Theme::Light => Visuals::light() };
+        let p = Palette::of(t);
+        v.panel_fill = p.bg_panel; v.window_fill = p.bg_raised; v.extreme_bg_color = p.bg;
+        v.override_text_color = Some(p.text);
+        v.selection.bg_fill = p.sel_fill; v.selection.stroke.color = p.accent;
+        v.widgets.inactive.bg_fill = p.bg_raised; v.widgets.hovered.bg_fill = p.bg_hover; v.widgets.hovered.weak_bg_fill = p.bg_hover;
+        v.widgets.inactive.weak_bg_fill = p.bg_raised;
+        v
+    }
+}

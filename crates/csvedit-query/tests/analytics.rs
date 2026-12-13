@@ -1,0 +1,113 @@
+use csvedit_core::*;
+use csvedit_query::*;
+
+fn opts() -> OpenOptions { OpenOptions { delimiter: Some(b','), ..OpenOptions::default() } }
+fn mem(csv: &str) -> Table { Table::from_bytes(csv.as_bytes().to_vec(), &opts()).unwrap() }
+fn s(v: &str) -> Option<String> { Some(v.to_string()) }
+fn all(rt: &ResultTable) -> Vec<Vec<Option<String>>> { rt.page(0, rt.total_rows()).unwrap() }
+fn rows(v: &[&[&str]]) -> Vec<Vec<Option<String>>> { v.iter().map(|r| r.iter().map(|c| s(c)).collect()).collect() }
+
+const SALES: &str = "region,product,qty,price\nEU,apple,3,1.5\nEU,pear,2,2\nUS,apple,10,1.5\nUS,apple,5,1.5\nUS,pear,,2\nAS,fig,1,x\n";
+
+#[test]
+fn group_by_count_sum_avg_min_max() {
+    let db = Db::open(&mem(SALES), None).unwrap();
+    let r = db.group_by("t", &["region"], &[(Agg::Count, "*"), (Agg::Sum, "qty"), (Agg::Avg, "qty"), (Agg::Min, "qty"), (Agg::Max, "qty")]).unwrap();
+    assert_eq!(r.columns(), ["region", "count_star", "sum_qty", "avg_qty", "min_qty", "max_qty"]);
+    // ordered by key; numeric aggregates parse the text (non-numeric/empty ignored, never an error)
+    assert_eq!(all(&r), rows(&[&["AS", "1", "1.0", "1.0", "1.0", "1.0"], &["EU", "2", "5.0", "2.5", "2.0", "3.0"], &["US", "3", "15.0", "7.5", "5.0", "10.0"]]));
+}
+
+#[test]
+fn group_by_unknown_column_and_hostile_name() {
+    let db = Db::open(&mem("\"a\"\"b\",c\n1,2\n1,3\n"), None).unwrap();
+    assert!(matches!(db.group_by("t", &["nope"], &[]), Err(QueryError::NoColumn(_))));
+    let r = db.group_by("t", &["a\"b"], &[(Agg::Sum, "c")]).unwrap();
+    assert_eq!(all(&r), rows(&[&["1", "5.0"]]));
+}
+
+#[test]
+fn pivot_sum_by_two_dimensions() {
+    let db = Db::open(&mem(SALES), None).unwrap();
+    let r = db.pivot("t", &["region"], "product", Agg::Sum, "qty").unwrap();
+    assert_eq!(r.columns(), ["region", "apple", "fig", "pear"]);
+    assert_eq!(all(&r), vec![
+        vec![s("AS"), None, s("1.0"), None],
+        vec![s("EU"), s("3.0"), None, s("2.0")],
+        vec![s("US"), s("15.0"), None, None]]);
+}
+
+#[test]
+fn pivot_with_hostile_values_cannot_inject() {
+    let db = Db::open(&mem("k,p,v\n1,\"x') OR 1=1 --\",5\n1,\"y\"\"z\",6\n"), None).unwrap();
+    let r = db.pivot("t", &["k"], "p", Agg::Sum, "v").unwrap();
+    assert_eq!(r.columns(), ["k", "x') OR 1=1 --", "y\"z"]);
+    assert_eq!(all(&r), rows(&[&["1", "5.0", "6.0"]]));
+}
+
+#[test]
+fn stats_per_column() {
+    let db = Db::open(&mem(SALES), None).unwrap();
+    let r = db.stats("t").unwrap();
+    assert_eq!(r.columns(), ["column", "count", "empty", "distinct", "numeric", "min", "max", "mean", "stddev", "median"]);
+    let v = all(&r);
+    let qty = v.iter().find(|x| x[0] == s("qty")).unwrap();
+    // 5 non-empty, 1 empty, 4 distinct; 5 numeric; mean 4.2; median 3
+    assert_eq!(&qty[1..8], &[s("6"), s("1"), s("5"), s("5"), s("1.0"), s("10.0"), s("4.2")][..]);
+    assert_eq!(qty[9], s("3.0"));
+    let region = v.iter().find(|x| x[0] == s("region")).unwrap();
+    assert_eq!(&region[1..5], &[s("6"), s("0"), s("3"), s("0")][..]);
+    assert_eq!(region[5], s("AS"), "text min is lexicographic");
+    assert_eq!(region[7], None, "no mean for text");
+    assert_eq!(v.len(), 4);
+}
+
+fn keyed_a() -> Table { mem("id,name,city\n1,Ann,Paris\n2,Bob,Rome\n3,Cy,Oslo\n") }
+fn keyed_b() -> Table { mem("id,name,city\n2,Bob,Rome\n3,Cyril,Oslo\n4,Di,Lima\n") }
+
+#[test]
+fn join_inner_left_full() {
+    let db = Db::new().unwrap();
+    db.register("a", &keyed_a(), None).unwrap();
+    db.register("b", &keyed_b(), None).unwrap();
+    let r = db.join("a", "b", &["id"], JoinKind::Inner).unwrap();
+    assert_eq!(r.columns(), ["id", "name", "city", "b.name", "b.city"]);
+    assert_eq!(all(&r), rows(&[&["2", "Bob", "Rome", "Bob", "Rome"], &["3", "Cy", "Oslo", "Cyril", "Oslo"]]));
+    assert_eq!(db.join("a", "b", &["id"], JoinKind::Left).unwrap().total_rows(), 3);
+    let full = db.join("a", "b", &["id"], JoinKind::Full).unwrap();
+    assert_eq!(full.total_rows(), 4);
+    assert_eq!(all(&full)[3][0], s("4"), "key of a right-only row comes from b");
+}
+
+#[test]
+fn diff_by_key_added_removed_changed() {
+    let db = Db::new().unwrap();
+    db.register("a", &keyed_a(), None).unwrap();
+    db.register("b", &keyed_b(), None).unwrap();
+    let r = db.diff("a", "b", &["id"]).unwrap();
+    assert_eq!(r.columns(), ["status", "id", "changed", "name (a)", "name (b)", "city (a)", "city (b)"]);
+    assert_eq!(all(&r), vec![
+        vec![s("removed"), s("1"), s(""), s("Ann"), None, s("Paris"), None],
+        vec![s("changed"), s("3"), s("name"), s("Cy"), s("Cyril"), s("Oslo"), s("Oslo")],
+        vec![s("added"), s("4"), s(""), None, s("Di"), None, s("Lima")]]);
+    let same = db.diff("a", "a", &["id"]).unwrap();
+    assert_eq!(same.total_rows(), 0);
+}
+
+#[test]
+fn diff_composite_key_and_duplicate_key_refused() {
+    let db = Db::new().unwrap();
+    db.register("a", &mem("k1,k2,v\n1,a,x\n1,b,y\n"), None).unwrap();
+    db.register("b", &mem("k1,k2,v\n1,a,x\n1,b,z\n"), None).unwrap();
+    assert_eq!(all(&db.diff("a", "b", &["k1", "k2"]).unwrap()).len(), 1);
+    assert!(matches!(db.diff("a", "b", &["k1"]), Err(QueryError::DuplicateKey { .. })));
+    assert!(matches!(db.diff("a", "b", &["zz"]), Err(QueryError::NoColumn(_))));
+    db.register("c", &mem("k1,other\n1,q\n"), None).unwrap();
+    assert!(matches!(db.diff("a", "c", &["k1"]), Err(QueryError::NoColumn(_))), "columns must match for a diff");
+}
+
+#[test]
+fn join_diff_refuse_bad_files_at_register() {
+    let bad = Table::from_bytes(b"a,b\n1\n".to_vec(), &opts()).unwrap();
+    assert!(matches!(Db::new().unwrap().register("a", &bad, None), Err(QueryError::Invalid { .. })));
+}

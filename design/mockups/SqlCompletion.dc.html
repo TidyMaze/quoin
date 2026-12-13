@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>SQL : complétion partagée</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.app{width:1280px;height:800px;display:flex;flex-direction:column;background:#14161a;color:#e6e9ee;font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+*{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mut{color:#aab1bd}.sm{font-size:12px}.xs{font-size:11px}
+.row{display:flex;align-items:center}.fl{flex:1;min-width:0}
+.tabs{height:32px;display:flex;align-items:flex-end;gap:2px;padding:0 8px;border-bottom:1px solid #2a2e36;background:#1a1d23;flex:none}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:8px;border-radius:6px 6px 0 0;color:#aab1bd;white-space:nowrap}
+.tab.on{background:#14161a;color:#e6e9ee;border:1px solid #2a2e36;border-bottom:0}
+.dot{width:8px;height:8px;border-radius:50%;background:#e6c07b;display:inline-block}
+.tb{height:36px;display:flex;align-items:center;gap:6px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none;overflow:hidden}
+.fx{height:28px;display:flex;align-items:center;gap:10px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none}
+.st{height:24px;display:flex;align-items:center;gap:12px;padding:0 8px;background:#1a1d23;border-top:1px solid #2a2e36;font-size:12px;flex:none;white-space:nowrap;overflow:hidden}
+.sep{width:1px;height:18px;background:#2a2e36;flex:none}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid #6b7686;border-radius:6px;background:#232730;color:#e6e9ee;font:inherit;white-space:nowrap}
+.btn.pri{background:#8fa8ff;border-color:#8fa8ff;color:#0d1226;font-weight:600}
+.btn.sm{height:24px;padding:0 8px;font-size:12px}
+.btn[disabled]{color:#7b8290;border-color:#2a2e36;background:#1a1d23}
+.badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;border:1px solid;font-size:12px;font-weight:600;white-space:nowrap}
+.b-strict{color:#5fd4a0;background:#12382a;border-color:#5fd4a0}
+.b-err{color:#ff9a9a;background:#3a1d22;border-color:#ff9a9a}
+.b-warn{color:#f0c050;background:#3d2f08;border-color:#f0c050}
+.b-info{color:#8fa8ff;background:#1f2638;border-color:#8fa8ff}
+.c{height:24px;padding:0 8px;display:flex;align-items:center;border-right:1px solid #2a2e36;border-bottom:1px solid #2a2e36;white-space:nowrap;overflow:hidden;flex:none;font-family:'IBM Plex Mono',monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.c.h{height:32px;background:#1a1d23;font-family:Inter,sans-serif;font-weight:600;color:#e6e9ee}
+.c.g{background:#171a1f;color:#aab1bd;justify-content:flex-end;font-size:12px}
+.c.n{justify-content:flex-end}
+.alt{background:#171a1f}
+.sel{background:#2a3a7a}
+.act{outline:2px solid #8fa8ff;outline-offset:-2px}
+.bad{background:#3a1d22;border-bottom:2px solid #ff9a9a;position:relative}
+.hat{background:repeating-linear-gradient(135deg,#232730 0 4px,#14161a 4px 8px);color:#aab1bd}
+.lbl{font-size:11px;letter-spacing:.06em;color:#aab1bd;text-transform:uppercase}
+.key{font-family:'IBM Plex Mono',monospace;font-size:11px;border:1px solid #6b7686;border-radius:3px;padding:0 4px;color:#e6e9ee}
+.pop{background:#232730;border:1px solid #6b7686;border-radius:3px;overflow:hidden}
+.it{height:28px;display:flex;align-items:center;gap:10px;padding:0 10px;font-family:'IBM Plex Mono',monospace;font-size:13px}
+.it.on{background:#2a3a7a;box-shadow:inset 2px 0 0 #8fa8ff}
+.tag{width:34px;text-align:center;font-size:11px;font-weight:600;border:1px solid #6b7686;border-radius:3px;color:#aab1bd;font-family:Inter,sans-serif;flex:none}
+.m{font-weight:600;text-decoration:underline}
+.dlg{background:#232730;border:1px solid #6b7686;border-radius:10px;padding:24px}
+.rb{width:14px;height:14px;border-radius:50%;border:2px solid #aab1bd;display:inline-block;flex:none}
+.rb.on{border-color:#8fa8ff;background:radial-gradient(#8fa8ff 0 3px,transparent 4px)}
+.cb{width:16px;height:16px;border-radius:3px;border:2px solid #aab1bd;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#0d1226;font-size:11px;font-weight:700}
+.cb.on{background:#8fa8ff;border-color:#8fa8ff}
+.ad{color:#7fd4c1;background:#12382a;text-decoration:underline}.dl{color:#ffb0b0;background:#3a1d22;text-decoration:line-through}
+</style>
+</helmet>
+<div class="app">
+<div class="tabs"><div class="tab on">orders_2026.csv </div><div class="tab">clients.tsv</div><div class="tab">refunds.csv</div><div class="tab">+</div><div class="fl"></div><div class="row" style="gap:8px;height:30px"><button class="btn sm"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg> STRICT ▾</button><button class="btn sm">Thème</button></div></div><div class="tb"><button class="btn">Ouvrir</button><button class="btn">Enreg.</button><button class="btn">Annuler</button><button class="btn">Rétablir</button><span class="sep"></span><button class="btn">Filtrer</button><button class="btn">Trier</button><span class="sep"></span><button class="btn">SQL</button><button class="btn">Diff</button><button class="btn">Export</button><div class="fl"></div><span class="key">Cmd-K</span></div>
+  <div class="row" style="height:36px;flex:none;background:#1a1d23;border-bottom:1px solid #2a2e36;padding:0 8px;gap:8px">
+    <span class="btn sm" style="background:#2a3a7a;border-color:#8fa8ff">SQL</span><span class="btn sm">Problèmes <span class="badge b-err" style="height:16px;padding:0 5px">1</span></span><span class="btn sm">Historique</span>
+    <span class="mut sm">orders : 6 colonnes</span><div class="fl"></div><span class="xs mut">Ctrl+Espace : compléter</span><button class="btn pri">Exécuter <span class="key" style="color:#0d1226;border-color:#0d1226">⌘↵</span></button></div>
+  <div class="row" style="height:340px;flex:none;align-items:stretch;border-bottom:1px solid #6b7686">
+    <div style="width:940px;flex:none;position:relative;background:#14161a;overflow:hidden" class="mono">
+      <sc-for list="{{lines}}" as="l" hint-placeholder-count="4">
+        <div class="row" style="height:22px;font-size:13px"><span style="width:48px;text-align:right;padding-right:8px;color:#aab1bd;font-size:12px;display:flex;justify-content:flex-end;align-items:center;gap:4px">{{l.gut}}{{l.n}}</span><span style="white-space:pre;padding-left:8px">{{l.pre}}<span style="text-decoration:underline wavy #ff9a9a;text-underline-offset:3px">{{l.bad}}</span>{{l.post}}<span class="mut">{{l.ghost}}</span></span></div>
+      </sc-for>
+      <div style="position:absolute;left:0;right:0;top:8px"></div>
+      <div class="pop" style="position:absolute;left:111px;top:68px;width:520px;box-shadow:0 4px 16px #000" role="listbox" aria-label="Suggestions">
+        <sc-for list="{{items}}" as="i" hint-placeholder-count="5">
+          <div class="it {{i.on}}" role="option"><span class="xs mut" style="width:10px">{{i.r}}</span><span class="tag">{{i.tag}}</span><span><b class="m">{{i.m}}</b>{{i.rest}}</span><span class="fl"></span><span class="mut sm" style="font-family:Inter,sans-serif;font-size:12px">{{i.detail}}</span></div>
+        </sc-for>
+        <div class="it" style="border-top:1px solid #6b7686;color:#aab1bd"><span class="xs" style="width:10px"></span><span class="tag" style="border-style:dashed">IA</span><span style="font-family:Inter,sans-serif">Proposer avec l'assistant…</span><span class="fl"></span><span class="xs" style="font-family:Inter,sans-serif">optionnel · sur demande</span></div>
+        <div class="row sm" style="height:28px;padding:0 10px;background:#1a1d23;border-top:1px solid #6b7686"><span class="mono" style="font-weight:600">count(expr) -> BIGINT</span><span class="mut" style="margin-left:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Nombre de lignes non NULL.</span></div>
+        <div class="row xs mut" style="height:22px;padding:0 10px;gap:12px;background:#1a1d23;font-family:Inter,sans-serif"><span>Tab / Entrée accepter</span><span>Échap fermer</span><span>↑↓ choisir</span></div>
+      </div>
+    </div>
+    <div style="flex:1;background:#1a1d23;border-left:1px solid #6b7686;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0">
+      <div class="lbl">Classement des suggestions</div>
+      <div class="sm">Ordre : portée, type, usage, puis qualité du filtre (préfixe avant sous-suite).</div>
+      <div style="border:1px solid #6b7686;border-radius:3px">
+        <div class="row xs mut" style="height:24px;padding:0 8px;gap:4px;border-bottom:1px solid #2a2e36"><span style="width:14px">#</span><span class="fl">élément</span><span style="width:40px;text-align:right">portée</span><span style="width:34px;text-align:right">type</span><span style="width:40px;text-align:right">usage</span></div>
+        <sc-for list="{{rank}}" as="k" hint-placeholder-count="5"><div class="row mono sm" style="height:28px;padding:0 8px;gap:4px;border-bottom:1px solid #2a2e36"><span style="width:14px">{{k.r}}</span><span class="fl" style="overflow:hidden;white-space:nowrap">{{k.t}}</span><span style="width:40px;text-align:right">{{k.a}}</span><span style="width:34px;text-align:right">{{k.b}}</span><span style="width:40px;text-align:right">{{k.c}}</span></div></sc-for>
+      </div>
+      <div class="xs mut" style="line-height:1.5">Portée : 2 colonne du contexte, 1 fonction valide ici, 0 hors contexte. Type : 2 exact, 1 convertible, 0 inconnu. Usage : occurrences pondérées sur 30 jours. Les éléments interdits ici ne sont pas affichés.</div>
+      <div class="xs mut" style="line-height:1.5">La ligne IA n'apparaît que si l'assistant est activé (Réglages &gt; IA). Elle ne se déclenche jamais seule et montre un aperçu avant envoi.</div>
+    </div>
+  </div>
+  <div style="height:112px;flex:none;background:#1a1d23;border-bottom:1px solid #2a2e36">
+    <div class="row" style="height:24px;padding:0 8px;gap:8px;background:#232730"><span class="sm" style="font-weight:600">Problèmes</span><span class="mono xs mut">1</span><div class="fl"></div><span class="key">F8 suivant</span></div>
+    <div class="row" style="height:32px;padding:0 8px;gap:10px"><span class="badge b-err"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></svg>Erreur</span><span class="mono sm">2:41</span><span class="sm fl">Colonne inconnue « ctry ». Vouliez-vous dire « country » ?</span><button class="btn sm">Corriger <span class="key">Alt+Entrée</span></button></div>
+  </div>
+  <div class="fl" style="background:#14161a;padding:12px 16px"><div class="lbl">Résultat</div><div class="sm mut" style="margin-top:8px">Aucun résultat pour l'instant. Exécutez la requête avec ⌘↵ (la sélection, sinon l'instruction sous le curseur).</div></div>
+  <div class="st"><span class="badge b-strict"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT</span><span class="mut">UTF-8 · ,</span><span class="mut">SQL : analyse en cours de frappe</span><div class="fl"></div><span class="mut">2 917 346 lignes × 7</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const lines = [
+      { n: 1, gut: '', pre: '-- Ventes payées par pays', bad: '', post: '', ghost: '' },
+      { n: 2, gut: '[!]', pre: 'WITH base AS (SELECT * FROM orders WHERE ', bad: 'ctry', post: " = 'FR')", ghost: '' },
+      { n: 3, gut: '', pre: 'SELECT co', bad: '', post: '', ghost: '' },
+      { n: 4, gut: '', pre: 'FROM base;', bad: '', post: '', ghost: '' }
+    ];
+    const raw = [
+      ['col', 'co', 'untry', 'enum · orders', 'on0', '2', '0', '12', 'country'],
+      ['fn', 'co', 'unt(expr)', '-> BIGINT', 'on1', '1', '0', '9', 'count'],
+      ['snp', 'co', 'unt by group', 'snippet', 'on0', '1', '0', '5', 'count by group'],
+      ['fn', 'co', 'alesce(x, y, ...)', '-> ANY', 'on0', '1', '0', '2', 'coalesce'],
+      ['hst', 'SELECT ', 'co', 'untry, count(*) FROM orders', 'on0', '0', '0', '1', 'historique']
+    ];
+    const items = raw.map((a, i) => ({ r: String(i + 1), tag: a[0], m: i === 4 ? '' : a[1], rest: i === 4 ? a[1] + a[2] : a[2], detail: a[3], on: a[4] === 'on1' ? 'on' : '' }));
+    items[4].rest = 'SELECT country, count(*)';
+    items[4].detail = 'requête passée';
+    const rank = raw.map((a, i) => ({ r: String(i + 1), t: a[8], a: a[5], b: a[6], c: a[7] }));
+    return { lines, items, rank };
+  }
+}
+</script>
+</body>
+</html>

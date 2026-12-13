@@ -1,0 +1,12 @@
+{
+ "byte": 0,
+ "class": "utf16_bom",
+ "col": 1,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-16-le"
+ },
+ "line": 1,
+ "note": "strict: 'UTF-16 BOM, encoding not UTF-8'",
+ "verdict": "error"
+}

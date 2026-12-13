@@ -1,0 +1,11 @@
+{
+ "byte": 9,
+ "class": "text_after_quote",
+ "col": 6,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "line": 2,
+ "verdict": "error"
+}

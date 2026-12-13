@@ -1,0 +1,11 @@
+{
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "fields": 2,
+ "note": "final CRLF is not a blank record",
+ "roundtrip": true,
+ "rows": 2,
+ "verdict": "ok"
+}

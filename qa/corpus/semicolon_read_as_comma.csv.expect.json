@@ -1,0 +1,12 @@
+{
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "fields": 1,
+ "hint": "--delimiter ;",
+ "note": "strict never sniffs: plain comma parse is ok (1 field/line); validate prints non-fatal hint 'delimiter ; looks likelier, rerun with --delimiter ;'",
+ "roundtrip": true,
+ "rows": 3,
+ "verdict": "ok"
+}

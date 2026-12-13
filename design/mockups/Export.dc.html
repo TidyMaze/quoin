@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>quoin · Exporter</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+.app{--bg:#14161a;--pn:#1a1d23;--rs:#232730;--alt:#171a1f;--hv:#2a2e36;--bd:#6b7686;--sub:#2a2e36;--fg:#e6e9ee;--mu:#aab1bd;--ds:#7b8290;--ac:#8fa8ff;--acb:#2a3a7a;--onac:#0d1226;--ok:#5fd4a0;--okb:#12382a;--wn:#f0c050;--wnb:#3d2f08;--er:#ff9a9a;--erb:#3a1d22;--inf:#8fa8ff;--infb:#1f2638;width:1280px;height:800px;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+.app *{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.mu{color:var(--mu)}.xs{font-size:11px}.sm{font-size:12px}.b{font-weight:600}
+.tabs{height:32px;flex:none;display:flex;align-items:flex-end;gap:2px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:6px;color:var(--mu);border-radius:6px 6px 0 0}
+.tab.on{background:var(--bg);color:var(--fg);box-shadow:inset 0 2px 0 var(--ac)}
+.tool{height:36px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.stat{height:24px;flex:none;display:flex;align-items:center;gap:12px;padding:0 10px;background:var(--pn);border-top:1px solid var(--sub);font-size:12px}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--rs);color:var(--fg);font:inherit;white-space:nowrap}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--onac);font-weight:600}
+.btn[disabled]{color:var(--ds);border-color:var(--sub);background:var(--pn)}
+.btn.fo,.fo{outline:2px solid var(--ac);outline-offset:1px}
+.chip{height:24px;padding:0 4px 0 8px;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--bd);border-radius:999px;background:var(--rs);font-size:12px;white-space:nowrap}
+.pill{height:20px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;border-radius:999px;font-size:12px;white-space:nowrap}
+.ok{color:var(--ok);background:var(--okb)}.wn{color:var(--wn);background:var(--wnb)}.er{color:var(--er);background:var(--erb)}.inf{color:var(--inf);background:var(--infb)}
+.field{height:28px;padding:0 8px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex}
+.cell{height:26px;padding:0 8px;display:flex;align-items:center;flex:none;border-right:1px solid var(--sub);border-bottom:1px solid var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd{background:var(--pn);color:var(--mu);font-weight:600;height:30px}
+.num{justify-content:flex-end;font-family:'IBM Plex Mono',monospace}
+.lbl{font-size:11px;letter-spacing:.06em;color:var(--mu);text-transform:uppercase}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.fs{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}.fs legend{padding:0;margin-bottom:2px}
+.card{background:var(--rs);border:1px solid var(--bd);border-radius:6px;padding:8px 12px;display:flex;flex-direction:column;gap:2px}
+</style>
+</helmet>
+<div class="app">
+  <div class="tabs"><div class="tab on">orders_2026.csv</div><div class="tab">customers.tsv</div></div>
+  <div class="tool"><button class="btn">Enregistrer</button><button class="btn">Filtrer</button><button class="btn">SQL</button><button class="btn fo">Exporter</button></div>
+  <div style="flex:1;overflow:hidden">
+    <div class="row"><sc-for list="{{head}}" as="h" hint-placeholder-count="5"><div class="cell hd" style="width:{{h.w}}px">{{h.n}}</div></sc-for></div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="20"><div class="row"><sc-for list="{{r}}" as="c" hint-placeholder-count="5"><div class="cell" style="width:{{c.w}}px">{{c.v}}</div></sc-for></div></sc-for>
+  </div>
+  <div class="stat"><span class="pill ok">STRICT 0 erreur</span><span class="mu">filtre actif : status = paid</span></div>
+  <div style="position:absolute;inset:0;background:rgba(0,0,0,.5)"></div>
+  <div role="dialog" aria-labelledby="t" style="position:absolute;left:40px;top:28px;width:640px;background:var(--rs);border:1px solid var(--bd);border-radius:10px;padding:20px 24px 16px;display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center"><span id="t" style="font-size:16px;font-weight:600;flex:1">Exporter</span><span class="xs mu">Ctrl+Maj+E</span></div>
+    <fieldset class="fs"><legend class="lbl">Format</legend>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 14px"><sc-for list="{{fmts}}" as="f" hint-placeholder-count="8"><label style="display:flex;gap:5px;{{f.sty}}"><input type="radio" name="fm" {{f.chk}}>{{f.n}}</label></sc-for></div></fieldset>
+    <fieldset class="fs"><legend class="lbl">Contenu</legend>
+      <label style="display:flex;gap:6px"><input type="radio" name="sc" checked>Vue actuelle : 1 204 lignes (filtre + tri), 8 colonnes</label>
+      <label style="display:flex;gap:6px"><input type="radio" name="sc">Sélection : 40 lignes × 3 colonnes</label>
+      <label style="display:flex;gap:6px"><input type="radio" name="sc">Fichier entier : 2 917 346 lignes, 8 colonnes</label></fieldset>
+    <fieldset class="fs"><legend class="lbl">Options JSON</legend>
+      <div style="display:flex;align-items:center;gap:8px"><span style="width:120px">Forme</span><span class="field" style="width:240px;justify-content:space-between">Tableau d'objets <span>▾</span></span></div>
+      <label style="display:flex;gap:6px"><input type="checkbox" checked>Nombres et booléens selon les types détectés</label>
+      <div style="display:flex;gap:24px;align-items:center"><label style="display:flex;gap:6px"><input type="checkbox" checked>Indenter</label><span style="display:flex;gap:8px;align-items:center">Valeurs vides <span class="field" style="width:90px;justify-content:space-between">null <span>▾</span></span></span></div></fieldset>
+    <div style="display:flex;align-items:center;gap:8px"><span class="lbl" style="width:56px">Fichier</span><span class="field mono" style="flex:1">~/data/orders_2026.json</span><button class="btn">Parcourir…</button></div>
+    <div><div class="lbl" style="margin-bottom:4px">Aperçu · 5 premières lignes</div>
+      <div class="mono sm" style="border:1px solid var(--bd);border-radius:6px;background:var(--bg);padding:8px;height:124px;overflow:hidden;line-height:1.5;white-space:pre"><sc-for list="{{prev}}" as="l" hint-placeholder-count="6"><div>{{l}}</div></sc-for></div></div>
+    <div style="display:flex;align-items:center;gap:8px;border-top:1px solid var(--sub);padding-top:12px"><span class="sm mu">Taille estimée ≈ 214 Mo. Écrit dans orders_2026.json.part puis renommé.</span><div style="flex:1"></div><button class="btn">Annuler Échap</button><button class="btn pri">Exporter Entrée</button></div>
+  </div>
+  <div style="position:absolute;left:704px;top:28px;width:540px;display:flex;flex-direction:column;gap:8px">
+    <div class="sm" style="color:#e6e9ee;font-weight:600">Annotations : options affichées quand le format est choisi (aperçu refait, 150 ms de délai, 50 lignes au plus)</div>
+    <sc-for list="{{cards}}" as="c" hint-placeholder-count="5"><div class="card"><div class="b" style="margin-bottom:4px">{{c.t}}</div><sc-for list="{{c.l}}" as="x" hint-placeholder-count="3"><div class="sm" style="{{x.sty}}">{{x.v}}</div></sc-for></div></sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const W = [90, 170, 150, 110, 120, 120, 100, 140];
+    const head = ['id', 'ts', 'user', 'country', 'amount', 'status', 'qty', 'note'].map((n, i) => ({ n, w: W[i] }));
+    const rows = [];
+    for (let i = 0; i < 20; i++) rows.push(W.map((w, j) => ({ w, v: j === 0 ? String(2918344 + i) : j === 1 ? '2026-11-02 14:1' + (i % 10) : j === 4 ? String(10 + i) + '.90' : j === 5 ? 'paid' : '…' })));
+    const f = ['CSV','TSV','JSON','JSONL','Parquet','XLSX','Markdown','SQL INSERT'];
+    const fmts = f.map(n => ({ n, chk: n === 'JSON' ? 'checked' : '', sty: '' }));
+    const prev = ['[','  {"id": 2918344, "user": "amelie.r", "amount": 19.90, "status": "paid", "note": null},','  {"id": 2918345, "user": "jon.k", "amount": 128.40, "status": "paid", "note": "cadeau"},','  {"id": 2918347, "user": "li.wei", "amount": 9840.00, "status": "paid", "note": null},','  …','] (5 lignes sur 1 204)'];
+    const w = 'color:var(--wn)';
+    const cards = [
+      { t:'JSONL', l:[{v:'Un objet par ligne, même typage que JSON. Pas d\'indentation.'}] },
+      { t:'Parquet', l:[{v:'Types par colonne, modifiables : id int → INT64 · amount float → DOUBLE · ts datetime → TIMESTAMP · status text → UTF8'},{v:'Compression zstd ▾ · groupes de lignes 128 Mo'},{v:'Avertissement : 3 valeurs « N/A » dans une colonne int. Choix : Mettre NULL / Forcer Texte (défaut) / Annuler.',sty:w}] },
+      { t:'XLSX', l:[{v:'Feuille : orders_2026 (31 caractères au plus) · en-tête en gras [x] · figer l\'en-tête [x]'},{v:'Garder en texte les colonnes à zéros initiaux [x]'},{v:'Limite 1 048 576 lignes : proposer feuilles multiples ou limite, jamais de coupe silencieuse.',sty:w}] },
+      { t:'Markdown', l:[{v:'Alignement auto (nombres à droite) · échappement des | · en-tête [x]'},{v:'Avertissement au-delà de 10 000 lignes.',sty:w}] },
+      { t:'SQL INSERT', l:[{v:'Table : orders_2026 · dialecte PostgreSQL ▾ (MySQL, SQLite, DuckDB)'},{v:'CREATE TABLE d\'après les types [x] · 1000 lignes par INSERT · vide → NULL'}] }
+    ];
+    return { head, rows, fmts, prev, cards };
+  }
+}
+</script>
+</body>
+</html>

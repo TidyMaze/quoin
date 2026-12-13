@@ -1,0 +1,12 @@
+{
+ "byte": 8,
+ "class": "ragged",
+ "col": 1,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "line": 3,
+ "note": "blank line = 1 empty field; expected 2 fields, found 1",
+ "verdict": "error"
+}

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Requête SQL</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.app{width:1280px;height:800px;display:flex;flex-direction:column;background:#14161a;color:#d9dde4;font:13px/1.35 'IBM Plex Sans',system-ui,sans-serif;overflow:hidden}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.bar{display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid #2a2e36;background:#1a1d23}
+.tab{padding:0 14px;height:34px;display:flex;align-items:center;gap:8px;border-radius:8px 8px 0 0;color:#8a919e}
+.tab.on{background:#14161a;color:#d9dde4}
+.btn{height:28px;padding:0 10px;display:flex;align-items:center;gap:6px;border:1px solid #2a2e36;border-radius:6px;background:#1f232a;color:#d9dde4;font:inherit}
+.btn.pri{background:#6c8cff;border-color:#6c8cff;color:#0d1226;font-weight:600}
+.row{display:flex}
+.cell{box-sizing:border-box;height:30px;padding:0 12px;display:flex;align-items:center;border-right:1px solid #232730;border-bottom:1px solid #232730;white-space:nowrap;overflow:hidden;flex:none}
+.hd{background:#1a1d23;color:#9aa1ad;font-weight:600}
+.num{justify-content:flex-end;font-family:'IBM Plex Mono',monospace}
+.lbl{color:#8a919e;font-size:12px}
+.k{color:#8fa8ff}.s{color:#e6c07b}.f{color:#7fd4c1}.c{color:#7b8290}
+.ok{color:#5fd4a0;border:1px solid #2d6b52;padding:1px 8px;border-radius:10px;font-size:12px}
+</style>
+</helmet>
+<div class="app">
+  <div class="bar" style="height:40px;padding-top:6px;align-items:flex-end;gap:2px">
+    <div class="tab on">orders_2026.csv</div>
+    <div class="tab">customers.tsv</div>
+    <div class="tab on" style="background:#1f2638;color:#aebfff">Requête 1</div>
+  </div>
+  <div class="row" style="flex:1;min-height:0">
+    <div style="width:230px;border-right:1px solid #2a2e36;background:#171a1f;padding:14px;display:flex;flex-direction:column;gap:8px">
+      <div class="lbl" style="letter-spacing:.06em">TABLES</div>
+      <div class="mono">orders <span class="lbl">2,9 M</span></div>
+      <div class="mono lbl" style="padding-left:12px;line-height:1.7">id · int<br>ts · datetime<br>user · text<br>country · enum<br>amount · float<br>status · enum<br>note · text</div>
+      <div class="mono">customers <span class="lbl">48 k</span></div>
+      <div class="lbl" style="margin-top:8px;line-height:1.5">Les fichiers invalides en mode strict ne sont pas interrogeables.</div>
+    </div>
+    <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+      <div style="height:196px;background:#171a1f;border-bottom:1px solid #2a2e36;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+        <div class="mono" style="line-height:1.7;font-size:13px;flex:1">
+          <span class="k">SELECT</span> country, <span class="f">count</span>(*) <span class="k">AS</span> n, <span class="f">round</span>(<span class="f">sum</span>(amount), 2) <span class="k">AS</span> total<br>
+          <span class="k">FROM</span> orders<br>
+          <span class="k">WHERE</span> status = <span class="s">'paid'</span><br>
+          <span class="k">GROUP BY</span> country <span class="k">ORDER BY</span> total <span class="k">DESC</span> <span class="k">LIMIT</span> 10;<br>
+          <span class="c">-- DuckDB · tout en texte, le typage reste celui de l'éditeur</span>
+        </div>
+        <div class="row" style="gap:8px;align-items:center">
+          <button class="btn pri">Exécuter ⌘↵</button>
+          <button class="btn">Annuler la requête</button>
+          <button class="btn">Pivot…</button>
+          <button class="btn">Jointure…</button>
+          <div style="flex:1"></div>
+          <span class="ok">terminée</span>
+        </div>
+      </div>
+      <div style="flex:1;min-height:0;overflow:hidden">
+        <div class="row">
+          <sc-for list="{{head}}" as="h" hint-placeholder-count="3">
+            <div class="cell hd" style="width: {{h.w}}px;height:32px;justify-content:{{h.al}}">{{h.n}}</div>
+          </sc-for>
+        </div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+          <div class="row">
+            <sc-for list="{{r}}" as="c" hint-placeholder-count="3">
+              <div class="cell {{c.cls}}" style="width: {{c.w}}px">{{c.v}}</div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+      <div class="bar" style="height:44px;border-top:1px solid #2a2e36;border-bottom:0;gap:8px;background:#171a1f">
+        <span class="lbl">Exporter le résultat</span>
+        <button class="btn">JSON</button><button class="btn">JSONL</button><button class="btn">Parquet</button>
+        <button class="btn">XLSX</button><button class="btn">Markdown</button><button class="btn">SQL INSERT</button>
+        <button class="btn">Ouvrir comme nouvel onglet</button>
+      </div>
+    </div>
+  </div>
+  <div class="bar" style="height:30px;border-top:1px solid #2a2e36;border-bottom:0;gap:14px;font-size:12px">
+    <span class="ok">STRICT ✓</span>
+    <span class="lbl">10 lignes × 3 · exécutée en arrière-plan, l'interface reste libre</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const w = [200, 160, 220];
+    const head = [{n:'country',w:w[0],al:'flex-start'},{n:'n',w:w[1],al:'flex-end'},{n:'total',w:w[2],al:'flex-end'}];
+    const d = [['FR','812 440','171 904.10'],['DE','604 118','129 552.80'],['ES','390 227','80 311.45'],['IT','351 902','74 120.00'],['BE','188 340','41 007.95'],['NL','142 007','30 224.30'],['PT','98 441','19 640.15'],['AT','61 090','13 908.60'],['CH','40 877','11 220.00'],['LU','12 004','2 840.75']];
+    const rows = d.map(r => r.map((v, j) => ({ v, w: w[j], cls: j ? 'num' : 'mono' })));
+    return { head, rows };
+  }
+}
+</script>
+</body>
+</html>

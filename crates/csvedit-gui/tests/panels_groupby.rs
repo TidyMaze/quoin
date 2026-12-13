@@ -1,0 +1,139 @@
+//! Group-by / pivot builder state machine (design/types-stats.md section 7-8, tests 25-32). No DuckDB here: SQL text and states only.
+use csvedit_core::ColType;
+use csvedit_gui::panels::groupby::*;
+
+fn cols() -> Vec<(String, ColType)> { vec![("country".into(), ColType::Text), ("status".into(), ColType::Enum), ("amount".into(), ColType::Float), ("day".into(), ColType::Date), ("flag".into(), ColType::Bool)] }
+fn spec(keys: &[&str], ms: Vec<Measure>) -> GroupBySpec { GroupBySpec { table: "orders".into(), keys: keys.iter().map(|s| s.to_string()).collect(), measures: ms, sort: None, limit: 0 } }
+fn m(kind: AggKind, col: &str) -> Measure { Measure { kind, col: Some(col.into()) } }
+
+#[test]
+fn groupby_sql_golden_one_key() {
+    let s = spec(&["country"], vec![Measure { kind: AggKind::CountRows, col: None }]);
+    assert_eq!(s.sql(), "SELECT \"country\", count(*) AS \"count\" FROM \"orders\" GROUP BY \"country\" ORDER BY \"country\"");
+}
+#[test]
+fn groupby_sql_golden_two_keys_and_sum() {
+    let s = spec(&["country", "status"], vec![Measure { kind: AggKind::CountRows, col: None }, m(AggKind::Sum, "amount")]);
+    assert_eq!(s.sql(), "SELECT \"country\", \"status\", count(*) AS \"count\", sum(TRY_CAST(\"amount\" AS DOUBLE)) AS \"sum_amount\" FROM \"orders\" GROUP BY \"country\", \"status\" ORDER BY \"country\", \"status\"");
+}
+#[test]
+fn groupby_sql_golden_no_key_is_one_summary_row() {
+    let s = spec(&[], vec![m(AggKind::Avg, "amount")]);
+    assert_eq!(s.sql(), "SELECT avg(TRY_CAST(\"amount\" AS DOUBLE)) AS \"avg_amount\" FROM \"orders\"");
+}
+#[test]
+fn groupby_sql_golden_no_measure_defaults_to_count() {
+    let s = spec(&["status"], vec![]);
+    assert_eq!(s.sql(), "SELECT \"status\", count(*) AS \"count\" FROM \"orders\" GROUP BY \"status\" ORDER BY \"status\"");
+    assert_eq!(spec(&[], vec![]).sql(), "SELECT count(*) AS \"count\" FROM \"orders\"");
+}
+#[test]
+fn groupby_sql_golden_quoted_names_and_text_min_max_count() {
+    let s = spec(&["a \"b\""], vec![m(AggKind::Min, "day"), m(AggKind::Count, "country")]);
+    assert_eq!(s.sql(), "SELECT \"a \"\"b\"\"\", min(NULLIF(\"day\", '')) AS \"min_day\", count(NULLIF(\"country\", '')) AS \"count_country\" FROM \"orders\" GROUP BY \"a \"\"b\"\"\" ORDER BY \"a \"\"b\"\"\"");
+}
+#[test]
+fn groupby_sql_golden_numeric_min_max_cast_sort_and_limit() {
+    let mut s = spec(&["country"], vec![m(AggKind::Max, "amount")]);
+    s.sort = Some((1, true));
+    s.limit = 10;
+    assert_eq!(s.sql_with_types(&cols()), "SELECT \"country\", max(TRY_CAST(\"amount\" AS DOUBLE)) AS \"max_amount\" FROM \"orders\" GROUP BY \"country\" ORDER BY 2 DESC LIMIT 10");
+}
+
+#[test]
+fn groupby_invalid_aggregate_is_not_offered() {
+    let c = cols();
+    let ty = |n: &str| c.iter().find(|x| x.0 == n).unwrap().1;
+    assert!(!offered(ty("country")).contains(&AggKind::Sum), "sum on text");
+    assert!(!offered(ty("day")).contains(&AggKind::Avg));
+    assert!(offered(ty("amount")).contains(&AggKind::Sum) && offered(ty("amount")).contains(&AggKind::Max));
+    assert!(offered(ty("day")).contains(&AggKind::Min));
+    assert!(offered(ty("country")).contains(&AggKind::Count));
+    assert!(!offered(ty("flag")).contains(&AggKind::Sum));
+}
+
+#[test]
+fn validate_names_unknown_columns_and_invalid_pairs() {
+    let c = cols();
+    assert!(spec(&["nope"], vec![]).validate(&c).unwrap_err().contains("nope"));
+    assert!(spec(&[], vec![m(AggKind::Sum, "country")]).validate(&c).unwrap_err().contains("sum"));
+    assert!(spec(&["country"], vec![m(AggKind::Sum, "amount")]).validate(&c).is_ok());
+    assert!(spec(&[], vec![Measure { kind: AggKind::Sum, col: None }]).validate(&c).is_err());
+}
+
+#[test]
+fn preview_is_debounced_250ms_and_cancels_the_previous_run() {
+    let mut d = Debounce::new(250);
+    d.changed(1000);
+    assert_eq!(d.poll(1100), None);
+    d.changed(1200);
+    assert_eq!(d.poll(1300), None, "the delay restarts at each change");
+    let first = d.poll(1450).unwrap();
+    assert_eq!(first.cancel, None);
+    d.changed(1500);
+    let second = d.poll(1750).unwrap();
+    assert_eq!(second.cancel, Some(first.id), "the previous run is cancelled");
+    assert!(!d.finish(first.id), "a stale result is dropped");
+    assert!(d.finish(second.id));
+    assert_eq!(d.poll(5000), None);
+}
+
+#[test]
+fn builder_states_edit_detach_rebuild_with_confirm() {
+    let mut b = Builder::new("orders", cols());
+    b.add_key("country");
+    b.add_measure(m(AggKind::Sum, "amount"));
+    assert_eq!(b.state(), BuilderState::Editing);
+    let sql = b.edit_as_sql();
+    assert!(sql.starts_with("SELECT \"country\""));
+    assert_eq!(b.state(), BuilderState::SqlDetached);
+    assert!(!b.add_key("status"), "the builder is frozen while detached: SQL is never parsed back");
+    assert_eq!(b.rebuild(false), RebuildAnswer::NeedsConfirm);
+    assert_eq!(b.state(), BuilderState::SqlDetached);
+    assert_eq!(b.rebuild(true), RebuildAnswer::Done);
+    assert_eq!(b.state(), BuilderState::Editing);
+    assert!(b.add_key("status"));
+}
+
+#[test]
+fn builder_refuses_invalid_measures_and_reorders_keys() {
+    let mut b = Builder::new("orders", cols());
+    assert!(!b.add_measure(m(AggKind::Sum, "country")));
+    assert!(b.add_key("country") && b.add_key("status") && !b.add_key("country"), "no duplicate key");
+    b.move_key(1, -1);
+    assert_eq!(b.spec().keys, vec!["status", "country"]);
+    b.remove_key("status");
+    assert_eq!(b.spec().keys, vec!["country"]);
+}
+
+#[test]
+fn typed_errors_banner_names_the_excluded_values() {
+    assert_eq!(excluded_banner(41).as_deref(), Some("41 valeurs non typées exclues"));
+    assert_eq!(excluded_banner(1).as_deref(), Some("1 valeur non typée exclue"));
+    assert_eq!(excluded_banner(0), None);
+}
+
+#[test]
+fn pivot_over_50_columns_requires_a_choice_never_truncates_silently() {
+    assert_eq!(check_pivot_width(12), Ok(()));
+    assert_eq!(check_pivot_width(50), Ok(()));
+    assert_eq!(check_pivot_width(412), Err(PivotChoice::TooMany { found: 412, limit: 50 }));
+}
+
+#[test]
+fn pivot_spec_validates_rows_column_and_value() {
+    let c = cols();
+    let ok = PivotSpec { table: "orders".into(), rows: vec!["country".into()], column: "status".into(), value: m(AggKind::Sum, "amount") };
+    assert!(ok.validate(&c).is_ok());
+    assert!(PivotSpec { rows: vec![], ..ok.clone() }.validate(&c).is_err());
+    assert!(PivotSpec { rows: vec!["a".into(), "b".into(), "country".into()], ..ok.clone() }.validate(&c).is_err(), "1 or 2 row keys");
+    assert!(PivotSpec { column: "country".into(), rows: vec!["country".into()], ..ok.clone() }.validate(&c).is_err(), "column key cannot also be a row key");
+    assert!(PivotSpec { value: m(AggKind::Sum, "country"), ..ok.clone() }.validate(&c).is_err());
+    assert!(ok.sql().starts_with("PIVOT \"orders\" ON \"status\" USING sum(TRY_CAST(\"amount\" AS DOUBLE)) GROUP BY \"country\""));
+}
+
+#[test]
+fn result_tab_request_leaves_the_source_alone_and_is_named_from_the_source() {
+    let b = Builder::new("orders_2026", cols());
+    assert_eq!(b.result_tab_name(), "group_orders_2026.csv");
+}

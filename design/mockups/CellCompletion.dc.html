@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Éditeur de cellule : complétion et validation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.app{width:1280px;height:800px;display:flex;flex-direction:column;background:#14161a;color:#e6e9ee;font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+*{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mut{color:#aab1bd}.sm{font-size:12px}.xs{font-size:11px}
+.row{display:flex;align-items:center}.fl{flex:1;min-width:0}
+.tabs{height:32px;display:flex;align-items:flex-end;gap:2px;padding:0 8px;border-bottom:1px solid #2a2e36;background:#1a1d23;flex:none}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:8px;border-radius:6px 6px 0 0;color:#aab1bd;white-space:nowrap}
+.tab.on{background:#14161a;color:#e6e9ee;border:1px solid #2a2e36;border-bottom:0}
+.dot{width:8px;height:8px;border-radius:50%;background:#e6c07b;display:inline-block}
+.tb{height:36px;display:flex;align-items:center;gap:6px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none;overflow:hidden}
+.fx{height:28px;display:flex;align-items:center;gap:10px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none}
+.st{height:24px;display:flex;align-items:center;gap:12px;padding:0 8px;background:#1a1d23;border-top:1px solid #2a2e36;font-size:12px;flex:none;white-space:nowrap;overflow:hidden}
+.sep{width:1px;height:18px;background:#2a2e36;flex:none}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid #6b7686;border-radius:6px;background:#232730;color:#e6e9ee;font:inherit;white-space:nowrap}
+.btn.pri{background:#8fa8ff;border-color:#8fa8ff;color:#0d1226;font-weight:600}
+.btn.sm{height:24px;padding:0 8px;font-size:12px}
+.btn[disabled]{color:#7b8290;border-color:#2a2e36;background:#1a1d23}
+.badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;border:1px solid;font-size:12px;font-weight:600;white-space:nowrap}
+.b-strict{color:#5fd4a0;background:#12382a;border-color:#5fd4a0}
+.b-err{color:#ff9a9a;background:#3a1d22;border-color:#ff9a9a}
+.b-warn{color:#f0c050;background:#3d2f08;border-color:#f0c050}
+.b-info{color:#8fa8ff;background:#1f2638;border-color:#8fa8ff}
+.c{height:24px;padding:0 8px;display:flex;align-items:center;border-right:1px solid #2a2e36;border-bottom:1px solid #2a2e36;white-space:nowrap;overflow:hidden;flex:none;font-family:'IBM Plex Mono',monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.c.h{height:32px;background:#1a1d23;font-family:Inter,sans-serif;font-weight:600;color:#e6e9ee}
+.c.g{background:#171a1f;color:#aab1bd;justify-content:flex-end;font-size:12px}
+.c.n{justify-content:flex-end}
+.alt{background:#171a1f}
+.sel{background:#2a3a7a}
+.act{outline:2px solid #8fa8ff;outline-offset:-2px}
+.bad{background:#3a1d22;border-bottom:2px solid #ff9a9a;position:relative}
+.hat{background:repeating-linear-gradient(135deg,#232730 0 4px,#14161a 4px 8px);color:#aab1bd}
+.lbl{font-size:11px;letter-spacing:.06em;color:#aab1bd;text-transform:uppercase}
+.key{font-family:'IBM Plex Mono',monospace;font-size:11px;border:1px solid #6b7686;border-radius:3px;padding:0 4px;color:#e6e9ee}
+.pop{background:#232730;border:1px solid #6b7686;border-radius:3px;overflow:hidden}
+.it{height:28px;display:flex;align-items:center;gap:10px;padding:0 10px;font-family:'IBM Plex Mono',monospace;font-size:13px}
+.it.on{background:#2a3a7a;box-shadow:inset 2px 0 0 #8fa8ff}
+.tag{width:34px;text-align:center;font-size:11px;font-weight:600;border:1px solid #6b7686;border-radius:3px;color:#aab1bd;font-family:Inter,sans-serif;flex:none}
+.m{font-weight:600;text-decoration:underline}
+.dlg{background:#232730;border:1px solid #6b7686;border-radius:10px;padding:24px}
+.rb{width:14px;height:14px;border-radius:50%;border:2px solid #aab1bd;display:inline-block;flex:none}
+.rb.on{border-color:#8fa8ff;background:radial-gradient(#8fa8ff 0 3px,transparent 4px)}
+.cb{width:16px;height:16px;border-radius:3px;border:2px solid #aab1bd;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#0d1226;font-size:11px;font-weight:700}
+.cb.on{background:#8fa8ff;border-color:#8fa8ff}
+.ad{color:#7fd4c1;background:#12382a;text-decoration:underline}.dl{color:#ffb0b0;background:#3a1d22;text-decoration:line-through}
+</style>
+</helmet>
+<div class="app">
+<div class="tabs"><div class="tab on">orders_2026.csv <span class="dot" title="modifié"></span><span class="xs mut">modifié</span></div><div class="tab">clients.tsv</div><div class="tab">refunds.csv</div><div class="tab">+</div><div class="fl"></div><div class="row" style="gap:8px;height:30px"><button class="btn sm"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg> STRICT ▾</button><button class="btn sm">Thème</button></div></div>
+  <div style="height:372px;flex:none;display:flex;flex-direction:column;border-bottom:1px solid #6b7686;position:relative">
+    <div class="row" style="height:24px;padding:0 8px;gap:8px;background:#232730;flex:none"><span class="badge b-info" style="height:18px">A</span><span class="sm">Colonne enum « status » : complétion par valeurs de la colonne</span></div>
+    <div class="fx"><span class="mono" style="color:#8fa8ff;width:96px">F4 · status</span><span class="mono fl" style="border:2px solid #8fa8ff;border-radius:3px;padding:1px 8px;background:#14161a">pa<span style="color:#aab1bd">id</span></span><span class="xs mut">Tab = accepter · Droite en fin de texte = accepter · Entrée valide « pa »</span></div>
+    <div style="position:relative;flex:1;overflow:hidden">
+      <div class="row"><sc-for list="{{hd}}" as="h" hint-placeholder-count="5"><div class="c h {{h.cls}}" style="width: {{h.w}}px">{{h.n}}</div></sc-for></div>
+      <sc-for list="{{rowsA}}" as="r" hint-placeholder-count="12"><div class="row"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="5"><div class="c {{c.cls}}" style="width: {{c.w}}px">{{c.v}}</div></sc-for></div></sc-for>
+      <div class="mono" style="position:absolute;left:502px;top:104px;width:100px;height:24px;border:2px solid #8fa8ff;background:#14161a;padding:0 8px;display:flex;align-items:center;font-size:13px">pa<span style="color:#aab1bd">id</span><span style="width:1px;height:16px;background:#e6e9ee;position:absolute;left:25px"></span></div>
+      <div class="pop" style="position:absolute;left:502px;top:130px;width:320px;box-shadow:0 4px 16px #000" role="listbox" aria-label="Suggestions de valeurs">
+        <sc-for list="{{vals}}" as="v" hint-placeholder-count="3"><div class="it"><span class="tag" style="width:46px">{{v.tag}}</span><span><b class="m">pa</b>{{v.rest}}</span><span class="fl"></span><span class="mut sm">{{v.n}}</span></div></sc-for>
+        <div class="row xs mut" style="height:22px;padding:0 10px;background:#1a1d23;border-top:1px solid #6b7686">Tab = accepter · Échap = fermer · ↑↓ choisir</div>
+      </div>
+    </div>
+  </div>
+  <div style="height:372px;flex:none;display:flex;flex-direction:column;position:relative">
+    <div class="row" style="height:24px;padding:0 8px;gap:8px;background:#232730;flex:none"><span class="badge b-info" style="height:18px">B</span><span class="sm">Colonne typée float « amount » : validation en frappe, sans bloquer</span></div>
+    <div class="fx"><span class="mono" style="color:#8fa8ff;width:96px">E6 · amount</span><span class="mono fl" style="border:2px solid #ff9a9a;border-radius:3px;padding:1px 8px;background:#14161a">12a</span><span class="xs mut">1re Entrée : message, éditeur ouvert · 2e Entrée sous 3 s : enregistre tel quel</span></div>
+    <div style="position:relative;flex:1;overflow:hidden">
+      <div class="row"><sc-for list="{{hd}}" as="h" hint-placeholder-count="5"><div class="c h {{h.cls}}" style="width: {{h.w}}px">{{h.n}}</div></sc-for></div>
+      <sc-for list="{{rowsB}}" as="r" hint-placeholder-count="12"><div class="row"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="5"><div class="c {{c.cls}}" style="width: {{c.w}}px">{{c.v}}</div></sc-for></div></sc-for>
+      <div class="mono" style="position:absolute;left:402px;top:128px;width:100px;height:24px;border:2px solid #ff9a9a;background:#14161a;padding:0 8px;display:flex;align-items:center;font-size:13px;justify-content:flex-end">12a<span style="width:1px;height:16px;background:#e6e9ee;margin-left:1px"></span></div>
+      <div class="row sm" style="position:absolute;left:402px;top:154px;width:300px;height:28px;padding:0 10px;gap:6px;background:#3a1d22;border:1px solid #ff9a9a;border-radius:3px;color:#e6e9ee" role="alert"><span style="color:#ff9a9a" class="row"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></svg></span>Nombre attendu : « 12a »</div>
+      <div class="row xs mut" style="position:absolute;left:402px;top:186px;gap:6px">Les colonnes texte acceptent tout. Échap annule sans trace.</div>
+    </div>
+  </div>
+  <div class="st"><span class="badge b-strict"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT</span><span class="mut">modifié : 1 cellule</span><span class="mut">Complétion : activée pour ce fichier</span><div class="fl"></div><span class="mut">2 917 346 lignes × 7</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cw = [72, 130, 100, 100, 100, 100];
+    const names = ['#', 'user', 'ts', 'country', 'amount', 'status'];
+    const hd = names.map((n, j) => ({ n, w: cw[j], cls: j === 0 ? 'g' : '' }));
+    const users = ['amelie.r', 'jon.k', 'sofia.m', 'li.wei', 'nora.b', 'tomas.h'];
+    const amt = ['19.90', '128.40', '64.00', '9 840.00', '5.50', '212.37', '37.20', '0.50'];
+    const st = ['paid', 'paid', 'refund', 'paid', 'pending', 'paid'];
+    function mk(kind) {
+      const rows = [];
+      for (let i = 0; i < 12; i++) {
+        const v = [String(i + 1), users[i % 6], '2026-11-0' + (1 + i % 6), ['FR', 'DE', 'ES', 'IT', 'BE', 'FR'][i % 6], amt[i % 8], st[i % 6]];
+        rows.push({ cells: v.map((x, j) => {
+          let cls = j === 0 ? 'g' : (i % 2 ? 'alt' : '');
+          if (j === 4) cls += ' n';
+          if (kind === 'A' && i === 3 && j === 5) cls += ' act';
+          if (kind === 'B' && i === 4 && j === 4) cls += ' act';
+          return { v: x, w: cw[j], cls };
+        }) });
+      }
+      return rows;
+    }
+    const vals = [['enum', 'id', '2 104 881'], ['récent', 'used', '73 412'], ['enum', 'rtial', '218']].map(a => ({ tag: a[0], rest: a[1], n: a[2] }));
+    return { hd, rowsA: mk('A'), rowsB: mk('B'), vals };
+  }
+}
+</script>
+</body>
+</html>

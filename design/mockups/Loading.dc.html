@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>quoin · Chargement</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+.app{--bg:#14161a;--pn:#1a1d23;--rs:#232730;--alt:#171a1f;--hv:#2a2e36;--bd:#6b7686;--sub:#2a2e36;--fg:#e6e9ee;--mu:#aab1bd;--ds:#7b8290;--ac:#8fa8ff;--acb:#2a3a7a;--onac:#0d1226;--ok:#5fd4a0;--okb:#12382a;--wn:#f0c050;--wnb:#3d2f08;--er:#ff9a9a;--erb:#3a1d22;--inf:#8fa8ff;--infb:#1f2638;width:1280px;height:800px;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+.app *{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.mu{color:var(--mu)}.xs{font-size:11px}.sm{font-size:12px}.b{font-weight:600}
+.tabs{height:32px;flex:none;display:flex;align-items:flex-end;gap:2px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:6px;color:var(--mu);border-radius:6px 6px 0 0}
+.tab.on{background:var(--bg);color:var(--fg);box-shadow:inset 0 2px 0 var(--ac)}
+.tool{height:36px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.stat{height:24px;flex:none;display:flex;align-items:center;gap:12px;padding:0 10px;background:var(--pn);border-top:1px solid var(--sub);font-size:12px}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--rs);color:var(--fg);font:inherit;white-space:nowrap}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--onac);font-weight:600}
+.btn[disabled]{color:var(--ds);border-color:var(--sub);background:var(--pn)}
+.btn.fo,.fo{outline:2px solid var(--ac);outline-offset:1px}
+.chip{height:24px;padding:0 4px 0 8px;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--bd);border-radius:999px;background:var(--rs);font-size:12px;white-space:nowrap}
+.pill{height:20px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;border-radius:999px;font-size:12px;white-space:nowrap}
+.ok{color:var(--ok);background:var(--okb)}.wn{color:var(--wn);background:var(--wnb)}.er{color:var(--er);background:var(--erb)}.inf{color:var(--inf);background:var(--infb)}
+.field{height:28px;padding:0 8px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex}
+.cell{height:26px;padding:0 8px;display:flex;align-items:center;flex:none;border-right:1px solid var(--sub);border-bottom:1px solid var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd{background:var(--pn);color:var(--mu);font-weight:600;height:30px}
+.num{justify-content:flex-end;font-family:'IBM Plex Mono',monospace}
+.lbl{font-size:11px;letter-spacing:.06em;color:var(--mu);text-transform:uppercase}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.win{width:640px;height:800px;display:flex;flex-direction:column;flex:none}
+.cap{height:24px;flex:none;display:flex;align-items:center;padding:0 10px;background:var(--rs);border-bottom:1px solid var(--bd);font-size:11px;color:var(--mu)}
+.wb{flex:1;min-height:0;display:flex;flex-direction:column}
+</style>
+</helmet>
+<div class="app" style="flex-direction:row">
+  <div class="win" style="border-right:1px solid var(--bd)">
+    <div class="cap">Premier lancement, fenêtre vide, un fichier est glissé dessus</div>
+    <div class="wb" style="position:relative;outline:2px solid var(--ac);outline-offset:-2px">
+      <div class="tabs"><div class="tab on">quoin</div><div class="tab" aria-label="Nouvel onglet">+</div><div style="flex:1"></div><button class="btn" style="height:24px;margin-bottom:3px">Réglages</button></div>
+      <div class="tool"><button class="btn">Ouvrir Ctrl+O</button><button class="btn" disabled>Enregistrer</button><button class="btn" disabled>Annuler</button><button class="btn" disabled>SQL</button><div style="flex:1"></div><span class="mu sm">Cmd-K</span></div>
+      <div style="height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--infb);color:var(--inf);border-bottom:1px solid var(--sub)">
+        <svg width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8v.1"/></svg>
+        <span class="sm" style="flex:1">Mode STRICT : rien n'est corrigé en silence. Cmd-K ouvre la palette.</span>
+        <button class="btn" style="height:24px;width:24px;padding:0;justify-content:center;border:0;background:none" aria-label="Fermer"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6"/></svg></button>
+      </div>
+      <div style="flex:1;padding:28px 40px;display:flex;flex-direction:column;gap:20px;min-height:0">
+        <div style="border:2px dashed var(--ac);border-radius:10px;padding:28px 20px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;background:var(--infb)">
+          <div style="display:flex;align-items:center;gap:10px"><svg width="40" height="40" viewBox="0 0 1024 1024" aria-label="quoin" style="stroke:none;flex:none"><rect x="100" y="100" width="824" height="824" rx="185" fill="#14161a" stroke="#6b7686" stroke-width="6"/><path d="M290 270H500L395 640Z" fill="#8fa8ff"/><path d="M530 270H740L635 640Z" fill="#8fa8ff"/><rect x="600" y="690" width="140" height="140" fill="#5fd4a0"/></svg><span style="font-size:20px;font-weight:600">quoin</span></div><div class="sm mu" style="margin-top:-6px">Vos octets restent les vôtres</div>
+          <div style="font-size:20px;font-weight:600">Déposez un ou plusieurs fichiers ici</div>
+          <div class="mu">CSV, TSV, texte délimité. Un onglet par fichier (10 au plus).</div>
+          <div style="display:flex;gap:8px"><button class="btn pri fo">Ouvrir un fichier… Ctrl+O</button><button class="btn">Coller Ctrl+V</button><button class="btn">Nouveau tableau</button></div>
+        </div>
+        <div>
+          <div class="lbl" style="margin-bottom:6px">Récents</div>
+          <sc-for list="{{recents}}" as="r" hint-placeholder-count="4"><div style="height:28px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--sub);{{r.sty}}"><span class="mono xs mu" style="width:14px">{{r.k}}</span><span style="flex:1">{{r.n}}</span><span class="mu sm">{{r.p}}</span><span class="mu sm" style="width:56px;text-align:right">{{r.s}}</span><span class="mu sm" style="width:50px;text-align:right">{{r.d}}</span></div></sc-for>
+        </div>
+        <div class="sm mu">Rien n'est importé en silence dans un tableau ouvert : un fichier déposé s'ouvre toujours dans un nouvel onglet.</div>
+      </div>
+      <div style="position:absolute;left:0;right:0;bottom:34px;display:flex;justify-content:center"><span class="pill" style="height:28px;padding:0 14px;background:var(--ac);color:var(--onac);font-weight:600;font-size:13px">Déposer pour ouvrir</span></div>
+      <div class="stat"><span class="mu">Aucun fichier ouvert</span><div style="flex:1"></div><span class="mu">STRICT par défaut</span></div>
+    </div>
+  </div>
+  <div class="win">
+    <div class="cap">Ouverture d'un fichier de 1,0 Go : premier écran affiché, index en cours</div>
+    <div class="wb">
+      <div class="tabs"><div class="tab on"><svg width="14" height="14" viewBox="0 0 16 16" aria-label="indexation en cours"><circle cx="8" cy="8" r="5.5" style="stroke:var(--sub)"/><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5"/></svg>orders_big.csv</div><div class="tab">refunds.csv</div><div style="flex:1"></div>
+        <span class="pill ok" style="margin-bottom:5px"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.6-5.5 6.8C4.8 13.3 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT</span></div>
+      <div class="tool"><button class="btn" disabled>Enregistrer</button><button class="btn" disabled>Trier</button><button class="btn" disabled>Filtrer</button><button class="btn" disabled>SQL</button><button class="btn" disabled>Exporter</button><div style="flex:1"></div><span class="mu sm">Cmd-K</span></div>
+      <div style="height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--infb);color:var(--inf);border-bottom:1px solid var(--sub)">
+        <svg width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8v.1"/></svg>
+        <span class="sm" style="flex:1">Index en cours : lecture seule. Tri, filtre, SQL, export et enregistrement attendent la fin.</span>
+      </div>
+      <div style="flex:1;min-height:0;position:relative;overflow:hidden">
+        <div class="row"><sc-for list="{{head}}" as="h" hint-placeholder-count="5"><div class="cell hd" style="width:{{h.w}}px;{{h.sty}}">{{h.n}}</div></sc-for></div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="20"><div class="row"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="5"><div class="cell {{c.cls}}" style="width:{{c.w}}px">{{c.v}}</div></sc-for></div></sc-for>
+        <div style="position:absolute;right:0;top:30px;bottom:0;width:12px;background:var(--pn);border-left:1px solid var(--sub)" aria-label="Barre de défilement provisoire">
+          <div style="margin-top:2px;height:60px;background:repeating-linear-gradient(135deg,var(--bd) 0 3px,var(--pn) 3px 6px);border:1px solid var(--bd)"></div></div>
+      </div>
+      <div style="height:30px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px;border-top:1px solid var(--sub);background:var(--alt)">
+        <span class="sm">~1,6 M lignes (estimation)</span><span class="mu sm">0 erreur pour l'instant</span><div style="flex:1"></div><span class="pill inf"><svg width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>Lecture seule</span>
+      </div>
+      <div class="stat" style="gap:8px"><span class="b">Indexation 38 %</span>
+        <div role="progressbar" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100" style="width:150px;height:10px;border:1px solid var(--bd);border-radius:5px;overflow:hidden"><div style="width:38%;height:100%;background:var(--ac)"></div></div>
+        <span class="mu mono">0,4 Go / 1,0 Go</span><div style="flex:1"></div><button class="btn" style="height:20px;padding:0 8px">Annuler <span class="mono xs">Échap</span></button></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cols = [{n:'#',w:56,r:1},{n:'id',w:90,r:1},{n:'ts',w:150},{n:'user',w:120},{n:'country',w:70},{n:'amount',w:90,r:1}];
+    const head = cols.map(c => ({ n:c.n, w:c.w, sty: c.r ? 'justify-content:flex-end' : '' }));
+    const users = ['amelie.r','jon.k','sofia.m','li.wei','nora.b','tomas.h','ines.d'];
+    const cc = ['FR','DE','ES','FR','IT','BE','FR'];
+    const am = ['19.90','128.40','64.00','9 840.00','5.50','212.37','37.20'];
+    const rows = [];
+    for (let i = 0; i < 20; i++) {
+      const v = [String(i + 1), String(1000001 + i), '2026-10-01 08:' + String(10 + i) + ':41', users[i % 7], cc[(i + 2) % 7], am[(i * 3) % 7]];
+      rows.push({ cells: v.map((x, j) => ({ v:x, w:cols[j].w, cls: cols[j].r ? 'num' : '' })) });
+    }
+    const recents = [
+      { k:'1', n:'orders_2026.csv', p:'~/data', s:'12 Mo', d:'hier', sty:'' },
+      { k:'2', n:'customers.tsv', p:'~/data', s:'3 Mo', d:'lundi', sty:'' },
+      { k:'3', n:'refunds.csv', p:'~/data', s:'800 Ko', d:'lundi', sty:'' },
+      { k:'4', n:'export_2025.csv', p:'~/archives', s:'Introuvable', d:'', sty:'opacity:.7;font-style:italic' }
+    ];
+    return { head, rows, recents };
+  }
+}
+</script>
+</body>
+</html>

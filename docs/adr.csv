@@ -1,0 +1,25 @@
+id,title,status,date,deciders
+0001,"Strict RFC 4180 by default, byte-exact round trip",Accepted,2026-12-13,owner
+0002,UTF-8 only; UTF-16 BOM is an error unless flagged,Accepted,2026-12-13,owner
+0003,TSV: the quote is an ordinary character,Accepted,2026-12-13,owner
+0004,An empty file is valid,Accepted,2026-12-13,owner
+0005,A blank line is a record with one empty field,Accepted,2026-12-13,owner
+0006,The delimiter is never guessed,Accepted,2026-12-13,owner
+0007,Rust with egui / eframe / wgpu for the GUI,Accepted,2026-12-13,owner
+0008,DuckDB as embedded compute engine behind the `sql` feature,Accepted,2026-12-13,owner
+0009,No app database; the CSV file is the source of truth,Accepted,2026-12-13,owner
+0010,mmap and a lazy parallel row index,Accepted,2026-12-13,lead (performance measured)
+0011,Sparse u64 checkpoints for 10 GB files,Accepted,2026-12-13,lead (performance measured)
+0012,Copy-on-write edit overlay and streaming atomic save,Accepted,2026-12-13,lead
+0013,"1 GB RAM cap per process, judged on max RSS",Accepted,2026-12-13,owner
+0014,Component libraries allowed when measured,Accepted,2026-12-13,owner
+0015,"MCP server via rmcp: writes off, path sandbox, attached mode off",Accepted,2026-12-13,owner
+0016,DuckDB gets typed TRY_CAST views from our ColType,Accepted,2026-12-13,owner
+0017,"100 % feature coverage over MCP, enforced by a test",Accepted,2026-12-13,owner
+0018,"Optional AI: off, exact preview, 5 USD/month cap, text in sent-log",Accepted,2026-12-13,owner
+0019,AI features are not exposed over MCP,Proposed,2026-12-13,lead (pending owner confirmation)
+0020,Full TDD,Accepted,2026-12-13,owner
+0021,Product name: quoin,Accepted,2026-12-13,owner
+0022,Licence MIT OR Apache-2.0,Proposed,2026-12-13,lead (pending owner)
+0023,SQL completion: strict ranking rules win over the example lists in design/sql-join.md 7.1,Accepted,2026-12-13,lead (proposed by query)
+0024,egui_dock 0.23 for docking panels,Proposed,2026-12-13,not recorded (landed by gui; owner or lead confirmation pending)

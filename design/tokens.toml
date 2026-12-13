@@ -1,0 +1,181 @@
+# csvedit design tokens v1 (owner: ux-global). Check: python3 design/check_contrast.py
+# Rule: status is never colour alone: always colour + icon + word (see global.md).
+[meta]
+version = 1
+font_ui = "Inter, system-ui, sans-serif"
+font_mono = "IBM Plex Mono, ui-monospace, monospace"
+
+[color.dark]
+bg_app = "#14161a"        # window, grid background
+bg_panel = "#1a1d23"      # tabs, toolbar, inspector, status bar
+bg_raised = "#232730"     # menus, palette, popovers
+bg_row_alt = "#171a1f"    # zebra
+bg_hover = "#2a2e36"
+border = "#6b7686"        # 3:1 UI boundary
+border_subtle = "#2a2e36" # decorative only
+fg = "#e6e9ee"
+fg_muted = "#aab1bd"
+fg_disabled = "#7b8290"   # exempt (disabled)
+accent = "#8fa8ff"        # focus ring, selection edge, links
+accent_bg = "#2a3a7a"     # selection fill (fg on it >= 4.5)
+on_accent = "#0d1226"
+strict = "#5fd4a0"        # STRICT badge text/icon
+strict_bg = "#12382a"
+lenient = "#f0c050"       # LENIENT badge (amber, shape: triangle)
+lenient_bg = "#3d2f08"
+error = "#ff9a9a"         # shape: circle-x
+error_bg = "#3a1d22"
+warning = "#f0c050"       # shape: triangle
+warning_bg = "#3d2f08"
+info = "#8fa8ff"          # shape: circle-i
+info_bg = "#1f2638"
+diff_add = "#7fd4c1"      # also marker "+"
+diff_add_bg = "#12382a"
+diff_del = "#ffb0b0"      # also marker "-"
+diff_del_bg = "#3a1d22"
+diff_mod = "#e6c07b"      # also marker "~"
+diff_mod_bg = "#3d2f08"
+chart_1 = "#e69f00"
+chart_2 = "#56b4e9"
+chart_3 = "#009e73"
+chart_4 = "#f0e442"
+chart_5 = "#0072b2"
+chart_6 = "#d55e00"
+chart_7 = "#cc79a7"
+chart_8 = "#9aa1ad"
+
+[color.light]
+bg_app = "#ffffff"
+bg_panel = "#f6f7f9"
+bg_raised = "#ffffff"
+bg_row_alt = "#f6f7f9"
+bg_hover = "#eceff3"
+border = "#6b7280"
+border_subtle = "#dfe2e8"
+fg = "#171a1f"
+fg_muted = "#4a5361"
+fg_disabled = "#9aa1ad"
+accent = "#2f4fc4"
+accent_bg = "#dbe3ff"
+on_accent = "#ffffff"
+strict = "#0f5132"
+strict_bg = "#d8f3e3"
+lenient = "#6b4a00"
+lenient_bg = "#fff1c7"
+error = "#8a1c1c"
+error_bg = "#fde0e0"
+warning = "#6b4a00"
+warning_bg = "#fff1c7"
+info = "#2f4fc4"
+info_bg = "#dbe3ff"
+diff_add = "#0f5132"
+diff_add_bg = "#d8f3e3"
+diff_del = "#8a1c1c"
+diff_del_bg = "#fde0e0"
+diff_mod = "#6b4a00"
+diff_mod_bg = "#fff1c7"
+chart_1 = "#9a6a00"
+chart_2 = "#0b6aa8"
+chart_3 = "#007a5a"
+chart_4 = "#7a6f00"
+chart_5 = "#0072b2"
+chart_6 = "#b04a00"
+chart_7 = "#a8457f"
+chart_8 = "#5b6472"
+
+# Contrast pairs the script must pass (>= 4.5 text, >= 3 for ui)
+[contrast]
+text = [
+ ["fg","bg_app"],["fg","bg_panel"],["fg","bg_raised"],["fg","bg_row_alt"],["fg","bg_hover"],
+ ["fg_muted","bg_app"],["fg_muted","bg_panel"],["fg_muted","bg_raised"],
+ ["fg","accent_bg"],["on_accent","accent"],
+ ["strict","strict_bg"],["lenient","lenient_bg"],["error","error_bg"],["warning","warning_bg"],["info","info_bg"],
+ ["strict","bg_panel"],["lenient","bg_panel"],["error","bg_app"],["error","bg_panel"],["warning","bg_app"],["info","bg_app"],["accent","bg_app"],["accent","bg_panel"],
+ ["diff_add","diff_add_bg"],["diff_del","diff_del_bg"],["diff_mod","diff_mod_bg"],
+]
+ui = [["chart_1","bg_app"],["chart_1","bg_panel"],["chart_2","bg_app"],["chart_2","bg_panel"],["chart_3","bg_app"],["chart_3","bg_panel"],["chart_4","bg_app"],["chart_4","bg_panel"],["chart_5","bg_app"],["chart_5","bg_panel"],["chart_6","bg_app"],["chart_6","bg_panel"],["chart_7","bg_app"],["chart_7","bg_panel"],["chart_8","bg_app"],["chart_8","bg_panel"],["border","bg_app"],["border","bg_panel"],["accent","bg_app"],["accent","bg_panel"]]
+
+[type]   # px at 100 % zoom; grid cell font = mono
+xs = 11
+sm = 12
+base = 13
+md = 14
+lg = 16
+xl = 20
+line_height = 1.4
+weight_regular = 400
+weight_strong = 600
+grid_cell = 13        # mono, tabular
+
+[space]  # px, 4-based
+s1 = 2
+s2 = 4
+s3 = 8
+s4 = 12
+s5 = 16
+s6 = 24
+s7 = 32
+
+[radius]
+sm = 3
+md = 6
+lg = 10
+pill = 999
+
+[motion]  # ms; reduced-motion = all 0 except opacity 80
+fast = 90
+base = 160
+slow = 240
+easing = "cubic-bezier(0.2, 0, 0, 1)"
+reduced = "all durations 0; progress bars static with %; no scroll animation"
+
+[density]  # row height / cell h-padding / toolbar button; min target 24 (desktop), 44 (touch)
+compact = { row = 20, pad_x = 6, button = 24 }
+normal = { row = 24, pad_x = 8, button = 28 }   # default
+comfortable = { row = 32, pad_x = 10, button = 32 }
+
+[layout]
+tab_h = 32
+toolbar_h = 36
+formula_h = 28
+status_h = 24
+inspector_w = 280
+panel_min_h = 120
+min_window = [640, 400]
+focus_ring = "2px solid accent, offset 1px"
+
+# Component tokens (v1.1). Colours reference [color.*] names.
+[component.toast]
+width = 360
+radius = "md"
+bg = "bg_raised"
+border = "border"
+accent_by_kind = "left bar 4px in info|strict|warning|error + icon"
+auto_dismiss_ms = 6000     # error: never auto-dismiss
+position = "bottom-right, 8px above status bar, stack max 3"
+[component.banner]
+height = 36
+bg_by_kind = "info_bg|warning_bg|error_bg"
+fg_by_kind = "info|warning|error"
+position = "under toolbar, pushes grid down, never overlays; close button 24px"
+[component.dialog]
+width = 480
+max_width = 640
+radius = "lg"
+bg = "bg_raised"
+border = "border"
+scrim = "#000000 at 50% (dark) / 30% (light)"
+padding = "s6"
+button_h = 28
+focus = "first control; Esc cancels; Enter = primary; focus trapped, restored on close"
+[component.listbox]
+item_h = 24
+radius = "sm"
+bg = "bg_raised"
+hover = "bg_hover"
+selected = "accent_bg"
+max_visible = 10
+role = "listbox/option; arrows move, Enter accepts, Esc closes"
+
+[chart]
+note = "Okabe-Ito order; light theme uses darkened variants. Series also differ by marker shape (circle, square, triangle, diamond) and dash pattern; never colour alone. Max 8 series then group into Autres (chart_8)."

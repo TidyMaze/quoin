@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Erreurs strictes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+.app{width:1280px;height:800px;display:flex;flex-direction:column;background:#14161a;color:#e6e9ee;font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+*{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mut{color:#aab1bd}.sm{font-size:12px}.xs{font-size:11px}
+.row{display:flex;align-items:center}.fl{flex:1;min-width:0}
+.tabs{height:32px;display:flex;align-items:flex-end;gap:2px;padding:0 8px;border-bottom:1px solid #2a2e36;background:#1a1d23;flex:none}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:8px;border-radius:6px 6px 0 0;color:#aab1bd;white-space:nowrap}
+.tab.on{background:#14161a;color:#e6e9ee;border:1px solid #2a2e36;border-bottom:0}
+.dot{width:8px;height:8px;border-radius:50%;background:#e6c07b;display:inline-block}
+.tb{height:36px;display:flex;align-items:center;gap:6px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none;overflow:hidden}
+.fx{height:28px;display:flex;align-items:center;gap:10px;padding:0 8px;background:#1a1d23;border-bottom:1px solid #2a2e36;flex:none}
+.st{height:24px;display:flex;align-items:center;gap:12px;padding:0 8px;background:#1a1d23;border-top:1px solid #2a2e36;font-size:12px;flex:none;white-space:nowrap;overflow:hidden}
+.sep{width:1px;height:18px;background:#2a2e36;flex:none}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid #6b7686;border-radius:6px;background:#232730;color:#e6e9ee;font:inherit;white-space:nowrap}
+.btn.pri{background:#8fa8ff;border-color:#8fa8ff;color:#0d1226;font-weight:600}
+.btn.sm{height:24px;padding:0 8px;font-size:12px}
+.btn[disabled]{color:#7b8290;border-color:#2a2e36;background:#1a1d23}
+.badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;border:1px solid;font-size:12px;font-weight:600;white-space:nowrap}
+.b-strict{color:#5fd4a0;background:#12382a;border-color:#5fd4a0}
+.b-err{color:#ff9a9a;background:#3a1d22;border-color:#ff9a9a}
+.b-warn{color:#f0c050;background:#3d2f08;border-color:#f0c050}
+.b-info{color:#8fa8ff;background:#1f2638;border-color:#8fa8ff}
+.c{height:24px;padding:0 8px;display:flex;align-items:center;border-right:1px solid #2a2e36;border-bottom:1px solid #2a2e36;white-space:nowrap;overflow:hidden;flex:none;font-family:'IBM Plex Mono',monospace;font-size:13px;font-variant-numeric:tabular-nums}
+.c.h{height:32px;background:#1a1d23;font-family:Inter,sans-serif;font-weight:600;color:#e6e9ee}
+.c.g{background:#171a1f;color:#aab1bd;justify-content:flex-end;font-size:12px}
+.c.n{justify-content:flex-end}
+.alt{background:#171a1f}
+.sel{background:#2a3a7a}
+.act{outline:2px solid #8fa8ff;outline-offset:-2px}
+.bad{background:#3a1d22;border-bottom:2px solid #ff9a9a;position:relative}
+.hat{background:repeating-linear-gradient(135deg,#232730 0 4px,#14161a 4px 8px);color:#aab1bd}
+.lbl{font-size:11px;letter-spacing:.06em;color:#aab1bd;text-transform:uppercase}
+.key{font-family:'IBM Plex Mono',monospace;font-size:11px;border:1px solid #6b7686;border-radius:3px;padding:0 4px;color:#e6e9ee}
+.pop{background:#232730;border:1px solid #6b7686;border-radius:3px;overflow:hidden}
+.it{height:28px;display:flex;align-items:center;gap:10px;padding:0 10px;font-family:'IBM Plex Mono',monospace;font-size:13px}
+.it.on{background:#2a3a7a;box-shadow:inset 2px 0 0 #8fa8ff}
+.tag{width:34px;text-align:center;font-size:11px;font-weight:600;border:1px solid #6b7686;border-radius:3px;color:#aab1bd;font-family:Inter,sans-serif;flex:none}
+.m{font-weight:600;text-decoration:underline}
+.dlg{background:#232730;border:1px solid #6b7686;border-radius:10px;padding:24px}
+.rb{width:14px;height:14px;border-radius:50%;border:2px solid #aab1bd;display:inline-block;flex:none}
+.rb.on{border-color:#8fa8ff;background:radial-gradient(#8fa8ff 0 3px,transparent 4px)}
+.cb{width:16px;height:16px;border-radius:3px;border:2px solid #aab1bd;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#0d1226;font-size:11px;font-weight:700}
+.cb.on{background:#8fa8ff;border-color:#8fa8ff}
+.ad{color:#7fd4c1;background:#12382a;text-decoration:underline}.dl{color:#ffb0b0;background:#3a1d22;text-decoration:line-through}
+.c.h.bad{border-bottom:2px solid #ff9a9a}
+.c.bad{color:#e6e9ee}
+</style>
+</helmet>
+<div class="app" style="flex-direction:row">
+<div style="width:780px;flex:none;display:flex;flex-direction:column;border-right:1px solid #6b7686">
+<div class="tabs"><div class="tab on">export_ventes.csv </div><div class="tab">clients.tsv</div><div class="tab">refunds.csv</div><div class="tab">+</div><div class="fl"></div><div class="row" style="gap:8px;height:30px"><button class="btn sm"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.5-5.5 6.8C4.8 13.2 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg> STRICT ▾</button></div></div>
+  <div class="tb"><button class="btn">Ouvrir</button><button class="btn" disabled>Enreg.</button><button class="btn" disabled>Annuler</button><button class="btn pri">Réparer…</button><span class="sep"></span><button class="btn">Filtrer</button><button class="btn">SQL</button><div class="fl"></div><span class="key">F8 erreur suivante</span></div>
+  <div class="row" style="height:36px;gap:8px;padding:0 8px;background:#3a1d22;color:#ff9a9a;border-bottom:1px solid #ff9a9a;flex:none">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></svg><span class="fl" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#e6e9ee"><b style="color:#ff9a9a">Lecture seule :</b> 5 erreurs strictes. Rien n'a été corrigé en silence.</span>
+    <button class="btn sm">Voir les erreurs</button><button class="btn sm">Réparer…</button></div>
+  <div class="fx"><span class="mono" style="color:#8fa8ff;width:40px">B2</span><span class="mut sm">fx</span><span class="mono fl" style="border:1px solid #ff9a9a;border-radius:3px;padding:2px 8px;background:#14161a">jon "JK" k</span><span class="xs mut">Lecture seule</span></div>
+  <div class="row" style="height:400px;align-items:stretch;flex:none">
+    <div class="fl" style="overflow:hidden">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="14"><div class="row">
+        <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="6"><div class="c {{c.cls}}" style="width: {{c.w}}px">{{c.v}}</div></sc-for>
+      </div></sc-for>
+    </div>
+    <div style="width:8px;position:relative;background:#171a1f;flex:none" title="Repères d'erreurs">
+      <sc-for list="{{ticks}}" as="t" hint-placeholder-count="5"><div style="position:absolute;left:0;width:8px;height:3px;top: {{t.y}}px;background: {{t.bg}}"></div></sc-for>
+    </div>
+    <div style="width:12px;position:relative;background:#1a1d23;border-left:1px solid #2a2e36;flex:none"><div style="position:absolute;left:2px;right:2px;top:0;height:330px;border-radius:4px;background:#6b7686"></div></div>
+  </div>
+  <div style="height:244px;border-top:1px solid #6b7686;background:#1a1d23;display:flex;flex-direction:column;flex:none">
+    <div class="row" style="height:32px;gap:6px;padding:0 8px;border-bottom:1px solid #2a2e36"><span style="font-weight:600">Erreurs</span><span class="badge b-err">5</span><span class="sep"></span>
+      <sc-for list="{{chips}}" as="p" hint-placeholder-count="4"><span class="btn sm" style="border-radius:999px;background: {{p.bg}}">{{p.t}} <b class="mono">{{p.n}}</b></span></sc-for>
+      <div class="fl"></div><span class="key">R réparer</span></div>
+    <div style="flex:1;overflow:hidden">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div>
+          <div class="row" style="height:24px;padding:0 8px;gap:8px;background:#232730"><span class="sm" style="font-weight:600">▾ {{g.t}}</span><span class="mono xs mut">{{g.n}}</span></div>
+          <sc-for list="{{g.items}}" as="e" hint-placeholder-count="2">
+            <div class="row" style="height:28px;padding:0 8px;gap:8px;border-bottom:1px solid #2a2e36">
+              <span class="mono sm" style="width:40px">{{e.pos}}</span>
+              <span class="badge b-err" style="height:20px;width:122px;flex:none;overflow:hidden"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></svg>{{e.cls}}</span>
+              <span class="sm fl" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{e.msg}}</span>
+              <span class="mono xs mut" style="width:62px">octet {{e.off}}</span>
+              <button class="btn sm">Aller</button><button class="btn sm">Réparer…</button>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  <div class="st"><span class="badge b-err"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></svg>STRICT · 5 erreurs · LECTURE SEULE</span><span class="mut">, · UTF-8 · LF/CRLF mélangés</span><div class="fl"></div><span class="mut">13 lignes × 5</span></div>
+</div>
+<div style="flex:1;background:#0b0c0f;display:flex;flex-direction:column;justify-content:center;padding:20px;gap:12px;min-width:0">
+  <div class="xs mut" style="text-align:center">Autre état : ouverture d'un fichier au séparateur non confirmé (aucune table tant que non confirmé)</div>
+  <div class="dlg" style="display:flex;flex-direction:column;gap:12px" role="dialog" aria-label="Confirmer le format">
+    <div style="font-size:16px;font-weight:600">Ouvrir « export.txt » : confirmer le format</div>
+    <div class="sm" style="color:#f0c050">Séparateur non confirmé : « ; » proposé. Confirmez-le pour ouvrir.</div>
+    <div class="row sm" style="gap:14px;flex-wrap:wrap"><span class="mut" style="width:76px">Séparateur</span>
+      <sc-for list="{{seps}}" as="s" hint-placeholder-count="5"><label class="row" style="gap:6px"><span class="rb {{s.on}}"></span>{{s.t}}</label></sc-for></div>
+    <div class="row sm" style="gap:10px"><span class="mut" style="width:76px">Guillemet</span><span class="btn sm mono">"</span><span class="mut">Encodage</span><span class="btn sm">UTF-8 ▾</span><label class="row" style="gap:6px"><span class="cb on">✓</span>1re ligne = en-tête</label></div>
+    <div class="mono" style="font-size:12px;border:1px solid #6b7686;border-radius:3px;background:#14161a">
+      <sc-for list="{{prev}}" as="p" hint-placeholder-count="4"><div class="row" style="height:24px;border-bottom:1px solid #2a2e36;font-weight: {{p.fw}}"><span style="width:60px;padding-left:8px">{{p.a}}</span><span style="width:120px">{{p.b}}</span><span>{{p.c}}</span></div></sc-for>
+    </div>
+    <div class="xs mut">« ; » donne 3 colonnes sur 100 % des 200 premières lignes ; « , » en donne 1. (indice, pas une certitude)</div>
+    <label class="row sm" style="gap:6px"><span class="cb"></span>Retenir pour ce fichier</label>
+    <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn">Annuler</button><button class="btn pri">Ouvrir avec ;</button></div>
+  </div>
+  <div class="xs mut" style="text-align:center">Entrée = Ouvrir avec le séparateur proposé · Échap = annuler</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cw = [48, 90, 150, 100, 100, 150];
+    const hd = ['', 'order_id', 'customer', 'amount', 'status', 'amount'];
+    const data = [
+      ['2','A-1002','jon "JK" k','64.00','paid','',{b:2}],
+      ['3','A-1003','sofia.m','19.90','paid','cadeau'],
+      ['4','A-1004','li.wei','212.37','paid',''],
+      ['5','A-1005','nora.b','12.00',null,null],
+      ['6','A-1006','tomas.h','5.50','paid','retard'],
+      ['7','A-1007','amelie.r','37.20','paid','CRLF',{e:5}],
+      ['8','A-1008','jon.k','0.50','refund',''],
+      ['9','A-1009','"Paris"x','88.10','paid','',{b:2}],
+      ['10','A-1010','sofia.m','150.00','paid',''],
+      ['11','A-1011','li.wei','73.45','paid','2 colis'],
+      ['12','A-1012','nora.b','12.00','pending',''],
+      ['13','A-1013','tomas.h','9.90','paid','']
+    ];
+    const rows = [{ cells: hd.map((h, j) => ({ v: j === 5 ? h + '  ✕' : h, w: cw[j], cls: 'h ' + (j === 0 ? 'g' : '') + (j === 5 ? ' bad' : '') })) }];
+    data.forEach((r, i) => {
+      const o = r[6] || {};
+      rows.push({ cells: cw.map((w, j) => {
+        const v = r[j];
+        let cls = j === 0 ? 'g' : (i % 2 ? 'alt' : '');
+        if (j === 3) cls += ' n';
+        if (o.b === j) cls += ' bad';
+        if (v === null) return { v: '(vide)', w, cls: cls + ' hat' };
+        if (o.e === j) return { v: v + ' ↵ CRLF', w, cls: cls + ' bad' };
+        return { v, w, cls };
+      }) });
+    });
+    // 14 rows x 24 + header 32 - 24 = 344 <= 400 ; ticks scale to 400 px strip, file = 13 lines
+    const ticks = [[2, 0], [5, 0], [7, 0], [9, 0], [1, 1]].map(a => ({ y: Math.round((a[0] - 0.5) / 13 * 400), bg: a[0] === 5 ? '#e6e9ee' : '#ff9a9a' }));
+    const chips = [['Tout', 5, '#2a3a7a'], ['Guillemets', 2, '#232730'], ['Structure', 2, '#232730'], ['En-tête', 1, '#232730']].map(a => ({ t: a[0], n: a[1], bg: a[2] }));
+    const groups = [
+      { t: 'Guillemets', n: 2, items: [
+        { pos: '2:12', cls: 'Guillemet parasite', msg: 'Un champ non protégé contient un guillemet. RFC 4180 §2.5', off: 61 },
+        { pos: '9:3', cls: 'Texte après guillemet', msg: 'Un champ protégé se termine à son guillemet fermant. §2.6-2.7', off: 402 } ] },
+      { t: 'Structure', n: 2, items: [
+        { pos: '5:4', cls: 'Ligne irrégulière', msg: 'Ligne 5 : 3 champs trouvés, 5 attendus. §2.4', off: 118 },
+        { pos: '7:6', cls: 'Fins de ligne mélangées', msg: 'LF et CRLF dans le même fichier (LF 11 · CRLF 1). §2.1', off: 251 } ] },
+      { t: 'En-tête', n: 1, items: [
+        { pos: '1:5', cls: 'En-tête en double', msg: 'Nom d\'en-tête en double : « amount » (colonnes 3 et 5).', off: 41 } ] }
+    ];
+    const seps = [[',', 'virgule', ''], [';', 'point-virgule (proposé)', 'on'], ['TAB', 'tabulation', ''], ['|', 'barre', ''], ['…', 'autre', '']].map(a => ({ t: a[1], on: a[2] }));
+    const prev = [['id', 'nom', 'montant', 700], ['1', 'Amélie', '19,90', 400], ['2', 'Jon', '64,00', 400], ['3', 'Sofia', '5,50', 400]].map(a => ({ a: a[0], b: a[1], c: a[2], fw: a[3] }));
+    return { rows, ticks, chips, groups, seps, prev };
+  }
+}
+</script>
+</body>
+</html>

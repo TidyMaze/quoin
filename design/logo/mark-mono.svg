@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>quoin (mono)</title>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#000"/>
+  <path d="M290 270H500L395 640Z" fill="#fff"/>
+  <path d="M530 270H740L635 640Z" fill="#fff"/>
+  <rect x="600" y="690" width="140" height="140" fill="#fff"/>
+</svg>

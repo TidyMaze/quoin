@@ -1,0 +1,11 @@
+{
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "fields": 0,
+ "note": "zero bytes: valid, 0 rows",
+ "roundtrip": true,
+ "rows": 0,
+ "verdict": "ok"
+}

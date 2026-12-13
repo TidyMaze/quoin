@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>quoin · Comparer A / B</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0}
+.app{--bg:#14161a;--pn:#1a1d23;--rs:#232730;--alt:#171a1f;--hv:#2a2e36;--bd:#6b7686;--sub:#2a2e36;--fg:#e6e9ee;--mu:#aab1bd;--ds:#7b8290;--ac:#8fa8ff;--acb:#2a3a7a;--onac:#0d1226;--ok:#5fd4a0;--okb:#12382a;--wn:#f0c050;--wnb:#3d2f08;--er:#ff9a9a;--erb:#3a1d22;--inf:#8fa8ff;--infb:#1f2638;width:1280px;height:800px;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:13px/1.4 Inter,system-ui,sans-serif;overflow:hidden;position:relative}
+.app *{box-sizing:border-box}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.mu{color:var(--mu)}.xs{font-size:11px}.sm{font-size:12px}.b{font-weight:600}
+.tabs{height:32px;flex:none;display:flex;align-items:flex-end;gap:2px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.tab{height:30px;padding:0 12px;display:flex;align-items:center;gap:6px;color:var(--mu);border-radius:6px 6px 0 0}
+.tab.on{background:var(--bg);color:var(--fg);box-shadow:inset 0 2px 0 var(--ac)}
+.tool{height:36px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--pn);border-bottom:1px solid var(--sub)}
+.stat{height:24px;flex:none;display:flex;align-items:center;gap:12px;padding:0 10px;background:var(--pn);border-top:1px solid var(--sub);font-size:12px}
+.btn{height:28px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--rs);color:var(--fg);font:inherit;white-space:nowrap}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--onac);font-weight:600}
+.btn[disabled]{color:var(--ds);border-color:var(--sub);background:var(--pn)}
+.btn.fo,.fo{outline:2px solid var(--ac);outline-offset:1px}
+.chip{height:24px;padding:0 4px 0 8px;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--bd);border-radius:999px;background:var(--rs);font-size:12px;white-space:nowrap}
+.pill{height:20px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;border-radius:999px;font-size:12px;white-space:nowrap}
+.ok{color:var(--ok);background:var(--okb)}.wn{color:var(--wn);background:var(--wnb)}.er{color:var(--er);background:var(--erb)}.inf{color:var(--inf);background:var(--infb)}
+.field{height:28px;padding:0 8px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex}
+.cell{height:26px;padding:0 8px;display:flex;align-items:center;flex:none;border-right:1px solid var(--sub);border-bottom:1px solid var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd{background:var(--pn);color:var(--mu);font-weight:600;height:30px}
+.num{justify-content:flex-end;font-family:'IBM Plex Mono',monospace}
+.lbl{font-size:11px;letter-spacing:.06em;color:var(--mu);text-transform:uppercase}
+svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.app{--bg:#ffffff;--pn:#f6f7f9;--rs:#ffffff;--alt:#f6f7f9;--hv:#eceff3;--bd:#6b7280;--sub:#dfe2e8;--fg:#171a1f;--mu:#4a5361;--ds:#9aa1ad;--ac:#2f4fc4;--acb:#dbe3ff;--onac:#ffffff;--ok:#0f5132;--okb:#d8f3e3;--wn:#6b4a00;--wnb:#fff1c7;--er:#8a1c1c;--erb:#fde0e0;--inf:#2f4fc4;--infb:#dbe3ff}
+.chg{background:var(--wnb);color:var(--wn);text-decoration:underline dotted}
+</style>
+</helmet>
+<div class="app">
+  <div class="tabs">
+    <div class="tab">orders_2026-10.csv</div><div class="tab">orders_2026-11.csv</div><div class="tab on">Diff A / B</div>
+    <div style="flex:1"></div>
+    <span class="pill ok" style="margin-bottom:5px"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.6-5.5 6.8C4.8 13.3 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT</span>
+  </div>
+  <div class="tool">
+    <button class="btn">Enregistrer</button><button class="btn">Annuler</button><button class="btn">Rétablir</button>
+    <span style="width:1px;height:20px;background:var(--sub)"></span>
+    <button class="btn">SQL</button><button class="btn fo">Diff</button><button class="btn">Exporter</button>
+    <div style="flex:1"></div><span class="mu sm">Cmd-K palette</span>
+  </div>
+  <div style="flex:none;padding:10px 12px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--sub);background:var(--pn)">
+    <div style="display:flex;align-items:center;gap:8px;height:28px">
+      <span class="b" style="width:16px">A</span><span class="field" style="width:260px;justify-content:space-between">orders_2026-10.csv <span>▾</span></span><span class="mu sm">2 917 346 lignes</span>
+      <span class="mu" style="margin:0 6px">&harr;</span>
+      <span class="b" style="width:16px">B</span><span class="field" style="width:260px;justify-content:space-between">orders_2026-11.csv <span>▾</span></span><span class="mu sm">2 917 347 lignes</span>
+      <button class="btn">Inverser A/B</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;height:28px">
+      <span class="lbl" style="width:56px">Clé</span><span class="field mono" style="width:130px;justify-content:space-between">id <span>▾</span></span><button class="btn" style="height:24px">+ colonne</button>
+      <span class="pill ok"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8"/></svg>A : clé unique</span>
+      <span class="pill wn"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg>B : 12 doublons (ex. 2918351 ×2)</span><u class="sm">Afficher</u>
+      <span class="lbl" style="margin-left:6px">Doublons</span><span class="field" style="width:170px;justify-content:space-between">Garder la première <span>▾</span></span>
+    </div>
+    <div style="display:flex;align-items:flex-start;gap:4px;min-height:36px">
+      <span class="lbl" style="width:70px;padding-top:2px">Jointure</span>
+      <sc-for list="{{joins}}" as="j" hint-placeholder-count="6"><label style="width:{{j.w}}px;display:flex;gap:6px;align-items:flex-start"><input type="radio" name="jt" {{j.chk}} style="margin:2px 0 0"><span><span class="b">{{j.n}}</span><br><span class="xs mu">{{j.d}}</span></span></label></sc-for>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;height:28px">
+      <button class="btn pri">Comparer</button><span class="sm mu">Prêt : clé id, doublons de B résolus (Garder la première). Sans choix, Comparer reste désactivé.</span>
+      <div style="flex:1"></div><button class="btn">Exporter le diff ▾ Ctrl+E</button>
+    </div>
+  </div>
+  <div style="height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--sub)">
+    <sc-for list="{{chips}}" as="c" hint-placeholder-count="4"><button class="btn" aria-pressed="true" style="height:26px;{{c.sty}}"><span class="b mono">{{c.m}}</span> {{c.n}}</button></sc-for>
+    <label style="display:flex;gap:6px;align-items:center;margin-left:8px"><input type="checkbox"> masquer les identiques <span class="xs mu mono">h</span></label>
+    <div style="flex:1"></div><span class="sm mu">]  /  [ : différence suivante / précédente</span>
+  </div>
+  <div style="flex:1;min-height:0;overflow:hidden">
+    <div class="row"><sc-for list="{{head}}" as="h" hint-placeholder-count="7"><div class="cell hd" style="width:{{h.w}}px;{{h.sty}}">{{h.n}}</div></sc-for></div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="14"><div class="row" style="{{r.sty}}"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="7"><div class="cell {{c.cls}}" style="width:{{c.w}}px;{{c.sty}}">{{c.v}}</div></sc-for></div></sc-for>
+  </div>
+  <div style="height:56px;flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;border-top:1px solid var(--bd);background:var(--pn)">
+    <span class="sm">Cellule : <b>amount</b> (id 2918351)</span><span class="mono chg" style="padding:2px 8px;border-radius:4px">A 64.00 → B 69.00</span>
+    <span class="lbl" style="margin-left:8px">Appliquer à</span>
+    <label style="display:flex;gap:4px"><input type="radio" name="ap"> A</label><label style="display:flex;gap:4px"><input type="radio" name="ap" checked> B (plus récent)</label>
+    <div style="flex:1"></div>
+    <button class="btn">Prendre A <span class="mono xs mu">a</span></button><button class="btn fo">Prendre B <span class="mono xs mu">b</span></button>
+    <button class="btn">Ligne A <span class="mono xs mu">Maj+a</span></button><button class="btn">Ligne B <span class="mono xs mu">Maj+b</span></button>
+  </div>
+  <div class="stat"><span class="pill ok"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4.2c0 3.2-2.3 5.6-5.5 6.8C4.8 13.3 2.5 10.9 2.5 7.7V3.5z"/><path d="M5.5 8l2 2 3-3.5"/></svg>STRICT A et B valides</span><span class="mu">Les fichiers restent intacts jusqu'à Enregistrer.</span><div style="flex:1"></div><span class="mu">Ctrl+Z annule une prise</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const W = [44, 130, 170, 120, 230, 220, 330];
+    const names = ['', 'id', 'user', 'country', 'amount', 'status', 'note'];
+    const head = names.map((n, i) => ({ n: n || 'Δ', w: W[i], sty: i === 4 ? 'justify-content:flex-end' : '' }));
+    // kind: m modified, a added, d deleted, e equal ; cells = [id,user,country,amount,status,note] ; ch = indexes changed
+    const D = [
+      ['m',['2918351','sofia.m','ES','64.00 → 69.00','paid',''],[3]],
+      ['m',['2918353','li.wei','DE','5.50','pending → paid',''],[4]],
+      ['m',['2918360','nora.b','IT','88.10','paid','code promo → code promo ÉTÉ'],[5]],
+      ['m',['2918371','tomas.h','FR','150.00 → 135.00','refund → paid',''],[3,4]],
+      ['a',['2918402','amelie.r','FR','19.90','paid','nouvelle commande'],[]],
+      ['a',['2918403','jon.k','BE','212.37','paid',''],[]],
+      ['a',['2918404','ines.d','FR','37.20','pending',''],[]],
+      ['d',['2918299','li.wei','BE','150.00','pending','annulée'],[]],
+      ['d',['2918305','nora.b','IT','73.45','paid',''],[]],
+      ['e',['2918344','amelie.r','FR','19.90','paid',''],[]],
+      ['e',['2918345','jon.k','DE','128.40','paid',''],[]],
+      ['e',['2918346','sofia.m','ES','64.00','refund',''],[]],
+      ['e',['2918347','li.wei','FR','9 840.00','paid','retard livraison'],[]]
+    ];
+    const mk = { m:'~', a:'+', d:'−', e:'=' };
+    const rows = D.map((r, ri) => {
+      const k = r[0];
+      const sel = ri === 0;
+      const tint = k === 'a' ? 'background:var(--okb);box-shadow:inset 3px 0 0 var(--ok);' : k === 'd' ? 'background:var(--erb);box-shadow:inset 3px 0 0 var(--er);' : '';
+      const fgc = k === 'a' ? 'color:var(--ok);' : k === 'd' ? 'color:var(--er);' : k === 'm' ? 'color:var(--wn);' : 'color:var(--mu);';
+      const cells = [{ v: mk[k], w: W[0], cls: 'mono b', sty: fgc + 'justify-content:center;font-size:15px' }];
+      r[1].forEach((x, j) => {
+        const isCh = r[2].indexOf(j) >= 0;
+        cells.push({ v: x, w: W[j + 1], cls: (j === 3 ? 'num' : '') + (isCh ? ' chg' : ''), sty: (k === 'd' ? 'text-decoration:line-through;' : '') + (k === 'a' ? 'font-weight:600;' : '') + (sel && j === 3 ? 'outline:2px solid var(--ac);outline-offset:-2px;' : '') });
+      });
+      return { cells, sty: tint };
+    });
+    const chips = [
+      { m:'~', n:'4 modifiées', sty:'color:var(--wn);background:var(--wnb)' },
+      { m:'+', n:'3 ajoutées', sty:'color:var(--ok);background:var(--okb)' },
+      { m:'−', n:'2 supprimées', sty:'color:var(--er);background:var(--erb)' },
+      { m:'=', n:'7 identiques', sty:'' }
+    ];
+    const joins = [
+      { n:'Complète', d:'tout A et B (diff)', w:170, chk:'checked' },
+      { n:'Interne', d:'lignes dans A et B', w:160, chk:'' },
+      { n:'Gauche', d:'tout A, B si présent', w:170, chk:'' },
+      { n:'Droite', d:'tout B, A si présent', w:170, chk:'' },
+      { n:'A sans B', d:'lignes seulement en A', w:190, chk:'' },
+      { n:'B sans A', d:'lignes seulement en B', w:190, chk:'' }
+    ];
+    return { head, rows, chips, joins };
+  }
+}
+</script>
+</body>
+</html>

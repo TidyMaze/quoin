@@ -1,0 +1,12 @@
+{
+ "byte": 8,
+ "class": "mixed_line_endings",
+ "col": 4,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "line": 2,
+ "note": "strict: first terminator CRLF, LF at 2:4 is inconsistent",
+ "verdict": "error"
+}

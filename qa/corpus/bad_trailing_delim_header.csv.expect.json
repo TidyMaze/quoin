@@ -1,0 +1,12 @@
+{
+ "byte": 4,
+ "class": "empty_header",
+ "col": 5,
+ "dialect": {
+  "delimiter": ",",
+  "encoding": "utf-8"
+ },
+ "line": 1,
+ "note": "header with trailing delimiter has an empty 3rd name",
+ "verdict": "error"
+}
