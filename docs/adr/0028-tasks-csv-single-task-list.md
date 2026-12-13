@@ -10,7 +10,7 @@ Tasks were handed out by messages, with no single place to see order, status and
 
 ## Decision
 
-TASKS.csv at the repo root is the only task list. One row per task: id, agent, order, task, status (todo/doing/done/blocked), depends_on, note; RFC 4180, CRLF. Each agent edits only its own rows (status, note) and adds rows for itself with the next free id; new work from the lead or another agent arrives as a row; messages stay for reports and questions. The file must stay valid under `csvedit validate TASKS.csv`.
+TASKS.csv at the repo root is the only task list. One row per task: id, agent, order, task, status (todo/doing/done/blocked), depends_on, note; RFC 4180, CRLF. Each agent edits only its own rows (status, note) and adds rows for itself with the next free id; new work from the lead or another agent arrives as a row; messages stay for reports and questions. The file is edited only with `qa/task.py <id> <status> [note]` (or `qa/task.py add ...`), which re-reads the file, writes atomically and validates; it must stay valid under `csvedit validate TASKS.csv`.
 
 ## Consequences
 
