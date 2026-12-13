@@ -830,6 +830,7 @@ impl eframe::App for App {
                 raw.events.push(egui::Event::PointerMoved(egui::pos2(x, y)));
                 raw.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, dy), phase: egui::TouchPhase::Move, source: egui::MouseWheelSource::Wheel, modifiers: egui::Modifiers::NONE });
             } }
+            "sleep" => { if let Ok(ms) = arg.parse::<u64>() { std::thread::sleep(std::time::Duration::from_millis(ms)); _ctx.request_repaint() } }
             "panel" => { self.registry.open(arg); }
             #[cfg(feature = "ai")]
             "aipanel" => { if let Some((_, open)) = self.ai.as_mut() { *open = true } }

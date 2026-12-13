@@ -226,3 +226,12 @@ fn background_preview_and_apply_jobs_on_a_shared_table() {
     assert_eq!(aj.wait().unwrap().unwrap(), 3);
     assert_eq!(table.read().unwrap().get(1, 1), "ana@new.com");
 }
+
+#[test]
+fn apply_label_never_says_5000_when_the_run_replaces_everything() {
+    // a truncated list with nothing excluded: Apply replaces the whole scope, the count shown is only a floor
+    assert_eq!(apply_label_key(true, true), "replace.apply_all");
+    assert_eq!(apply_label_key(false, true), "replace.apply");
+    assert_eq!(apply_label_key(false, false), "replace.apply");
+    assert_eq!(apply_label_key(true, false), "replace.apply", "an exclusion in a truncated list is refused elsewhere; the plain label stays");
+}

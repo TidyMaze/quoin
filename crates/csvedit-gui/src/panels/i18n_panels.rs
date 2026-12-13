@@ -25,6 +25,7 @@ pub fn tp(key: &str) -> &str {
         "replace.warn.quote" => "(i) sera entouré de guillemets",
         "replace.warn.empty" => "vide la cellule",
         "replace.cancel" => "Fermer l'aperçu",
+        "replace.apply_all" => "Appliquer à toute la portée (au moins {n} changements)",
         "replace.apply" => "Appliquer {n} changements",
         "replace.done" => "{n} cellules remplacées (un seul pas d'annulation).",
         "replace.cancelled" => "Annulé : ce qui était déjà remplacé reste, en un seul pas d'annulation.",

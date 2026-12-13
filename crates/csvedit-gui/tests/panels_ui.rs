@@ -18,7 +18,7 @@ fn doc(tag: &str) -> Doc {
 fn shot(name: &str, size: egui::Vec2, mut panel: Box<dyn Panel>, mut d: Doc, steps: usize) {
     let pal = Palette::of(Theme::Dark);
     let mut h = egui_kittest::Harness::builder().with_size(size).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
-    for _ in 0..steps { h.run(); std::thread::sleep(std::time::Duration::from_millis(15)) }
+    for _ in 0..steps { h.run_steps(4); std::thread::sleep(std::time::Duration::from_millis(15)) }
     h.snapshot(name);
 }
 

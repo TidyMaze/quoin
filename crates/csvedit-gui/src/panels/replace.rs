@@ -171,6 +171,9 @@ pub fn spawn_apply(table: Arc<RwLock<Table>>, mut st: ReplaceState) -> Job<Resul
     Job::spawn(move |cancel, _| { let mut g = table.write().map_err(|_| "table lock poisoned".to_string())?; st.apply(&mut g, cancel) })
 }
 
+/// Which wording the Apply button takes: with a truncated list and no exclusion the run replaces the whole scope, so the listed count is only a floor.
+pub fn apply_label_key(truncated: bool, nothing_excluded: bool) -> &'static str { if truncated && nothing_excluded { "replace.apply_all" } else { "replace.apply" } }
+
 // ---------- the panel ----------
 use super::{Panel, PanelEvent};
 use crate::panels::i18n_panels::tf;
@@ -274,6 +277,16 @@ impl Panel for ReplacePanel {
             let mut b = ui.add_enabled(can, egui::Button::new(tp("replace.preview")));
             if let Some(r) = &block { b = b.on_disabled_hover_text(r.as_str()) }
             if b.clicked() { self.start_preview(doc) }
+            if self.st.has_preview() && self.pv.is_none() {
+                // Apply sits next to Preview, never below a long list
+                let reason = block.clone().or_else(|| self.st.block_reason(&doc.table()));
+                let nothing_excluded = self.st.included_count() == self.st.entries().len();
+                let label = tf(apply_label_key(self.st.truncated(), nothing_excluded), &[("n", self.st.included_count().to_string())]);
+                let mut b = ui.add_enabled(reason.is_none() && self.ap.is_none() && self.st.included_count() > 0, egui::Button::new(label));
+                if let Some(r) = &reason { b = b.on_disabled_hover_text(r.as_str()) }
+                if b.clicked() { let params = self.st.params.clone(); let st = std::mem::replace(&mut self.st, ReplaceState::new(params)); self.ap = Some(spawn_apply(doc.table_arc(), st)) }
+                if ui.button(tp("replace.cancel")).clicked() { self.st.clear_preview() }
+            }
             if self.pv.is_some() || self.ap.is_some() {
                 ui.spinner();
                 let pct = self.ap.as_ref().or(None).map_or(0.0, |j| j.pct());
@@ -305,14 +318,6 @@ impl Panel for ReplacePanel {
             }
         });
         if let Some(i) = toggle { self.st.toggle(i) }
-        ui.horizontal(|ui| {
-            if ui.button(tp("replace.cancel")).clicked() { self.st.clear_preview() }
-            let reason = block.clone().or_else(|| self.st.block_reason(&doc.table()));
-            let label = tf("replace.apply", &[("n", self.st.included_count().to_string())]);
-            let mut b = ui.add_enabled(reason.is_none() && self.ap.is_none() && self.st.included_count() > 0, egui::Button::new(label));
-            if let Some(r) = &reason { b = b.on_disabled_hover_text(r.as_str()) }
-            if b.clicked() { let params = self.st.params.clone(); let st = std::mem::replace(&mut self.st, ReplaceState::new(params)); self.ap = Some(spawn_apply(doc.table_arc(), st)) }
-        });
         ev
     }
 }
