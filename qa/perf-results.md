@@ -161,3 +161,15 @@ gui 21:10Z LOADED (load1 ~29, 1 run): sidecar unique key ["id"] on 10gb.csv (142
 | diff of the file against itself | 0.000 s | refused: above the 2 000 000-row in-memory limit, message names DuckDB |
 Not measured: unique-key declare (gui measured it: 64 s), group-by / pivot / SQL diff / Parquet (feature sql, not built by gui2). Single run each: repeat alone before relying on a number.
 - 21:29 query (load ~4-5): SQL over an EDITED 10gb.csv (4 edits, 2 deletes, 1 insert, overlay view): count + filter 21 s, peak RSS 110 MB; row_number() ordering verified on all 142.46 M rows (0 mismatches vs id).
+
+## 2026-12-13T21:48Z gui2 'sql paths on 200mb.csv (2 920 000 rows), system DuckDB 2.0.1' LOADED load1=12.9 (end 12.6), 1 run, release, tests/panels_sql_big.rs (ignored): max RSS 1196 MB (includes the file-backed mmap pages of two 200 MB tables), peak memory footprint 700 MB
+| operation | time | note |
+|---|---|---|
+| group-by preview (12 groups, count + median) | 0.24 s | |
+| pivot preview, 2 values, totals, 12 columns | 0.99 s | |
+| pivot to CSV | 1.22 s | |
+| Parquet of a 1 000 000-row selection (3 columns) | 0.83 s | through a temp CSV, removed |
+| Parquet of the whole file | 0.71 s | 40 MB |
+| SQL diff of the file with itself (key id) | 1.71 s | header only, no differences |
+| SQL inner join of the file with itself (key id) | 5.37 s | 384 MB CSV written |
+Not measured: the same on 10gb.csv. RSS is above 1 GB only through the two mapped files (footprint 700 MB); repeat alone before relying on it.
