@@ -245,7 +245,8 @@ impl Panel for DiffPanel {
             ui.label(tp("diff.second"));
             ui.label(RichText::new(self.second.as_ref().map_or(tp("diff.none").to_string(), |(p, _)| p.display().to_string())).monospace());
             if ui.add_enabled(self.opening.is_none(), egui::Button::new(tp("diff.pick"))).clicked() {
-                if let Some(path) = rfd::FileDialog::new().pick_file() {
+                // CSVEDIT_PICK_FILE: test / screenshot hook that stands in for the native picker (scripted runs cannot click it)
+                if let Some(path) = std::env::var_os("CSVEDIT_PICK_FILE").map(std::path::PathBuf::from).or_else(|| rfd::FileDialog::new().pick_file()) {
                     self.opening = Some(Job::spawn(move |_, _| {
                         let mut t = Table::open_lazy(&path, &csvedit_core::OpenOptions { sniff: true, ..Default::default() }).map_err(|e| e.to_string())?;
                         t.wait_indexed();

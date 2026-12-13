@@ -125,3 +125,4 @@
 23:17 gui T03 stats summary+histogram side by side (gui2 layout), owner screenshot taken; screenshot-only, no new test by me
 23:18 gui theme: inactive widget outline 3:1 test panels_contrast red then green (visuals inactive.bg_stroke = border)
 23:21 gui histogram 200mb: measured, no app bug (stats 0.37 s + hist 0.07 s); 35 s was the script's blocking sleep; bench test two_hundred_mb_histogram_vs_scan added
+23:27 gui T05 click-through on 200mb: screenshot only; CSVEDIT_PICK_FILE hook in diff.rs untested by an automated test
