@@ -396,11 +396,11 @@ impl App {
                 if ui.button(t("m.theme")).clicked() { act = Some(Action::ToggleTheme); ui.close() }
                 if ui.button(t("m.errpanel")).clicked() { act = Some(Action::ToggleErrors); ui.close() }
                 let mut vim = self.res.vim_enabled();
-                if ui.checkbox(&mut vim, t("m.vim")).changed() { self.res.set_vim(vim) }
+                if crate::theme::check(ui, &mut vim, t("m.vim")).changed() { self.res.set_vim(vim) }
                 if let Some(d) = self.ws.cur() { if ui.button(t("m.showcols")).clicked() { d.show_all_cols(); ui.close() } if ui.button(t("m.unfreeze")).clicked() { d.set_frozen(0); ui.close() } }
             });
             #[cfg(feature = "control")]
-            if self.control.is_some() { if let Some(d) = self.ws.cur() { ui.checkbox(&mut d.agent_write, t("agent.allow_write")); } }
+            if self.control.is_some() { if let Some(d) = self.ws.cur() { crate::theme::check(ui, &mut d.agent_write, t("agent.allow_write")); } }
             for id in self.registry.ids() { let title = self.registry.title(id).unwrap_or_default(); if ui.selectable_label(self.registry.is_open(id), title).clicked() { self.registry.toggle(id); } }
             #[cfg(feature = "sql")]
             if ui.selectable_label(self.sql.1, format!("{}  SQL", ph::DATABASE)).clicked() { self.sql.1 = !self.sql.1 }
@@ -444,7 +444,7 @@ impl App {
             if focus { r.request_focus(); self.bar = Some((kind, false)) }
             if r.lost_focus() && ctx.input(|i| i.key_pressed(Key::Enter)) { run = true; r.request_focus() }
             if r.has_focus() && ctx.input(|i| i.key_pressed(Key::Escape)) { close = true }
-            if kind == Bar::Filter { ui.checkbox(&mut self.bar_col_scope, "current column only"); }
+            if kind == Bar::Filter { crate::theme::check(ui, &mut self.bar_col_scope, "current column only"); }
             if ui.button(if kind == Bar::Find { t("f.next") } else { t("f.apply") }).clicked() { run = true }
             if kind == Bar::Find && ui.button(t("f.prev")).clicked() { next = true }
             if kind == Bar::Filter && ui.button(t("f.clear")).clicked() { if let Some(d) = self.ws.cur() { d.clear_filter() } }
@@ -967,16 +967,4 @@ impl eframe::App for App {
     }
 }
 
-fn install_fonts(ctx: &egui::Context) {
-    let mut fonts = egui::FontDefinitions::default();
-    let cands = ["/System/Library/Fonts/Supplemental/Arial Unicode.ttf", "/Library/Fonts/Arial Unicode.ttf", "/System/Library/Fonts/STHeiti Medium.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/PingFang.ttc"];
-    for (n, p) in cands.iter().enumerate() {
-        if let Ok(b) = std::fs::read(p) {
-            let name = format!("fallback{n}");
-            fonts.font_data.insert(name.clone(), std::sync::Arc::new(egui::FontData::from_owned(b)));
-            for f in [egui::FontFamily::Monospace, egui::FontFamily::Proportional] { fonts.families.get_mut(&f).unwrap().push(name.clone()) }
-        }
-    }
-    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
-    ctx.set_fonts(fonts);
-}
+fn install_fonts(ctx: &egui::Context) { ctx.set_fonts(crate::fonts::definitions(true)) }

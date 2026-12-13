@@ -238,7 +238,7 @@ impl Panel for DiffPanel {
             match r { Ok(res) => { self.view = Some(DiffView::new(res)); self.err = None; self.stale = false } Err(DiffError::Cancelled) => {} Err(e) => self.err = Some(e.to_string()) }
         }
         if let Some(r) = self.sql_job.as_mut().and_then(|j| j.try_take()) { self.sql_job = None; match r { Ok(f) => ev.push(PanelEvent::OpenFile(f)), Err(e) => self.err = Some(e) } }
-        if self.view.is_some() && self.version.is_some_and(|v| v != doc.version) { self.stale = true }
+        if self.view.is_some() && self.version.is_some_and(|v| v != doc.data_version) { self.stale = true }
         ui.horizontal(|ui| {
             ui.label(tp("diff.second"));
             ui.label(RichText::new(self.second.as_ref().map_or(tp("diff.none").to_string(), |(p, _)| p.display().to_string())).monospace());
@@ -266,7 +266,7 @@ impl Panel for DiffPanel {
             let ok = !keys.is_empty() && self.run.is_none() && !doc.is_read_only();
             if ui.add_enabled(ok, egui::Button::new(tp("diff.run"))).clicked() {
                 let (a, b2, k) = (doc.table_arc(), b.clone(), keys.clone());
-                self.version = Some(doc.version);
+                self.version = Some(doc.data_version);
                 self.view = None;
                 self.run = Some(Job::spawn(move |cancel, prog| { let g = a.read().map_err(|_| DiffError::Cancelled)?; diff_tables(&g, &b2, &k, &DiffOpts::default(), cancel, &mut |d, n| prog.set(d, n)) }));
             }

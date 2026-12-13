@@ -162,9 +162,11 @@ pub enum Command {
     CompleteCell { tab: TabId, column: String, #[serde(default)] prefix: String, #[serde(default)] limit: usize },
     /// SQL completion (tables, columns, functions, keywords) at a cursor offset; feature `sql`.
     CompleteSql { sql: String, #[serde(default)] cursor: Option<usize>, #[serde(default)] limit: usize },
-    /// The GUI's app settings (theme, vim mode, key bindings). Attached mode only: the GUI owns them.
+    /// The GUI's app settings (theme, key bindings). Attached mode only: the GUI owns them.
     GetSettings,
-    SetSettings { #[serde(default)] theme: Option<String>, #[serde(default)] vim: Option<bool>, #[serde(default)] keys: Option<std::collections::BTreeMap<String, String>> },
+    SetSettings { #[serde(default)] theme: Option<String>, #[serde(default)] keys: Option<std::collections::BTreeMap<String, String>>,
+        /// The Vim keys setting was removed: any `vim` field is rejected with "unknown setting" so an old client fails clearly.
+        #[serde(rename = "vim", default, deserialize_with = "removed_vim", skip_serializing)] vim_removed: () },
     /// DuckDB (feature `sql`): run a SELECT and write the result to a file (csv, tsv, json, jsonl, markdown, xlsx, parquet).
     ExportQuery { sql: String, path: String, format: ExportFormat, #[serde(default)] overwrite: bool },
 }
@@ -263,7 +265,7 @@ pub struct CompletionItem { pub label: String, pub insert: String, pub kind: Str
 pub struct CompletionPage { pub items: Vec<CompletionItem>, /// Byte range of the text an accepted item replaces (SQL).
     pub replace: Option<(usize, usize)>, pub note: Option<String> }
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SettingsPage { pub theme: String, pub vim: bool, pub keys: std::collections::BTreeMap<String, String>, /// Every bindable action name.
+pub struct SettingsPage { pub theme: String, pub keys: std::collections::BTreeMap<String, String>, /// Every bindable action name.
     pub actions: Vec<String> }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TypeErrorPage { pub tab: TabId, pub column: String, pub expected: String, pub total: usize, pub items: Vec<TypeErrorItem> }
@@ -406,3 +408,7 @@ impl std::fmt::Display for ControlError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{}: {}", self.code(), self.message()) }
 }
 impl std::error::Error for ControlError {}
+
+fn removed_vim<'de, D: serde::Deserializer<'de>>(_: D) -> Result<(), D::Error> {
+    Err(serde::de::Error::custom("unknown setting `vim`: the Vim keys feature was removed (settings are `theme` and `keys`)"))
+}

@@ -404,14 +404,14 @@ impl Panel for GroupByPanel {
         let Some(doc) = doc else { ui.label(RichText::new(tp("panel.no_file")).color(p.dim)); return vec![] };
         if self.job.is_some() || self.b.as_ref().is_some_and(|b| b.debounce.pending()) { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)) }
         let names = doc.table().header_names();
-        if self.built_for != names || self.version.is_some_and(|v| v != doc.version) {
+        if self.built_for != names || self.version.is_some_and(|v| v != doc.data_version) {
             let stem = doc.path().and_then(|x| x.file_stem()).map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "t".into());
             let stats = doc.table().column_stats_limit(20_000).0;
             self.excluded = stats.iter().map(|s| s.type_errors).sum();
             let types: Vec<(String, ColType)> = stats.into_iter().map(|s| (s.name, s.ty)).collect();
             if self.built_for != names { self.b = Some(Builder::new(&stem, types)); self.pivot_rows.clear(); } else if let Some(b) = self.b.as_mut() { b.debounce.changed(self.now0.elapsed().as_millis() as u64) }
             self.built_for = names.clone();
-            self.version = Some(doc.version);
+            self.version = Some(doc.data_version);
         }
         let mut ev = vec![];
         if let Some(r) = self.pv_job.as_mut().and_then(|j| j.try_take()) { self.pv_job = None; self.preview = Some(r) }

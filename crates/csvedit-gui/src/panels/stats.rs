@@ -210,20 +210,48 @@ const BINS: usize = 40;
 const HIST_ROWS: usize = 200_000;
 
 pub struct StatsPanel {
-    mgr: StatsManager, col: Option<usize>, version: Option<u64>, hist: Option<(usize, Result<Histogram, String>)>, hist_job: Option<(usize, Job<Result<Histogram, String>>)>,
+    mgr: StatsManager, col: Option<usize>, version: Option<u64>, hist: Option<(usize, Result<Histogram, String>)>, hist_job: Option<(usize, Job<Result<Histogram, String>>)>, partial: PartialTracker,
     show_table: bool, specs: std::collections::BTreeMap<usize, TypeSpec>,
 }
 impl Default for StatsPanel { fn default() -> Self { StatsPanel::new() } }
 impl StatsPanel {
-    pub fn new() -> StatsPanel { StatsPanel { mgr: StatsManager::new(), col: None, version: None, hist: None, hist_job: None, show_table: false, specs: Default::default() } }
+    pub fn new() -> StatsPanel { StatsPanel { mgr: StatsManager::new(), col: None, version: None, hist: None, hist_job: None, partial: PartialTracker::default(), show_table: false, specs: Default::default() } }
     pub fn manager(&self) -> &StatsManager { &self.mgr }
+    /// Start a scan and remember whether the file was still being indexed (then the numbers are partial until the index ends).
+    fn start(&mut self, doc: &Doc, col: usize) {
+        let t = doc.table();
+        self.partial.note_start(col, t.nrows().saturating_sub(t.header_rows()), doc.is_indexing());
+        drop(t);
+        self.mgr.request(doc.table_arc(), col, self.specs.get(&col).cloned());
+    }
     /// The owner's type for a column (from the typing panel), used by the next scan.
     pub fn set_spec(&mut self, col: usize, spec: Option<TypeSpec>) { match spec { Some(s) => { self.specs.insert(col, s); } None => { self.specs.remove(&col); } } self.mgr.mark_stale(col) }
+}
+/// Columns whose scan started while the file was still being indexed: their numbers cover only the rows indexed then.
+#[derive(Default)]
+pub struct PartialTracker { cols: std::collections::HashMap<usize, usize> }
+impl PartialTracker {
+    pub fn note_start(&mut self, col: usize, rows: usize, indexing: bool) { if indexing { self.cols.insert(col, rows); } else { self.cols.remove(&col); } }
+    /// Data rows the column's numbers cover, when they are partial.
+    pub fn rows_covered(&self, col: usize) -> Option<usize> { self.cols.get(&col).copied() }
+    /// True once, when indexing has ended on a partial column: the caller rescans it in full.
+    pub fn due_refresh(&mut self, col: usize, indexing: bool) -> bool { !indexing && self.cols.remove(&col).is_some() }
+}
+/// "Partiel : calculé sur 313 969 lignes, indexation en cours : 4 %"
+pub fn partial_label(rows: usize, index_pct: f32) -> String {
+    let s = rows.to_string();
+    let mut spaced = String::new();
+    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { spaced.push(' ') } spaced.push(c) }
+    format!("Partiel : calculé sur {spaced} lignes, indexation en cours : {:.0} %", (index_pct * 100.0).floor())
 }
 fn progress_bar(ui: &mut egui::Ui, p: &Palette, pct: f32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width().min(260.0), 8.0), egui::Sense::hover());
     ui.painter().rect_filled(rect, 2.0, p.bg_raised);
     ui.painter().rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(rect.width() * pct.clamp(0.0, 1.0), rect.height())), 2.0, p.accent);
+}
+impl StatsPanel {
+    /// The run state of a column (tests, status line).
+    pub fn phase_of(&self, col: usize) -> Phase { self.mgr.phase(col) }
 }
 impl Panel for StatsPanel {
     fn id(&self) -> &'static str { "stats" }
@@ -235,20 +263,26 @@ impl Panel for StatsPanel {
         self.mgr.poll();
         if let Some((c, r)) = self.hist_job.as_mut().and_then(|(c, j)| j.try_take().map(|r| (*c, r))) { self.hist_job = None; self.hist = Some((c, r)) }
         if self.busy() { ui.ctx().request_repaint_after(std::time::Duration::from_millis(80)) }
-        if self.version.is_some_and(|v| v != doc.version) { self.mgr.mark_all_stale(); self.hist = None }
-        self.version = Some(doc.version);
+        if self.version.is_some_and(|v| v != doc.data_version) { self.mgr.mark_all_stale(); self.hist = None }
+        self.version = Some(doc.data_version);
         let col = doc.tcol(doc.cursor().1);
         if col == usize::MAX { return vec![] }
         self.col = Some(col);
         let name = doc.table().header_names().get(col).cloned().unwrap_or_default();
         ui.heading(tf("stats.column", &[("name", name.clone())]));
         let phase = self.mgr.phase(col);
-        if matches!(phase, Phase::Idle) { self.mgr.request(doc.table_arc(), col, self.specs.get(&col).cloned()) }
+        if matches!(phase, Phase::Idle) { self.start(doc, col) }
+        else if phase != Phase::Running && self.partial.rows_covered(col).is_some() && self.partial.due_refresh(col, doc.is_indexing()) { self.hist = None; self.start(doc, col) }
+        let phase = self.mgr.phase(col);
+        if let (Some(r), true) = (self.partial.rows_covered(col), doc.is_indexing()) {
+            let ip = doc.index_progress();
+            ui.colored_label(p.warn, partial_label(r, if ip.bytes_total > 0 { ip.bytes_done as f32 / ip.bytes_total as f32 } else { 0.0 }));
+        }
         ui.horizontal(|ui| {
             match phase {
                 Phase::Running => { ui.spinner(); ui.label(tp("stats.running")); if ui.button(tp("job.cancel")).clicked() { self.mgr.cancel(col) } }
-                Phase::Cancelled => { ui.colored_label(p.warn, tp("stats.partial")); if ui.button(tp("stats.resume")).clicked() { self.mgr.request(doc.table_arc(), col, self.specs.get(&col).cloned()) } }
-                Phase::Stale => { ui.colored_label(p.warn, tp("stats.stale")); if ui.button(tp("stats.recompute")).clicked() { self.mgr.request(doc.table_arc(), col, self.specs.get(&col).cloned()) } }
+                Phase::Cancelled => { ui.colored_label(p.warn, tp("stats.partial")); if ui.button(tp("stats.resume")).clicked() { self.start(doc, col) } }
+                Phase::Stale => { ui.colored_label(p.warn, tp("stats.stale")); if ui.button(tp("stats.recompute")).clicked() { self.start(doc, col) } }
                 Phase::Failed => { ui.colored_label(p.error, self.mgr.error(col).unwrap_or("?")); }
                 Phase::Done | Phase::Idle => {}
             }

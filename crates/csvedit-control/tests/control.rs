@@ -838,7 +838,7 @@ fn cell_completion_ranks_by_frequency_and_stays_closed_on_mostly_distinct_column
 #[test]
 fn app_settings_belong_to_the_gui_and_headless_says_so() {
     let mut f = fx(true);
-    for c in [Command::GetSettings, Command::SetSettings { theme: Some("light".into()), vim: None, keys: None }] {
+    for c in [Command::GetSettings, serde_json::from_str::<Command>(r#"{"cmd":"set_settings","theme":"light"}"#).unwrap()] {
         assert!(matches!(f.run(c.clone()).unwrap_err(), ControlError::Unsupported { .. }), "{c:?}");
     }
 }
@@ -966,4 +966,13 @@ fn a_big_file_is_editable_right_after_save_as() {
     let Reply::Proposal(pr) = f.run(Command::ProposeEdits { tab: t.clone(), edits: vec![sc(&t, 5, "name", "X")] }).expect("editable after save_as") else { panic!() };
     f.run(Command::ApplyEdits { tab: t.clone(), approval_id: pr.approval_id }).unwrap();
     assert_eq!(f.range(&t, 5, 1).rows[0].cells[1], "X");
+}
+
+#[test]
+fn the_removed_vim_setting_fails_with_a_clear_unknown_setting_error() {
+    let e = serde_json::from_str::<Command>(r#"{"cmd":"set_settings","vim":true}"#).unwrap_err().to_string();
+    assert!(e.contains("unknown setting") && e.contains("vim"), "{e}");
+    assert!(serde_json::from_str::<Command>(r#"{"cmd":"set_settings","theme":"light"}"#).is_ok());
+    let page = serde_json::to_value(SettingsPage { theme: "dark".into(), keys: Default::default(), actions: vec![] }).unwrap();
+    assert!(page.get("vim").is_none(), "{page}");
 }

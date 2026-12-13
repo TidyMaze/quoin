@@ -24,3 +24,4 @@ Format: `date time | who | what | where`.
 2026-12-13T21:47Z | docs | Owner: TASKS.csv single task list (ADR 0028); docs row T14 noted | adr/0028
 2026-12-13T21:48Z | docs | ADR 0028: TASKS.csv edited only via qa/task.py (lead instruction) | adr/0028
 2026-12-13T22:03Z | docs | Owner rule: screenshot after every task, recorded in ADR 0028; docs screenshot of acceptance.csv taken | adr/0028
+2026-12-13T22:06Z | docs | Owner: Vim keys removed (ADR 0029); specs K3, design/global.md files.md control.md updated; code/tests/README-mcp/mockup still to clean by gui, mcp, lead | adr/0029

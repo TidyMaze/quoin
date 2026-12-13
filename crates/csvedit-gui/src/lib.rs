@@ -1,6 +1,7 @@
 pub mod app;
 pub mod completion;
 pub mod dock;
+pub mod fonts;
 pub mod grid;
 pub mod i18n;
 pub mod keymap;

@@ -194,3 +194,30 @@ fn text_column_has_no_mean_and_the_summary_lines_say_so() {
     assert!(lines.iter().all(|(k, _)| *k != "stats.mean"));
     assert!(lines.iter().any(|(k, _)| *k == "stats.distinct"));
 }
+
+// ---- partial results while the file is still indexing ----
+#[test]
+fn a_scan_started_while_indexing_is_labelled_partial_and_refreshed_when_indexing_ends() {
+    let mut t = PartialTracker::default();
+    t.note_start(2, 313_969, true);
+    assert_eq!(t.rows_covered(2), Some(313_969), "the label names the rows the numbers cover");
+    assert!(!t.due_refresh(2, true), "no refresh while the index still grows");
+    assert_eq!(t.rows_covered(2), Some(313_969));
+    assert!(t.due_refresh(2, false), "indexing is over: one automatic full rescan");
+    assert_eq!(t.rows_covered(2), None, "after the rescan request the label is gone");
+    assert!(!t.due_refresh(2, false), "and it is asked only once");
+}
+
+#[test]
+fn a_scan_started_on_a_fully_indexed_file_is_never_partial() {
+    let mut t = PartialTracker::default();
+    t.note_start(0, 2_000, false);
+    assert_eq!(t.rows_covered(0), None);
+    assert!(!t.due_refresh(0, false));
+}
+
+#[test]
+fn partial_label_text_names_rows_and_index_percent() {
+    assert_eq!(partial_label(313_969, 0.04), "Partiel : calculé sur 313 969 lignes, indexation en cours : 4 %");
+    assert_eq!(partial_label(5, 0.999), "Partiel : calculé sur 5 lignes, indexation en cours : 99 %");
+}

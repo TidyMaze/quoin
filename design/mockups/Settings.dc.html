@@ -58,7 +58,7 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:roun
         </section>
         <section class="sec"><h2>Raccourcis</h2>
           <div class="rw"><span class="field" style="flex:1;color:var(--mu)">Rechercher une action…</span><button class="btn">Réinitialiser</button></div>
-          <div class="rw" style="justify-content:space-between"><label style="display:flex;gap:8px;align-items:center"><button role="switch" aria-checked="false" class="sw"><i></i></button><span><b>Mode Vim</b> <span class="mu sm">Désactivé · badge VIM N/I/V dans la barre d'état</span></span></label><span class="field sm" style="width:100px;justify-content:space-between">Défaut <span>▾</span></span></div>
+          <div class="rw" style="justify-content:space-between"><span class="mu sm">Préréglage des raccourcis</span><span class="field sm" style="width:100px;justify-content:space-between">Défaut <span>▾</span></span></div>
           <div style="border:1px solid var(--bd);border-radius:6px;overflow:hidden">
             <div class="row" style="background:var(--pn);height:28px;align-items:center;font-weight:600;font-size:12px;color:var(--mu)"><span style="width:170px;padding:0 8px">Action</span><span style="width:120px">Raccourci</span><span style="width:80px">Contexte</span><span>Conflit</span></div>
             <sc-for list="{{keys}}" as="k" hint-placeholder-count="7"><div style="border-top:1px solid var(--sub);min-height:28px;display:flex;align-items:center;{{k.sty}}"><span style="width:170px;padding:0 8px">{{k.a}}</span><span class="mono" style="width:120px">{{k.k}}</span><span class="mu sm" style="width:80px">{{k.c}}</span><span class="sm" style="flex:1;padding:2px 8px 2px 0">{{k.x}}</span></div></sc-for>

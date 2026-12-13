@@ -34,7 +34,7 @@ fn actions() -> Vec<String> {
     v
 }
 
-/// Fields of the GUI's `Config` (theme, vim, keys, ai, control).
+/// Fields of the GUI's `Config` (theme, keys, ai, control).
 fn config_fields() -> Vec<String> {
     let s = std::fs::read_to_string(root().join("crates/csvedit-gui/src/keymap.rs")).unwrap();
     let a = s.find("pub struct Config {").unwrap();
@@ -104,7 +104,7 @@ fn table() -> BTreeMap<String, C> {
     put("query:new", Tool("sql_query")); put("export:new", internal()); put("export:unique_names", internal());
     for f in ["md_escape"] { put(&format!("export:{f}"), internal()); }
     // ---- app settings (keymap.rs Config) and column / grid state (model.rs Doc)
-    put("config:theme", Tool("get_settings")); put("config:vim", Tool("get_settings")); put("config:keys", Tool("set_settings"));
+    put("config:theme", Tool("get_settings")); put("config:keys", Tool("set_settings"));
     put("config:ai", Not("the AI panel is off by default and is the user's decision; the MCP client is itself an AI"));
     put("config:control", Not("this switch is the agent socket itself: enabling it is the user's decision, never the agent's"));
     let ui = || Not("UI state of the window (cursor, selection, open editor, job spinner): the agent addresses cells by row and column");

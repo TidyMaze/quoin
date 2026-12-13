@@ -216,7 +216,7 @@ impl ReplacePanel {
         self.st.params.scope = scope;
         self.st.params.rows = rows;
         self.names = doc.table().header_names();
-        self.version = Some(doc.version);
+        self.version = Some(doc.data_version);
         self.note = None;
         self.pv = Some(spawn_preview(doc.table_arc(), self.st.params.clone(), 5000));
     }
@@ -246,7 +246,7 @@ impl Panel for ReplacePanel {
         let Some(doc) = doc else { ui.label(RichText::new(tp("panel.no_file")).color(p.dim)); return ev };
         self.poll(&mut ev);
         if self.busy() { ui.ctx().request_repaint_after(std::time::Duration::from_millis(60)) }
-        if self.version.is_some_and(|v| v != doc.version) && self.st.has_preview() && self.ap.is_none() { self.st.mark_stale() }
+        if self.version.is_some_and(|v| v != doc.data_version) && self.st.has_preview() && self.ap.is_none() { self.st.mark_stale() }
         let mut changed = false;
         egui::Grid::new("replace_inputs").num_columns(2).show(ui, |ui| {
             let l = ui.label(tp("replace.find"));

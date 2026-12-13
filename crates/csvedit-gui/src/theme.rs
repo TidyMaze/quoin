@@ -1,6 +1,6 @@
 //! Palette from design/tokens.toml (v1). Status is never colour alone: callers add an icon and a word.
 use crate::keymap::Theme;
-use eframe::egui::{Color32, Visuals};
+use eframe::egui::{self, Color32, Visuals};
 
 #[derive(Clone, Copy)]
 pub struct Palette {
@@ -43,4 +43,14 @@ impl Palette {
         v.widgets.inactive.weak_bg_fill = p.bg_raised;
         v
     }
+}
+
+/// A checkbox whose box is always visible (1 px `border` outline): egui's default draws an unchecked box as flat fill, which vanishes on a dark panel.
+pub fn check(ui: &mut egui::Ui, on: &mut bool, label: impl Into<egui::WidgetText>) -> egui::Response {
+    let border = Palette::of(if ui.visuals().dark_mode { Theme::Dark } else { Theme::Light }).border;
+    ui.scope(|ui| {
+        let w = &mut ui.visuals_mut().widgets;
+        w.inactive.bg_stroke = egui::Stroke::new(1.0, border);
+        ui.checkbox(on, label)
+    }).inner
 }

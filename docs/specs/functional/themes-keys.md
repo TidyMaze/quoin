@@ -1,6 +1,6 @@
 # Themes, keys, settings, language
 
-Purpose: themes (dark, light, high contrast, system), configurable keymap (default, vim), French UI with English keys.
+Purpose: themes (dark, light, high contrast, system), configurable keymap (default, Excel preset; no Vim mode, ADR 0029), French UI with English keys.
 Design: [../../../design/global.md](../../../design/global.md) 6, [../../../design/tokens.toml](../../../design/tokens.toml), [../../../design/identity.md](../../../design/identity.md), [../../../design/consistency.md](../../../design/consistency.md). tokens.toml and global.md win over feature specs.
 
 ## Behaviour
@@ -11,7 +11,7 @@ Config is TOML (keymap overrides, theme, `ai`, `control` switches, both off by d
 |---|---|---|---|
 | K1 | default bindings; TOML overrides and theme | gui `keymap::{default_bindings,toml_overrides_and_theme}` | done |
 | K2 | bad TOML and unknown action are errors | gui `keymap::bad_toml_and_unknown_action_are_errors` | done |
-| K3 | vim mode; help lists bindings | gui `keymap::{vim_mode,help_text_lists_bindings}` | done |
+| K3 | help lists bindings (Vim mode removed, ADR 0029) | gui `keymap::help_text_lists_bindings`; `keymap::vim_mode` still exists until gui removes the feature | done |
 | K4 | ai and attached mode off unless config | gui `keymap::{ai_is_off_unless_the_config_turns_it_on,attached_mode_is_off_unless_the_config_turns_it_on}` | done |
 | K5 | contrast of tokens | `design/check_contrast.py` (owned by design) | partial: result not recorded here |
 | K6 | high-contrast and system theme in GUI | theme.rs has Dark/Light only | not done |

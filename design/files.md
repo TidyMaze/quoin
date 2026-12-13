@@ -171,7 +171,7 @@ Export JSON  ▓▓▓▓▓░░░░░ 52 %  540 Mo/1,0 Go  310 Mo/s  reste
 Ctrl+, opens a tab "Réglages" (not a modal; a normal tab, so it can sit in split next to a file). Left list: Général, Apparence, Raccourcis, Fichiers, Avancé. Right pane = form. A toggle `Éditer le TOML` shows `~/.config/csvedit/config.toml` in a text pane (same file; the form is the view).
 - Live reload: file watched; on valid change the UI updates in <200 ms; invalid TOML -> banner "config.toml ligne 12: valeur inconnue" with the previous config kept; never crashes, never resets.
 - Apparence: theme [Sombre / Clair / Contraste élevé / Système]; font size 11-20 (default 13); row height compact/normal/large; cell font mono toggle. Theme cards show a 4-row mini grid. Custom theme = `[theme.custom]` colour keys; the UI shows contrast ratio per text/bg pair; **below 4,5:1 (3:1 large) shows a warning badge, does not block** (owner decides thresholds).
-- Raccourcis: table (Action | Raccourci | Contexte | Conflit), search box on top (focus on open), click row -> "Appuyez sur la combinaison…" capture, Esc cancels, Backspace clears, `Réinitialiser`. Conflict: row turns warning colour with text `Conflit avec « Fermer l'onglet »` and [Garder les deux / Remplacer]; a conflict never saves silently. Vim mode toggle `keys.vim` "Mode Vim" (normal/insert; status bar shows NORMAL/INSERT; hjkl, w b, gg G, dd, yy p, u Ctrl+R, / search, `:w` `:q` `:e`). Presets: Défaut, Excel, Vim.
+- Raccourcis: table (Action | Raccourci | Contexte | Conflit), search box on top (focus on open), click row -> "Appuyez sur la combinaison…" capture, Esc cancels, Backspace clears, `Réinitialiser`. Conflict: row turns warning colour with text `Conflit avec « Fermer l'onglet »` and [Garder les deux / Remplacer]; a conflict never saves silently. (Vim mode and the Vim preset removed, owner 2026-12-13: ADR 0029.) Presets: Défaut, Excel.
 - Fichiers: auto_reload [x], journal retention 7 j, recents max 20, default strictness fixed to STRICT (changing to LENIENT needs the owner's rule: not offered here), default EOL on new files, create `.bak` on save [ ] (default off, atomic rename is enough).
 - Defaults keymap (files): Ctrl+O open, Ctrl+S save, Ctrl+Shift+S save as, Ctrl+Shift+E export, Ctrl+W close tab, Ctrl+Tab next tab, Ctrl+\ split, Ctrl+, settings. Cmd replaces Ctrl on macOS.
 
@@ -233,7 +233,7 @@ Export
 
 Settings
 35. `config_live_reload_applies`; `config_invalid_keeps_previous_with_banner_line_number`.
-36. `keymap_conflict_flagged_not_saved_silently`; `keymap_capture_esc_cancels`; `vim_toggle_changes_status_indicator`; `strict_default_not_changeable_in_ui`.
+36. `keymap_conflict_flagged_not_saved_silently`; `keymap_capture_esc_cancels`; `strict_default_not_changeable_in_ui`.
 37. `contrast_below_threshold_warns_not_blocks`.
 
 A11y/layout (golden at 1280x800 and 1024x640): `no_overlay_covers_tabbar_statusbar`, `job_card_avoids_active_cell`, `all_dialogs_focus_trap_and_esc`, `tab_accessible_names`.

@@ -1360,7 +1360,7 @@ impl Controller for CoreController {
             Command::SetViewState { tab, frozen, hidden, order, groups } => self.set_view_state(&tab, frozen, hidden, order, groups),
             Command::CompleteCell { tab, column, prefix, limit } => self.complete_cell(&tab, &column, &prefix, limit),
             Command::CompleteSql { sql, cursor, limit } => self.complete_sql(&sql, cursor, limit),
-            Command::GetSettings | Command::SetSettings { .. } => Err(ControlError::Unsupported { message: "app settings (theme, vim mode, key bindings) belong to the running GUI: use csvedit-mcp --attach (the user's GUI answers; changing them asks the user)".into() }),
+            Command::GetSettings | Command::SetSettings { .. } => Err(ControlError::Unsupported { message: "app settings (theme, key bindings) belong to the running GUI: use csvedit-mcp --attach (the user's GUI answers; changing them asks the user)".into() }),
             Command::TypeErrors { tab, column, spec, limit } => self.type_errors(&tab, &column, &spec, limit),
             Command::DistinctValues { tab, column, limit } => self.distinct_values(&tab, &column, limit),
             Command::CheckUnique { tab, columns, limit } => self.check_unique(&tab, &columns, limit),

@@ -72,9 +72,8 @@ Conflict table (resolved):
 | Enter: commit vs accept suggestion | Popup open: Enter accepts; popup closed: commits. Esc closes popup first, then cancels edit |
 | Tab: next cell vs accept suggestion | Popup open: Tab accepts; else next cell |
 | Mod-Z in cell editor vs grid | Inside editor = text undo; Esc then Mod-Z = data undo (one history, status shows "Annuler: ...") |
-| Mod-K vs vim | Palette wins in both modes |
 | Mod-G macOS find-next vs Excel go to | Mod-G = find next (macOS), go to = Mod-L |
-Vim mode (opt-in, Réglages > Clavier, off by default; badge `VIM N/I/V` in status bar): h j k l move, w b word, gg G ends, 0 $ row ends, i/a/Enter edit, Esc normal, v visual select, y/p yank/paste, dd delete row, u / Ctrl-R undo/redo, / search, : command line = palette. Arrow keys still work. All keys remappable (`keymap.toml`, user overrides; conflict detected at load, shown in Réglages).
+(Vim mode removed, owner 2026-12-13: ADR 0029.) All keys remappable (`keymap.toml`, user overrides; conflict detected at load, shown in Réglages).
 Gamepad: not supported (desktop). Touch: out of scope v1 (min target 44 px token exists for later; trackpad gestures: pinch zoom, two-finger scroll).
 
 ## 5. STRICT / LENIENT (signature element)
@@ -142,7 +141,7 @@ Toasts: auto-dismiss 6 s except errors (stay until closed); never block the grid
 - ui-cinematic-artist: icons shield-check, triangle, circle-x, circle-i at 16 px, 1.5 px stroke; same shape set in light/dark.
 - Feature designers: use tokens by name, add feature commands to the registry with ids and keys (check conflicts table), STRICT badge visible in your wireframes.
 
-Not done: screenshot of mockup render, high-contrast theme, touch layouts, vim-mode details beyond table, i18n files.
+Not done: screenshot of mockup render, high-contrast theme, touch layouts, i18n files.
 
 ## 13. Key registry notes (v1.1)
 Ctrl+G is not free: Mod-G = find next. Mod-Shift-L = mode toggle (reserved). Free for features: F8, Alt-arrows (move row/col), Ctrl-Alt-Z (history), Mod-Shift-D. Mod-D/R = fill (as grid spec).
