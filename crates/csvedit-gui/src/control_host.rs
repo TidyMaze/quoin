@@ -34,9 +34,9 @@ impl Controller for Adapter {
     fn on_agent_disconnected(&mut self) { let mut s = self.shared.lock().unwrap(); s.connected = false; s.client = None }
 }
 
-/// An app-settings request the UI thread must answer (the GUI owns theme, vim mode and key bindings).
+/// An app-settings request the UI thread must answer (the GUI owns theme and key bindings).
 #[derive(Clone, Debug, PartialEq)]
-pub enum SettingsReq { Get, Set { theme: Option<String>, vim: Option<bool>, keys: Option<std::collections::BTreeMap<String, String>> } }
+pub enum SettingsReq { Get, Set { theme: Option<String>, keys: Option<std::collections::BTreeMap<String, String>> } }
 
 struct OpenAsk { path: PathBuf, cmd: Command, reply: Sender<Result<Reply, ControlError>> }
 
@@ -159,7 +159,7 @@ impl ControlHost {
             }
             match cmd {
                 Command::GetSettings => { self.settings = Some((SettingsReq::Get, reply)); continue }
-                Command::SetSettings { theme, vim, keys } => { self.settings = Some((SettingsReq::Set { theme, vim, keys }, reply)); continue }
+                Command::SetSettings { theme, keys, .. } => { self.settings = Some((SettingsReq::Set { theme, keys }, reply)); continue }
                 Command::ViewState { ref tab } => { let r = self.view_state(docs, tab); let _ = reply.send(r); continue }
                 Command::SetViewState { ref tab, frozen, ref hidden, ref order, ref groups } => {
                     let r = self.set_view_state(docs, tab, frozen, hidden.clone(), order.clone(), groups.clone());

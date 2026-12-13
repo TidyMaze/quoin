@@ -118,3 +118,4 @@
 - 22:08 gui: fonts::definitions + Noto Emoji fallback, tests/fonts.rs red (emoji missing) then green; theme::check checkbox helper (screenshot only, no test)
 22:08 | mcp: set_settings tool rejects the removed 'vim' field (deny_unknown_fields); README vim mentions gone | red: seen by driver (silently ignored) | green: driver shows error; e2e ok
 22:09 gui2: stats results started while indexing are labelled partial and rescanned in full when the index ends | red: tests written before PartialTracker/partial_label (3 tests); I did not run them compile-red separately | green: panels_stats 16, stale 2, ui 5, i18n; real app on 10gb.csv: label at 5 % index, auto rescan after index complete
+23:13 | stats grid left + chart right; theme::check for 19 checkboxes; vim removed from settings (ADR 0029) | red: not seen (layout and snapshot change, 5 snapshots re-recorded and viewed) | green: panels_settings 8, panels_stats 16, panels_ui 5

@@ -257,9 +257,9 @@ impl Panel for ReplacePanel {
             ui.end_row();
         });
         ui.horizontal_wrapped(|ui| {
-            changed |= ui.checkbox(&mut self.st.params.regex, tp("replace.regex")).changed();
-            changed |= ui.checkbox(&mut self.st.params.match_case, tp("replace.case")).changed();
-            changed |= ui.checkbox(&mut self.st.params.whole_cell, tp("replace.whole")).changed();
+            changed |= crate::theme::check(ui, &mut self.st.params.regex, tp("replace.regex")).changed();
+            changed |= crate::theme::check(ui, &mut self.st.params.match_case, tp("replace.case")).changed();
+            changed |= crate::theme::check(ui, &mut self.st.params.whole_cell, tp("replace.whole")).changed();
         });
         ui.horizontal(|ui| {
             ui.label(tp("replace.scope"));
@@ -267,7 +267,7 @@ impl Panel for ReplacePanel {
                 changed |= ui.selectable_value(&mut self.pick, k, tp(key)).changed();
             }
         });
-        if doc.filter_active().is_some() { changed |= ui.checkbox(&mut self.include_hidden, tp("replace.hidden")).changed() }
+        if doc.filter_active().is_some() { changed |= crate::theme::check(ui, &mut self.include_hidden, tp("replace.hidden")).changed() }
         if changed { self.st.clear_preview() }
         let compiled = self.st.params.compile();
         if let Err(e) = &compiled { if !self.st.params.find.is_empty() { ui.colored_label(p.error, format!("! {e}")); } }
@@ -308,7 +308,7 @@ impl Panel for ReplacePanel {
                 let e = &self.st.entries()[i];
                 ui.horizontal(|ui| {
                     let mut inc = e.included;
-                    if ui.checkbox(&mut inc, format!("{} · {}", e.row, self.names.get(e.col).map_or("?", |s| s.as_str()))).changed() { toggle = Some(i) }
+                    if crate::theme::check(ui, &mut inc, format!("{} · {}", e.row, self.names.get(e.col).map_or("?", |s| s.as_str()))).changed() { toggle = Some(i) }
                     ui.label(RichText::new(&e.before).monospace().strikethrough().color(p.error));
                     ui.label("->");
                     ui.label(RichText::new(&e.after).monospace().color(p.ok));

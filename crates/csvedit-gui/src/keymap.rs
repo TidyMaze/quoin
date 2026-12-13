@@ -1,4 +1,4 @@
-//! Keymap (TOML-configurable) and vim mode, independent of the rendering library.
+//! Keymap (TOML-configurable), independent of the rendering library.
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
 
@@ -39,8 +39,6 @@ actions! {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Theme { Dark, Light }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VimMode { Normal, Insert, Visual }
 
 #[derive(Clone, Debug)]
 pub struct KeyEv { pub key: String, pub mods: Mods }
@@ -72,27 +70,28 @@ fn canon_str(spec: &str) -> String {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Config { pub theme: Theme, pub vim: bool, pub keys: BTreeMap<String, String>, /// Optional AI panel (feature `ai` only). Off unless the user writes `ai = true`.
+pub struct Config { pub theme: Theme, pub keys: BTreeMap<String, String>, /// Optional AI panel (feature `ai` only). Off unless the user writes `ai = true`.
     pub ai: bool,
     /// Attached mode (feature `control`): a private socket for an agent. Off unless the user writes `control = true`.
     pub control: bool }
-impl Default for Config { fn default() -> Self { Config { theme: Theme::Dark, vim: false, keys: BTreeMap::new(), ai: false, control: false } } }
+impl Default for Config { fn default() -> Self { Config { theme: Theme::Dark, keys: BTreeMap::new(), ai: false, control: false } } }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Raw { theme: Option<String>, vim: Option<bool>, keys: Option<BTreeMap<String, String>>, ai: Option<bool>, control: Option<bool> }
+struct Raw { theme: Option<String>, /// ADR 0029: Vim keys were removed; an old `vim = ...` is accepted and ignored.
+    #[allow(dead_code)] vim: Option<toml::Value>, keys: Option<BTreeMap<String, String>>, ai: Option<bool>, control: Option<bool> }
 impl Config {
     pub fn from_toml(s: &str) -> Result<Config, String> {
         let raw: Raw = toml::from_str(s).map_err(|e| format!("config: {e}"))?;
         let theme = match raw.theme.as_deref() { None | Some("dark") => Theme::Dark, Some("light") => Theme::Light, Some(o) => return Err(format!("config: unknown theme {o:?} (dark|light)")) };
         let keys = raw.keys.unwrap_or_default();
         for (k, a) in &keys { if Action::from_name(a).is_none() { return Err(format!("config: unknown action {a:?} for key {k:?}")) } }
-        Ok(Config { theme, vim: raw.vim.unwrap_or(false), keys, ai: raw.ai.unwrap_or(false), control: raw.control.unwrap_or(false) })
+        Ok(Config { theme, keys, ai: raw.ai.unwrap_or(false), control: raw.control.unwrap_or(false) })
     }
     /// The config file text (read back by `from_toml`).
     pub fn to_toml(&self) -> String {
         #[derive(serde::Serialize)]
-        struct Out<'a> { theme: &'a str, vim: bool, ai: bool, control: bool, keys: &'a BTreeMap<String, String> }
-        let o = Out { theme: if self.theme == Theme::Light { "light" } else { "dark" }, vim: self.vim, ai: self.ai, control: self.control, keys: &self.keys };
+        struct Out<'a> { theme: &'a str, ai: bool, control: bool, keys: &'a BTreeMap<String, String> }
+        let o = Out { theme: if self.theme == Theme::Light { "light" } else { "dark" }, ai: self.ai, control: self.control, keys: &self.keys };
         toml::to_string(&o).unwrap_or_default()
     }
     /// Write the user config atomically (temp file + rename).
@@ -135,72 +134,23 @@ pub const DEFAULT_KEYS: &[(&str, &str)] = &[
     ("mod+shift+t", "toggle_theme"), ("mod+e", "toggle_errors"), ("f1", "help"), ("mod+h", "panel_replace"), ("mod+shift+e", "panel_export"), ("mod+,", "panel_settings"),
     ("mod+shift+i", "panel_types"), ("mod+i", "panel_stats"), ("mod+shift+p", "panel_groupby"), ("mod+shift+m", "panel_diff"),
 ];
-const VIM_KEYS: &[(&str, &str)] = &[
-    ("h", "move_left"), ("j", "move_down"), ("k", "move_up"), ("l", "move_right"),
-    ("shift+g", "last_row"), ("0", "row_start"), ("ctrl+d", "page_down"), ("ctrl+u", "page_up"),
-    ("x", "delete"), ("p", "paste"), ("u", "undo"), ("ctrl+r", "redo"),
-    ("slash", "find"), ("n", "find_next"), ("shift+n", "find_prev"),
-    ("i", "edit"), ("a", "edit"), ("o", "insert_row_below"), ("shift+o", "insert_row_above"), ("shift+d", "delete_row"),
-];
-const VIM_SEQ: &[(&str, &str)] = &[("gg", "first_row"), ("dd", "delete_row"), ("yy", "copy")];
-const VIM_VISUAL: &[(&str, &str)] = &[("h", "extend_left"), ("j", "extend_down"), ("k", "extend_up"), ("l", "extend_right"), ("y", "copy"), ("d", "cut"), ("x", "cut")];
 
 pub struct Resolver {
     cfg: Config,
     map: HashMap<String, Action>,
-    mode: VimMode,
-    pending: Option<String>,
 }
 impl Resolver {
     pub fn new(cfg: Config) -> Resolver {
         let mut map = HashMap::new();
         for (k, a) in DEFAULT_KEYS { map.insert(canon_str(k), Action::from_name(a).unwrap()); }
         for (k, a) in &cfg.keys { let act = Action::from_name(a).unwrap_or(Action::None); if act == Action::None { map.remove(&canon_str(k)); } else { map.insert(canon_str(k), act); } }
-        Resolver { cfg, map, mode: VimMode::Normal, pending: None }
+        Resolver { cfg, map }
     }
     pub fn config(&self) -> &Config { &self.cfg }
-    /// Replace the whole config (theme, vim, key bindings): the key map is rebuilt.
+    /// Replace the whole config (theme, key bindings): the key map is rebuilt.
     pub fn replace_config(&mut self, cfg: Config) { *self = Resolver::new(cfg) }
     pub fn set_theme(&mut self, t: Theme) { self.cfg.theme = t }
-    pub fn vim_mode(&self) -> VimMode { self.mode }
-    pub fn vim_enabled(&self) -> bool { self.cfg.vim }
-    pub fn set_vim(&mut self, on: bool) { self.cfg.vim = on; self.mode = VimMode::Normal; self.pending = None }
-    pub fn end_insert(&mut self) { if self.mode == VimMode::Insert { self.mode = VimMode::Normal } }
-    fn vim_lookup(table: &[(&str, &str)], canon: &str) -> Option<Action> {
-        table.iter().find(|(k, _)| canon_str(k) == canon).and_then(|(_, a)| Action::from_name(a))
-    }
-    pub fn resolve(&mut self, ev: &KeyEv) -> Option<Action> {
-        let c = ev.canon();
-        if !self.cfg.vim { return self.map.get(&c).copied() }
-        match self.mode {
-            VimMode::Insert => {
-                if c == "escape" { self.mode = VimMode::Normal; return Some(Action::Escape) }
-                return self.map.get(&c).copied().filter(|a| matches!(a, Action::Save | Action::Undo | Action::Redo));
-            }
-            VimMode::Visual => {
-                self.pending = None;
-                if c == "escape" { self.mode = VimMode::Normal; return Some(Action::Escape) }
-                if let Some(a) = Self::vim_lookup(VIM_VISUAL, &c) { self.mode = VimMode::Normal; if !matches!(a, Action::ExtendLeft | Action::ExtendDown | Action::ExtendUp | Action::ExtendRight) { return Some(a) } self.mode = VimMode::Visual; return Some(a) }
-            }
-            VimMode::Normal => {}
-        }
-        // Normal mode: sequences first.
-        if let Some(p) = self.pending.take() {
-            let seq = format!("{p}{}", ev.key);
-            if !ev.mods.cmd && !ev.mods.ctrl && !ev.mods.shift && let Some(a) = VIM_SEQ.iter().find(|(k, _)| *k == seq).and_then(|(_, a)| Action::from_name(a)) { return Some(a) }
-        }
-        if !ev.mods.cmd && !ev.mods.ctrl && !ev.mods.alt && !ev.mods.shift && VIM_SEQ.iter().any(|(k, _)| k.starts_with(ev.key.as_str()) && k.len() == 2) {
-            self.pending = Some(ev.key.clone());
-            return None;
-        }
-        if c == "v" { self.mode = VimMode::Visual; return Some(Action::None) }
-        if c == "escape" { return Some(Action::Escape) }
-        if let Some(a) = Self::vim_lookup(VIM_KEYS, &c) {
-            if matches!(a, Action::Edit | Action::InsertRowBelow | Action::InsertRowAbove) { self.mode = VimMode::Insert; if a != Action::Edit { return Some(a) } }
-            return Some(a);
-        }
-        self.map.get(&c).copied()
-    }
+    pub fn resolve(&mut self, ev: &KeyEv) -> Option<Action> { self.map.get(&ev.canon()).copied() }
     pub fn help_lines(&self) -> Vec<(String, String)> {
         let mut v: Vec<(String, String)> = self.map.iter().map(|(k, a)| (k.clone(), a.label().to_string())).collect();
         v.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));

@@ -458,12 +458,12 @@ impl Panel for ExportPanel {
         });
         match self.spec.format {
             Format::Csv | Format::Tsv => {
-                if self.spec.format == Format::Csv { ui.checkbox(&mut self.spec.raw, tp("export.raw")); ui.checkbox(&mut self.spec.always_quote, tp("export.always_quote")); }
+                if self.spec.format == Format::Csv { crate::theme::check(ui, &mut self.spec.raw, tp("export.raw")); crate::theme::check(ui, &mut self.spec.always_quote, tp("export.always_quote")); }
                 ui.horizontal(|ui| { ui.label(tp("export.eol")); for (v, k) in [(EolOpt::Keep, "export.eol.keep"), (EolOpt::Lf, "export.eol.lf"), (EolOpt::CrLf, "export.eol.crlf")] { ui.selectable_value(&mut self.spec.eol, v, tp(k)); } });
                 ui.horizontal(|ui| { ui.label(tp("export.bom")); for (v, k) in [(BomOpt::Keep, "export.bom.keep"), (BomOpt::Add, "export.bom.add"), (BomOpt::Remove, "export.bom.remove")] { ui.selectable_value(&mut self.spec.bom, v, tp(k)); } });
             }
-            Format::Json | Format::Jsonl => { ui.horizontal(|ui| { ui.selectable_value(&mut self.spec.json_objects, true, tp("export.json.objects")); ui.selectable_value(&mut self.spec.json_objects, false, tp("export.json.arrays")); }); ui.checkbox(&mut self.typed_json, tp("export.json.typed")); }
-            Format::SqlInsert => { ui.horizontal(|ui| { let l = ui.label(tp("export.sql.table")); ui.add(egui::TextEdit::singleline(&mut self.spec.sql_table)).labelled_by(l.id); }); ui.checkbox(&mut self.spec.sql_create, tp("export.sql.create")); ui.checkbox(&mut self.spec.sql_mysql, tp("export.sql.mysql")); }
+            Format::Json | Format::Jsonl => { ui.horizontal(|ui| { ui.selectable_value(&mut self.spec.json_objects, true, tp("export.json.objects")); ui.selectable_value(&mut self.spec.json_objects, false, tp("export.json.arrays")); }); crate::theme::check(ui, &mut self.typed_json, tp("export.json.typed")); }
+            Format::SqlInsert => { ui.horizontal(|ui| { let l = ui.label(tp("export.sql.table")); ui.add(egui::TextEdit::singleline(&mut self.spec.sql_table)).labelled_by(l.id); }); crate::theme::check(ui, &mut self.spec.sql_create, tp("export.sql.create")); crate::theme::check(ui, &mut self.spec.sql_mysql, tp("export.sql.mysql")); }
             Format::Xlsx => { ui.horizontal(|ui| { let l = ui.label(tp("export.xlsx.sheet")); ui.add(egui::TextEdit::singleline(&mut self.spec.sheet)).labelled_by(l.id); }); if let Err(e) = validate_sheet(&self.spec.sheet) { ui.colored_label(p.error, format!("! {e}")); } }
             Format::Markdown => {}
             Format::Parquet => { if !cfg!(feature = "sql") { ui.colored_label(p.warn, tp("export.parquet.nosql")); } ui.label(RichText::new(tp("export.parquet.whole")).small().color(p.dim)); }

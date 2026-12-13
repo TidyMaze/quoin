@@ -26,7 +26,6 @@ impl SettingsState {
     pub fn new(cfg: Config) -> SettingsState { SettingsState { cfg, capture: None, pending: None } }
     pub fn config(&self) -> &Config { &self.cfg }
     pub fn set_theme(&mut self, t: Theme) { self.cfg.theme = t }
-    pub fn set_vim(&mut self, on: bool) { self.cfg.vim = on }
     pub fn set_ai(&mut self, on: bool) { self.cfg.ai = on }
     pub fn set_control(&mut self, on: bool) { self.cfg.control = on }
 
@@ -152,14 +151,13 @@ impl Panel for SettingsPanel {
         let mut cfg = self.st.config().clone();
         ui.heading(tp("settings.appearance"));
         ui.horizontal(|ui| { ui.selectable_value(&mut cfg.theme, Theme::Dark, tp("settings.dark")); ui.selectable_value(&mut cfg.theme, Theme::Light, tp("settings.light")); });
-        ui.checkbox(&mut cfg.vim, tp("settings.vim"));
         ui.separator();
         ui.heading(tp("settings.optional"));
-        ui.checkbox(&mut cfg.ai, tp("settings.ai"));
+        crate::theme::check(ui, &mut cfg.ai, tp("settings.ai"));
         ui.label(RichText::new(tp("settings.ai.note")).small().color(p.dim));
-        ui.checkbox(&mut cfg.control, tp("settings.control"));
+        crate::theme::check(ui, &mut cfg.control, tp("settings.control"));
         ui.label(RichText::new(tp("settings.control.note")).small().color(p.dim));
-        self.st.set_theme(cfg.theme); self.st.set_vim(cfg.vim); self.st.set_ai(cfg.ai); self.st.set_control(cfg.control);
+        self.st.set_theme(cfg.theme); self.st.set_ai(cfg.ai); self.st.set_control(cfg.control);
         ui.separator();
         ui.horizontal(|ui| { ui.heading(tp("settings.keys")); ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text(tp("settings.search")).desired_width(180.0)); if ui.button(tp("settings.reset_all")).clicked() { self.st.reset_all_bindings() } });
         if let Some(c) = self.st.pending_conflict().cloned() {
@@ -185,7 +183,7 @@ impl Panel for SettingsPanel {
         });
         match act { Some((a, 0)) => self.st.begin_capture(a), Some((a, _)) => self.st.reset_binding(a), None => {} }
         ui.separator();
-        ui.checkbox(&mut self.toml_mode, tp("settings.toml"));
+        crate::theme::check(ui, &mut self.toml_mode, tp("settings.toml"));
         if self.toml_mode {
             if self.toml.is_empty() { self.toml = self.st.toml_text() }
             ui.add(egui::TextEdit::multiline(&mut self.toml).code_editor().desired_rows(6).desired_width(f32::INFINITY));

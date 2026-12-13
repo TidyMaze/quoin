@@ -1,4 +1,4 @@
-//! Settings panel logic (design/files.md section 8, tests 35-36): theme, vim, AI and agent switches (off by default), key capture with conflicts.
+//! Settings panel logic (design/files.md section 8, tests 35-36): theme, AI and agent switches (off by default), key capture with conflicts.
 use csvedit_gui::keymap::{Action, Config, KeyEv, Resolver, Theme};
 use csvedit_gui::panels::settings::*;
 
@@ -7,16 +7,15 @@ fn st() -> SettingsState { SettingsState::new(Config::default()) }
 #[test]
 fn ai_and_agent_control_are_off_by_default_and_toggles_land_in_the_config() {
     let mut s = st();
-    assert!(!s.config().ai && !s.config().control && !s.config().vim);
+    assert!(!s.config().ai && !s.config().control);
     assert_eq!(s.config().theme, Theme::Dark);
     s.set_theme(Theme::Light);
-    s.set_vim(true);
     s.set_ai(true);
     s.set_control(true);
     let c = s.config().clone();
-    assert!(c.ai && c.control && c.vim && c.theme == Theme::Light);
+    assert!(c.ai && c.control && c.theme == Theme::Light);
     let back = Config::from_toml(&c.to_toml()).unwrap();
-    assert!(back.ai && back.control && back.vim && back.theme == Theme::Light);
+    assert!(back.ai && back.control && back.theme == Theme::Light);
 }
 
 #[test]

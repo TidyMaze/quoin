@@ -4,18 +4,16 @@ use std::time::Instant;
 fn main() {
     let t0 = Instant::now();
     let mut files = vec![];
-    let mut cfg_override = (None::<bool>, None::<csvedit_gui::keymap::Theme>);
+    let mut cfg_override = (None::<()>, None::<csvedit_gui::keymap::Theme>);
     for a in std::env::args().skip(1) {
         match a.as_str() {
-            "--vim" => cfg_override.0 = Some(true),
             "--light" => cfg_override.1 = Some(csvedit_gui::keymap::Theme::Light),
             "--dark" => cfg_override.1 = Some(csvedit_gui::keymap::Theme::Dark),
-            "-h" | "--help" => { println!("usage: quoin [--vim] [--light|--dark] [FILE...]\nenv: CSVEDIT_TIMING=1 CSVEDIT_EXIT_AFTER=secs CSVEDIT_AUTOSCROLL=px_per_frame"); return }
+            "-h" | "--help" => { println!("usage: quoin [--light|--dark] [FILE...]\nenv: CSVEDIT_TIMING=1 CSVEDIT_EXIT_AFTER=secs CSVEDIT_AUTOSCROLL=px_per_frame"); return }
             _ => files.push(std::path::PathBuf::from(a)),
         }
     }
     let (mut cfg, err) = Config::load();
-    if let Some(v) = cfg_override.0 { cfg.vim = v }
     if let Some(t) = cfg_override.1 { cfg.theme = t }
     let icon = {
         let mut r = png::Decoder::new(std::io::Cursor::new(&include_bytes!("../assets/icon-256.png")[..])).read_info().expect("icon");

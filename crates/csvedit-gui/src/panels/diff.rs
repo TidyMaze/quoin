@@ -260,7 +260,7 @@ impl Panel for DiffPanel {
         let common: Vec<String> = a_names.iter().filter(|n| b_names.contains(n)).cloned().collect();
         if self.key_for != common { self.key_for = common.clone(); self.key_pick = vec![false; common.len()] }
         ui.label(tp("diff.keys"));
-        ui.horizontal_wrapped(|ui| { for (i, n) in common.iter().enumerate() { ui.checkbox(&mut self.key_pick[i], n); } });
+        ui.horizontal_wrapped(|ui| { for (i, n) in common.iter().enumerate() { crate::theme::check(ui, &mut self.key_pick[i], n); } });
         let keys: Vec<String> = common.iter().enumerate().filter(|(i, _)| self.key_pick[*i]).map(|(_, n)| n.clone()).collect();
         ui.horizontal(|ui| {
             let ok = !keys.is_empty() && self.run.is_none() && !doc.is_read_only();
@@ -278,7 +278,7 @@ impl Panel for DiffPanel {
                 self.sql_job = Some(Job::spawn(move |_, _| sql_diff_to_csv(a, ap, b2, bp, &k, out)));
             }
             if self.sql_job.is_some() { ui.spinner(); }
-            ui.checkbox(&mut self.show_join, tp("diff.join"));
+            crate::theme::check(ui, &mut self.show_join, tp("diff.join"));
         });
         if let Some(e) = &self.err { ui.colored_label(p.error, super::groupby::friendly_error(e)); }
         if self.show_join {

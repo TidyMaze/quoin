@@ -23,7 +23,7 @@ pub enum PanelEvent {
     Status(String),
     /// Jump the grid cursor to (view row, view column).
     Goto(usize, usize),
-    /// Replace the app config (theme, vim, key bindings): the app rebuilds the key map, writes the config file and applies the theme.
+    /// Replace the app config (theme, key bindings): the app rebuilds the key map, writes the config file and applies the theme.
     ApplyConfig(crate::keymap::Config),
     /// Open this file as a new tab (a result written by a panel to a temp file; the source is untouched).
     OpenFile(std::path::PathBuf),

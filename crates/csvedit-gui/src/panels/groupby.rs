@@ -475,8 +475,8 @@ impl Panel for GroupByPanel {
             if let (Some(first), Some(c)) = (measures.first(), cols.get(self.pivot_col)) {
                 let spec = PivotSpec { table: b.spec().table.clone(), rows: self.pivot_rows.clone(), column: c.0.clone(), value: first.clone() };
                 let extra: Vec<Measure> = measures[1..].to_vec();
-                ui.horizontal(|ui| { ui.checkbox(&mut self.pivot_tc, tp("groupby.pivot.total_col")); ui.checkbox(&mut self.pivot_tr, tp("groupby.pivot.total_row")); });
-                ui.checkbox(&mut self.pivot_top, tp("groupby.pivot.top"));
+                ui.horizontal(|ui| { crate::theme::check(ui, &mut self.pivot_tc, tp("groupby.pivot.total_col")); crate::theme::check(ui, &mut self.pivot_tr, tp("groupby.pivot.total_row")); });
+                crate::theme::check(ui, &mut self.pivot_top, tp("groupby.pivot.top"));
                 match validate_pivot_values(&spec, &extra, &cols) {
                     Ok(()) => {
                         let s = spec.sql(); ui.label(RichText::new(&s).monospace().small());

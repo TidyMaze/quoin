@@ -290,28 +290,35 @@ impl Panel for StatsPanel {
         let Some(s) = self.mgr.snapshot(col).cloned() else { return vec![] };
         if s.pct < 1.0 { progress_bar(ui, p, s.pct); ui.label(RichText::new(format!("{:.0} % · {} / {}", s.pct * 100.0, s.count, doc.table().nrows().saturating_sub(doc.table().header_rows()))).small().color(p.dim)); }
         ui.label(RichText::new(format!("{}{}", s.ty.name(), if s.approx { " ≈" } else { "" })).color(p.accent));
-        egui::Grid::new("stats_lines").num_columns(2).striped(true).show(ui, |ui| {
-            for (k, v) in summary_lines(&s, phase) { ui.label(RichText::new(tp(k)).color(p.dim)); ui.label(RichText::new(v).monospace()); ui.end_row(); }
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_min_width(250.0);
+                egui::Grid::new("stats_lines").num_columns(2).striped(true).show(ui, |ui| {
+                    for (k, v) in summary_lines(&s, phase) { ui.label(RichText::new(tp(k)).color(p.dim)); ui.label(RichText::new(v).monospace()); ui.end_row(); }
+                });
+            });
+            ui.separator();
+            ui.vertical(|ui| {
+                // ---- charts: numeric -> histogram, else top values
+                let numeric = matches!(s.ty, ColType::Int | ColType::Float);
+                ui.horizontal(|ui| { ui.label(RichText::new(tp(if numeric { "stats.histogram" } else { "stats.top" })).strong()); crate::theme::check(ui, &mut self.show_table, tp("stats.as_table")); });
+                if numeric {
+                    if self.hist.as_ref().is_none_or(|(c, _)| *c != col) && self.hist_job.is_none() && s.pct >= 1.0 {
+                        let table = doc.table_arc();
+                        let spec = self.specs.get(&col).cloned().unwrap_or_else(|| TypeSpec::auto(s.ty));
+                        let range = s.min.as_deref().and_then(|a| a.parse::<f64>().ok()).zip(s.max.as_deref().and_then(|a| a.parse::<f64>().ok()));
+                        self.hist_job = Some((col, Job::spawn(move |cancel, _| { let g = table.read().map_err(|_| "lock".to_string())?; histogram(&g, col, &spec, BINS, range, HIST_ROWS, cancel) })));
+                    }
+                    match self.hist.as_ref().filter(|(c, _)| *c == col).map(|(_, h)| h) {
+                        Some(Ok(h)) => draw_histogram(ui, p, h, &name, self.show_table),
+                        Some(Err(e)) => { ui.colored_label(p.error, e); }
+                        None => { if s.pct < 1.0 { ui.label(RichText::new(tp("stats.hist_wait")).color(p.dim)); } else { ui.spinner(); } }
+                    }
+                } else {
+                    draw_top(ui, p, &TopValues::of(&s), s.count, self.show_table);
+                }
+            });
         });
-        ui.separator();
-        // ---- charts: numeric -> histogram, else top values
-        let numeric = matches!(s.ty, ColType::Int | ColType::Float);
-        ui.horizontal(|ui| { ui.label(RichText::new(tp(if numeric { "stats.histogram" } else { "stats.top" })).strong()); ui.checkbox(&mut self.show_table, tp("stats.as_table")); });
-        if numeric {
-            if self.hist.as_ref().is_none_or(|(c, _)| *c != col) && self.hist_job.is_none() && s.pct >= 1.0 {
-                let table = doc.table_arc();
-                let spec = self.specs.get(&col).cloned().unwrap_or_else(|| TypeSpec::auto(s.ty));
-                let range = s.min.as_deref().and_then(|a| a.parse::<f64>().ok()).zip(s.max.as_deref().and_then(|a| a.parse::<f64>().ok()));
-                self.hist_job = Some((col, Job::spawn(move |cancel, _| { let g = table.read().map_err(|_| "lock".to_string())?; histogram(&g, col, &spec, BINS, range, HIST_ROWS, cancel) })));
-            }
-            match self.hist.as_ref().filter(|(c, _)| *c == col).map(|(_, h)| h) {
-                Some(Ok(h)) => draw_histogram(ui, p, h, &name, self.show_table),
-                Some(Err(e)) => { ui.colored_label(p.error, e); }
-                None => { if s.pct < 1.0 { ui.label(RichText::new(tp("stats.hist_wait")).color(p.dim)); } else { ui.spinner(); } }
-            }
-        } else {
-            draw_top(ui, p, &TopValues::of(&s), s.count, self.show_table);
-        }
         vec![]
     }
 }
@@ -323,9 +330,10 @@ fn draw_histogram(ui: &mut egui::Ui, p: &Palette, h: &Histogram, name: &str, as_
         egui::ScrollArea::vertical().max_height(180.0).id_salt("hist_table").show(ui, |ui| { egui::Grid::new("hist_grid").striped(true).show(ui, |ui| { for (r, c) in h.table() { ui.label(RichText::new(r).monospace()); ui.label(c.to_string()); ui.end_row(); } }); });
         return;
     }
+    ui.label(RichText::new(tf("stats.hist_max", &[("n", h.counts.iter().copied().max().unwrap_or(0).to_string())])).small().color(p.dim));
     let w = (h.hi - h.lo) / h.counts.len() as f64;
     let w = if w > 0.0 { w } else { 1.0 };
-    let bars: Vec<egui_plot::Bar> = h.counts.iter().enumerate().map(|(i, &c)| egui_plot::Bar::new(h.lo + w * (i as f64 + 0.5), c as f64).width(w * 0.92).fill(p.accent).name(h.table()[i].0.clone())).collect();
+    let bars: Vec<egui_plot::Bar> = h.counts.iter().enumerate().map(|(i, &c)| egui_plot::Bar::new(h.lo + w * (i as f64 + 0.5), c as f64).width(w * 0.92).fill(p.accent).name({ let (r, n) = &h.table()[i]; format!("{r} : {n}") })).collect();
     egui_plot::Plot::new(("hist", name)).height(150.0).allow_zoom(false).allow_drag(false).allow_scroll(false).include_y(0.0).show_grid(false)
         .x_axis_formatter(|m, _| format!("{:.4}", m.value).trim_end_matches('0').trim_end_matches('.').to_string())
         .show(ui, |pu| pu.bar_chart(egui_plot::BarChart::new("histogram", bars)));

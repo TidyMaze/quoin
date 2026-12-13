@@ -302,7 +302,7 @@ impl Panel for TypesPanel {
                 });
                 if let DatePick::Custom(s) = &mut d.date { changed |= ui.text_edit_singleline(s).changed() }
             }
-            ui.checkbox(&mut d.remember, tp("types.remember"));
+            crate::theme::check(ui, &mut d.remember, tp("types.remember"));
             match d.to_override() {
                 Ok(_) => {}
                 Err(e) => { ui.colored_label(p.warn, format!("! {e}")); }
@@ -357,7 +357,7 @@ impl Panel for TypesPanel {
         if self.key_pick.len() != names.len() { self.key_pick = vec![false; names.len()] }
         let cur_key = doc.table().unique_key_names();
         if !cur_key.is_empty() { ui.label(RichText::new(tf("types.key.current", &[("k", cur_key.join(", "))])).color(p.ok)); }
-        ui.horizontal_wrapped(|ui| { for (i, n) in names.iter().enumerate() { ui.checkbox(&mut self.key_pick[i], n); } });
+        ui.horizontal_wrapped(|ui| { for (i, n) in names.iter().enumerate() { crate::theme::check(ui, &mut self.key_pick[i], n); } });
         ui.horizontal(|ui| {
             let pick: Vec<String> = names.iter().enumerate().filter(|(i, _)| self.key_pick[*i]).map(|(_, n)| n.clone()).collect();
             if ui.add_enabled(!pick.is_empty() && self.key_job.is_none(), egui::Button::new(tp("types.key.declare"))).clicked() { self.key_msg = None; self.key_job = Some(spawn_declare_key(doc.table_arc(), pick)) }

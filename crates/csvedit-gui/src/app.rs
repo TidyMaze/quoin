@@ -1,5 +1,5 @@
 use crate::grid::{self, GridOut, ROW_H};
-use crate::keymap::{Action, Config, KeyEv, Mods, Resolver, Theme, VimMode};
+use crate::keymap::{Action, Config, KeyEv, Mods, Resolver, Theme};
 use crate::i18n::{t, tf};
 use crate::model::*;
 use crate::theme::Palette;
@@ -218,19 +218,17 @@ impl App {
 
     fn handle_input(&mut self, ctx: &egui::Context) {
         let events = ctx.input(|i| i.events.clone());
-        let vim_normal = self.res.vim_enabled() && self.res.vim_mode() != VimMode::Insert;
         let mut skip_text = false;
         for ev in events {
             match ev {
                 egui::Event::Key { key, pressed: true, modifiers, .. } => {
                     let k = Self::key_ev(key, modifiers);
                     if let Some(a) = self.res.resolve(&k) { skip_text = true; self.act(ctx, a) }
-                    else if vim_normal { skip_text = true }
                 }
                 egui::Event::Copy => self.act(ctx, Action::Copy),
                 egui::Event::Cut => self.act(ctx, Action::Cut),
                 egui::Event::Paste(s) => { if let Some(d) = self.ws.cur() { if let Err(e) = d.paste(&s) { d.set_status(e.to_string()) } d.reveal = true } }
-                egui::Event::Text(s) if !skip_text && !vim_normal && !s.chars().all(|c| c.is_control()) => {
+                egui::Event::Text(s) if !skip_text && !s.chars().all(|c| c.is_control()) => {
                     if let Some(d) = self.ws.cur() { if !d.is_editing() { if let Err(e) = d.begin_edit(Some(s)) { d.set_status(e.to_string()) } } }
                 }
                 egui::Event::Text(_) => skip_text = false,
@@ -271,15 +269,14 @@ impl App {
     #[cfg(feature = "control")]
     fn settings_page(&self) -> csvedit_control::protocol::SettingsPage {
         let c = self.res.config();
-        csvedit_control::protocol::SettingsPage { theme: if self.theme == Theme::Light { "light" } else { "dark" }.into(), vim: c.vim, keys: c.keys.clone(), actions: crate::keymap::Action::ALL.iter().map(|a| a.name().to_string()).collect() }
+        csvedit_control::protocol::SettingsPage { theme: if self.theme == Theme::Light { "light" } else { "dark" }.into(), keys: c.keys.clone(), actions: crate::keymap::Action::ALL.iter().map(|a| a.name().to_string()).collect() }
     }
     /// The user allowed an agent's `set_settings`: validate everything first, then apply and write the config file.
     #[cfg(feature = "control")]
     fn apply_settings(&mut self, ctx: &egui::Context, req: crate::control_host::SettingsReq) -> Result<(), String> {
-        let crate::control_host::SettingsReq::Set { theme, vim, keys } = req else { return Ok(()) };
+        let crate::control_host::SettingsReq::Set { theme, keys } = req else { return Ok(()) };
         let mut cfg = self.res.config().clone();
         if let Some(t) = theme { cfg.theme = match t.as_str() { "dark" => Theme::Dark, "light" => Theme::Light, o => return Err(format!("unknown theme {o:?} (dark|light)")) } }
-        if let Some(v) = vim { cfg.vim = v }
         if let Some(k) = keys { for (key, act) in &k { if crate::keymap::Action::from_name(act).is_none() { return Err(format!("unknown action {act:?} for key {key:?}")) } } cfg.keys = k }
         cfg.save().map_err(|e| format!("cannot write the config file: {e}"))?;
         let th = cfg.theme;
@@ -314,7 +311,6 @@ impl App {
             Action::None => return,
             _ => {}
         }
-        let vim_insert_start = self.res.vim_mode() == VimMode::Insert;
         let Some(d) = self.ws.cur() else { return };
         let r: Result<(), GuiError> = (|| {
             match a {
@@ -334,8 +330,8 @@ impl App {
                 FindNext => { if let Some((p, f)) = d.last_search() { d.start_find(&p, f)? } }
                 FindPrev => { if let Some((p, f)) = d.last_search() { d.start_find(&p, !f)? } }
                 ClearFilter => d.clear_filter(),
-                InsertRowBelow => { d.insert_row(true)?; if vim_insert_start { d.begin_edit(Option::None)? } }
-                InsertRowAbove => { d.insert_row(false)?; if vim_insert_start { d.begin_edit(Option::None)? } }
+                InsertRowBelow => { d.insert_row(true)?; }
+                InsertRowAbove => { d.insert_row(false)?; }
                 DeleteRow => d.delete_rows()?, DuplicateRow => d.duplicate_row()?,
                 MoveRowUp => d.move_row(-1)?, MoveRowDown => d.move_row(1)?,
                 InsertColRight => d.insert_col(true)?, DeleteCol => d.delete_col()?, DuplicateCol => d.duplicate_col()?,
@@ -344,8 +340,7 @@ impl App {
             }
             Ok(())
         })();
-        if let Err(e) = r { d.set_status(e.to_string()); if !d.is_editing() { self.res.end_insert() } }
-        else if a == Edit && !d.is_editing() { self.res.end_insert() }
+        if let Err(e) = r { d.set_status(e.to_string()) }
         d.reveal = true;
     }
 
@@ -395,8 +390,6 @@ impl App {
             ui.menu_button(t("menu.view"), |ui| {
                 if ui.button(t("m.theme")).clicked() { act = Some(Action::ToggleTheme); ui.close() }
                 if ui.button(t("m.errpanel")).clicked() { act = Some(Action::ToggleErrors); ui.close() }
-                let mut vim = self.res.vim_enabled();
-                if crate::theme::check(ui, &mut vim, t("m.vim")).changed() { self.res.set_vim(vim) }
                 if let Some(d) = self.ws.cur() { if ui.button(t("m.showcols")).clicked() { d.show_all_cols(); ui.close() } if ui.button(t("m.unfreeze")).clicked() { d.set_frozen(0); ui.close() } }
             });
             #[cfg(feature = "control")]
@@ -465,7 +458,6 @@ impl App {
 
     fn ui_status(&mut self, ui: &mut egui::Ui) {
         let pal = self.pal;
-        let vim = if self.res.vim_enabled() { Some(self.res.vim_mode()) } else { Option::None };
         let Some(d) = self.ws.docs.get(self.ws.active) else { ui.label(t("empty.drop")); return };
         if d.is_sorting() { ui.horizontal(|ui| { ui.spinner(); ui.label(t("job.sort")); }); return }
         #[cfg(feature = "control")]
@@ -506,7 +498,6 @@ impl App {
                 ui.add(egui::ProgressBar::new(frac).desired_width(220.0).text(match k { JobKind::Filter => t("job.filter"), JobKind::Find => t("job.find"), JobKind::Sort => t("job.sort"), JobKind::Save => t("job.save"), JobKind::Key => t("job.key") }));
                 if ui.small_button(t("job.cancel")).clicked() { self.cancel_job = true }
             }
-            if let Some(v) = vim { ui.separator(); ui.label(RichText::new(match v { VimMode::Normal => "NORMAL", VimMode::Insert => "INSERT", VimMode::Visual => "VISUAL" }).strong()); }
             if !d.status().is_empty() { ui.separator(); ui.label(RichText::new(d.status()).color(pal.dim)); }
             if let Some(e) = &self.cfg_error { ui.separator(); ui.label(RichText::new(e).color(pal.error)); }
         });
@@ -688,7 +679,6 @@ impl App {
                         egui::Grid::new("keys").striped(true).show(ui, |ui| {
                             for (k, a) in self.res.help_lines() { ui.label(RichText::new(k).monospace()); ui.label(a); ui.end_row(); }
                         });
-                        if self.res.vim_enabled() { ui.separator(); ui.label(t("help.vim")); }
                     });
                 });
                 if open { keep = Some(Dialog::Help) }
@@ -932,7 +922,6 @@ impl eframe::App for App {
         for id in self.registry.ids() { if self.registry.is_open(id) && !dock.contains(&DockTab::Panel(id)) { self.registry.close(id); } }
         self.dock = dock;
         let active = self.ws.active;
-        if out.edit_ended { self.res.end_insert() }
         if let Some((j, desc)) = out.header_menu_sort { if let Some(d) = self.ws.cur() { if let Err(e) = d.start_sort(j, SortKind::Text, desc) { d.set_status(e.to_string()) } } }
         if let Some(a) = out.cell_menu { self.act(ctx, a) }
         if !kb_busy { self.handle_input(ctx) }
