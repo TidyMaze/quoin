@@ -1,0 +1,5 @@
+# Dev builds link Homebrew's DuckDB (2.0.1, same as the bundled crate) instead of compiling it: `brew install duckdb`.
+# Release/publish builds use the `duckdb-bundled` feature (compiles DuckDB, no system dependency).
+[env]
+DUCKDB_LIB_DIR = "/opt/homebrew/lib"
+DUCKDB_INCLUDE_DIR = "/opt/homebrew/include"

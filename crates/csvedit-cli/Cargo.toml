@@ -11,6 +11,7 @@ path = "src/main.rs"
 default = []
 # query/join/diff and Parquet export (pulls DuckDB, bundled: slow first build)
 sql = ["dep:csvedit-query", "csvedit-export/sql"]
+duckdb-bundled = ["sql", "csvedit-query/duckdb-bundled", "csvedit-export/duckdb-bundled"]
 
 [dependencies]
 csvedit-core = { path = "../csvedit-core" }

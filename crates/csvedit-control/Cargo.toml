@@ -8,6 +8,7 @@ description = "UI-agnostic control protocol for csvedit: commands, events, Unix-
 default = []
 # SQL support in the reference controller (pulls DuckDB, bundled: slow first build)
 sql = ["dep:csvedit-query", "csvedit-export/sql"]
+duckdb-bundled = ["sql", "csvedit-query/duckdb-bundled", "csvedit-export/duckdb-bundled"]
 
 [dependencies]
 csvedit-core = { path = "../csvedit-core" }

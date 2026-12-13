@@ -11,6 +11,7 @@ path = "src/main.rs"
 [features]
 default = []
 sql = ["csvedit-control/sql"]
+duckdb-bundled = ["sql", "csvedit-control/duckdb-bundled"]
 
 [dependencies]
 csvedit-control = { path = "../csvedit-control" }
