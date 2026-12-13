@@ -47,11 +47,14 @@ pub struct SqlPanel {
     versions: Vec<u64>,
     page: (usize, Vec<Vec<Option<String>>>),
     note: String,
+    /// Test / screenshot hook (CSVEDIT_SCRIPT `sql:` and `sqledit:`): text to put in the editor, run it or only focus the editor.
+    script: Option<(String, bool)>, focus_frames: u8,
 }
 
 impl SqlPanel {
+    pub fn script(&mut self, text: String, run: bool) { self.script = Some((text, run)) }
     pub fn new() -> Result<SqlPanel, String> {
-        Ok(SqlPanel { session: SqlSession::new().map_err(|e| e.to_string())?, text: "SELECT * FROM ".into(), cmp: None, cmp_nav: false, last_req: (String::new(), 0), versions: vec![], page: (0, vec![]), note: String::new() })
+        Ok(SqlPanel { session: SqlSession::new().map_err(|e| e.to_string())?, text: "SELECT * FROM ".into(), cmp: None, cmp_nav: false, last_req: (String::new(), 0), versions: vec![], page: (0, vec![]), note: String::new(), script: None, focus_frames: 0 })
     }
     fn tables(docs: &[&Doc]) -> Vec<SqlTable> {
         let mut used: Vec<String> = vec![];
@@ -78,6 +81,11 @@ impl SqlPanel {
         }
         if let Some(c) = self.cmp.as_mut() { if c.poll() { ctx.request_repaint() } else if c.is_pending() { ctx.request_repaint_after(std::time::Duration::from_millis(8)) } }
         let eid = egui::Id::new("sql_editor");
+        if let Some((t, run)) = self.script.take() {
+            self.text = t;
+            if run { if let Err(e) = self.session.run(&self.text, tables.clone()) { self.note = e } else { self.note.clear(); self.page = (0, vec![]) } } else { self.focus_frames = 5 }
+        }
+        if self.focus_frames > 0 { self.focus_frames -= 1; ctx.memory_mut(|m| m.request_focus(eid)); ctx.request_repaint() }
         let popup = self.cmp.as_ref().is_some_and(|c| !c.items().is_empty());
         let (run, tab, esc, down, up) = ctx.input_mut(|i| (
             i.consume_key(Modifiers::COMMAND, Key::Enter),

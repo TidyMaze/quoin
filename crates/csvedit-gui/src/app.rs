@@ -67,6 +67,10 @@ pub struct App {
     #[cfg(feature = "control")]
     control: Option<crate::control_host::ControlHost>, // attached mode; only when the config says `control = true`
     #[cfg(feature = "sql")]
+    sql_script: Option<(String, bool)>,
+    /// Script hook `focus:`: report the window as focused (screenshots of text editors: egui hides the caret and the completion popup in an unfocused window).
+    force_focus: bool,
+    #[cfg(feature = "sql")]
     sql: (Option<crate::sql_panel::SqlPanel>, bool), // (panel built on first open, open)
     #[cfg(feature = "ai")]
     ai: Option<(crate::ai_panel::AiPanel, bool)>, // (panel, open): only built when the config says `ai = true`
@@ -126,6 +130,9 @@ impl App {
             control,
             #[cfg(feature = "ai")]
             ai,
+            #[cfg(feature = "sql")]
+            sql_script: None,
+            force_focus: false,
             #[cfg(feature = "sql")]
             sql: (None, false),
             dock: Dock::new(), registry: crate::panels::Registry::default(), ws: Workspace::default(), res: Resolver::new(cfg), pal: Palette::of(theme), theme, open_rx, open_tx, loading: vec![], dialog: None, bar: None, bar_text: String::new(),
@@ -811,12 +818,14 @@ fn parse_key(name: &str) -> Option<Key> {
 impl eframe::App for App {
     /// Scripted input for tests and screenshots: CSVEDIT_SCRIPT="down;down;text:abc;enter;key:cmd+z;wait:10;shot:/path.png".
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if self.force_focus { raw.focused = true }
         if self.script.is_empty() || self.ws.docs.is_empty() { return }
         if self.script_wait > 0 { self.script_wait -= 1; return }
         let Some(step) = self.script.pop_front() else { return };
         let (cmd, arg) = step.split_once(':').unwrap_or((step.as_str(), ""));
         match cmd {
             "wait" => self.script_wait = arg.parse().unwrap_or(1),
+            "focus" => self.force_focus = true,
             "text" => raw.events.push(egui::Event::Text(arg.to_string())),
             "paste" => raw.events.push(egui::Event::Paste(arg.replace("\\t", "\t").replace("\\n", "\n"))),
             "shot" => { self.shot = Some((arg.to_string(), false)); self.timing.grid_frames.push(0.0) }
@@ -833,6 +842,10 @@ impl eframe::App for App {
             } }
             "sleep" => { if let Ok(ms) = arg.parse::<u64>() { std::thread::sleep(std::time::Duration::from_millis(ms)); _ctx.request_repaint() } }
             "panel" => { self.registry.open(arg); }
+            #[cfg(feature = "sql")]
+            "sql" => { self.sql.1 = true; self.sql_script = Some((arg.to_string(), true)) }
+            #[cfg(feature = "sql")]
+            "sqledit" => { self.sql.1 = true; self.sql_script = Some((arg.to_string(), false)) }
             #[cfg(feature = "ai")]
             "aipanel" => { if let Some((_, open)) = self.ai.as_mut() { *open = true } }
             #[cfg(feature = "control")]
@@ -910,6 +923,8 @@ impl eframe::App for App {
         // lazily built panels, then the dock: flags (menu, banner, shortcuts) -> dock tabs, and back when the user closes a tab
         #[cfg(feature = "sql")]
         if self.sql.1 && self.sql.0.is_none() { match crate::sql_panel::SqlPanel::new() { Ok(p) => self.sql.0 = Some(p), Err(e) => { self.sql.1 = false; if let Some(d) = self.ws.cur() { d.set_status(format!("SQL : {e}")) } } } }
+        #[cfg(feature = "sql")]
+        if self.sql_script.is_some() { if let Some(p) = self.sql.0.as_mut() { if let Some((t, r)) = self.sql_script.take() { p.script(t, r) } } }
         let want_errors = self.errors_open && self.ws.docs.get(self.ws.active).is_some_and(|d| !d.is_sorting() && d.error_count() > 0);
         self.dock.sync(&DockTab::Errors, want_errors);
         #[cfg(feature = "sql")]

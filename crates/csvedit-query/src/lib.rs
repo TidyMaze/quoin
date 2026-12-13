@@ -158,7 +158,7 @@ impl Db {
         limits.temp_dir = limits.temp_dir.join(format!("db{}", N.fetch_add(1, Ordering::Relaxed)));
         let conn = Connection::open_in_memory()?;
         let mem = limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
-        let free_mb = free_space(&std::env::temp_dir()).map_or(u64::MAX, |f| f >> 21);
+        let free_mb = free_space(&limits.temp_dir).map_or(u64::MAX, |f| f >> 20);
         let max_temp = limits.max_temp_mb.min(free_mb.saturating_sub(KEEP_FREE_MB).max(1024));
         std::fs::create_dir_all(&limits.temp_dir).map_err(|e| QueryError::Duck(format!("temp dir: {e}")))?;
         conn.execute_batch(&format!(

@@ -130,3 +130,4 @@
 23:38 gui T06 keymap contexts: 7 tests in tests/keymap.rs red (compile) then green; app wiring (key_context) and ADR text checked by build only, not exercised in the app
 23:41 gui T09 settings contexts: 5 tests in panels_settings red (compile) then green; selector UI by screenshot only, shadow/keep-both buttons not exercised in the app (no key injection hook)
 23:44 gui T24: histogram partial label (stats.sampled_partial) and indexing click-tests on 10gb by screenshot only, no automated test for the label
+23:53 gui T07: README shots by qa/readme-shots.sh (script hooks sql:/sqledit:/focus:, CSVEDIT_SIZE); screenshot-only, no unit test, checked by eye + width>=1600 check in the script

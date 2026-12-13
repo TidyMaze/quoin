@@ -4,6 +4,8 @@ use crate::{lit, qi, Db, QueryError, ResultTable, Result};
 /// Memory limit (MB) of the spilling plans (exact median by sort, diff by key+hash): the window and sort operators hold memory
 /// outside the buffer manager, measured RSS ~ limit + 250 MB.
 const SPILL_PLAN_MB: usize = 300;
+/// Hash buckets of the key-and-hash join of the diff on big tables (the full join does not fit 300 MB at 142 M rows).
+const GRACE_PARTS: u32 = 64;
 
 pub const MAX_PIVOT: usize = 1000;
 
@@ -182,7 +184,7 @@ impl Db {
             let fwd = others.iter().map(|c| qi(c)).collect::<Vec<_>>();
             let rev = fwd.iter().rev().cloned().collect::<Vec<_>>();
             // two independent 64-bit hashes of the non-key cells: a changed row is missed with probability 2^-128
-            let hs = |t: &str| format!("CREATE TEMP TABLE {} AS SELECT {kl}, {} AS h1, {} AS h2 FROM {}", qi(if t == a { &ta } else { &tb }),
+            let hs = |t: &str| format!("CREATE TEMP TABLE {} AS SELECT {kl}, {} AS h1, {} AS h2, CAST(hash({kl}) % {GRACE_PARTS} AS UTINYINT) AS p FROM {}", qi(if t == a { &ta } else { &tb }),
                 if fwd.is_empty() { "0::UBIGINT".to_string() } else { format!("hash({})", fwd.join(", ")) },
                 if fwd.is_empty() { "0::UBIGINT".to_string() } else { format!("hash('s', {})", rev.join(", ")) }, qi(t));
             let r = (|| -> Result<()> {
@@ -196,8 +198,15 @@ impl Db {
                     }
                 }
                 let sel_k = keys.iter().map(|k| format!("coalesce(x.{q}, y.{q}) AS {q}", q = qi(k))).collect::<Vec<_>>().join(", ");
-                self.exec_spilling(&[format!("CREATE TEMP TABLE {} AS SELECT {sel_k} FROM {} x FULL OUTER JOIN {} y ON {on} WHERE x.{k0} IS NULL OR y.{k0} IS NULL OR x.h1 <> y.h1 OR x.h2 <> y.h2",
-                    qi(&tk), qi(&ta), qi(&tb)), format!("DROP TABLE {}", qi(&ta)), format!("DROP TABLE {}", qi(&tb))], SPILL_PLAN_MB)
+                // grace join: one pass per hash bucket of the key (equal keys share a bucket), each pass joins ~1/GRACE_PARTS of the rows
+                let mut passes = vec![];
+                for part in 0..GRACE_PARTS {
+                    let (fa, fb) = (format!("(SELECT * FROM {} WHERE p = {part})", qi(&ta)), format!("(SELECT * FROM {} WHERE p = {part})", qi(&tb)));
+                    let body = format!("SELECT {sel_k} FROM {fa} x FULL OUTER JOIN {fb} y ON {on} WHERE x.{k0} IS NULL OR y.{k0} IS NULL OR x.h1 <> y.h1 OR x.h2 <> y.h2");
+                    passes.push(if part == 0 { format!("CREATE TEMP TABLE {} AS {body}", qi(&tk)) } else { format!("INSERT INTO {} {body}", qi(&tk)) });
+                }
+                passes.push(format!("DROP TABLE {}", qi(&ta))); passes.push(format!("DROP TABLE {}", qi(&tb)));
+                self.exec_spilling(&passes, SPILL_PLAN_MB)
             })();
             if let Err(e) = r { let _ = self.exec_spilling(&cleanup, SPILL_PLAN_MB); return Err(e) }
             let only = |t: &str| format!("(SELECT * FROM {} WHERE ({kl}) IN (SELECT {kl} FROM {}))", qi(t), qi(&tk));

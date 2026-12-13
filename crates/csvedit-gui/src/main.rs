@@ -23,7 +23,7 @@ fn main() {
     };
     let opts = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
-        viewport: eframe::egui::ViewportBuilder::default().with_inner_size([1360.0, 860.0]).with_title("quoin").with_icon(icon).with_drag_and_drop(true),
+        viewport: eframe::egui::ViewportBuilder::default().with_inner_size(std::env::var("CSVEDIT_SIZE").ok().and_then(|v| { let (w, h) = v.split_once('x')?; Some([w.parse().ok()?, h.parse().ok()?]) }).unwrap_or([1360.0, 860.0])).with_title("quoin").with_icon(icon).with_drag_and_drop(true),
         ..Default::default()
     };
     eframe::run_native("quoin", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, files, cfg, err, t0))))).unwrap();
