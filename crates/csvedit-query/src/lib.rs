@@ -277,7 +277,8 @@ impl Db {
         let conn = self.0.conn.lock().unwrap();
         let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
         let _ = conn.execute_batch(&format!("SET memory_limit = '{}MB'; SET preserve_insertion_order = false", normal.min(mem_mb)));
-        let r = (|| { for q in sqls { self.run_growing(&conn, q)? } Ok(()) })();
+        let trace = std::env::var_os("QUOIN_SQL_TRACE").is_some();
+        let r = (|| { for q in sqls { let t0 = std::time::Instant::now(); let r = self.run_growing(&conn, q); if trace { eprintln!("[sql {:>6.1}s] {} -> {}", t0.elapsed().as_secs_f32(), q.chars().take(110).collect::<String>(), if r.is_ok() { "ok".to_string() } else { "ERR".into() }) } r? } Ok(()) })();
         let _ = conn.execute_batch(&format!("SET memory_limit = '{normal}MB'; SET preserve_insertion_order = true"));
         r
     }
