@@ -111,3 +111,4 @@
 21:55 | mcp coverage: gui panel_types/stats/groupby/diff mapped | red: seen (reported by query) | green: coverage 2
 21:59 gui2: per-op memory + friendly engine errors | red: friendly_error test written first (missing fn); no red phase for the measurement | green: groupby 30, diff 10, ui 5, i18n; per-op RSS table in qa/perf-results.md
 22:02 gui2: export never targets the source/sidecar (default <stem>-export.<ext>); replace Apply next to Preview with honest count | red: not shown (tests and code written in one step, a deliberate regression check not done); snapshot harness moved to run_steps(4) because run() panicked on spinner repaints | green: export 24, replace 21, all panels_* with --features sql
+22:02 gui2: export-overwrite guard proven red | red: with check_target commented out, exporting onto the source returned Ok(Done{path: <source>}) i.e. the open file was overwritten, test failed at unwrap_err | green: guard restored, panels_export 24/24
