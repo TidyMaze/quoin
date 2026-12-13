@@ -275,3 +275,41 @@ fn json_number_grammar_is_strict() {
     assert!(json_number("0") && json_number("-12") && json_number("3.5") && json_number("-0.5e-3") && json_number("1E+3"));
     for bad in ["", "007", "+1", ".5", "5.", "1,5", "NaN", "inf", "0x10", "1e", "-", " 1"] { assert!(!json_number(bad), "{bad}") }
 }
+
+// ---- data safety: the export never lands on the file it reads, nor on its sidecar ----
+#[test]
+fn the_default_target_is_never_the_source() {
+    let p = default_export_path(Some(std::path::Path::new("/data/orders.csv")), Format::Csv);
+    assert_eq!(p, std::path::PathBuf::from("/data/orders-export.csv"));
+    assert_eq!(default_export_path(Some(std::path::Path::new("/data/orders.csv")), Format::Parquet), std::path::PathBuf::from("/data/orders-export.parquet"));
+    assert_eq!(default_export_path(None, Format::Json), std::path::PathBuf::from("export.json"));
+    for f in Format::ALL { assert_ne!(default_export_path(Some(std::path::Path::new("/d/a.tsv")), f), std::path::PathBuf::from("/d/a.tsv")) }
+}
+
+#[test]
+fn exporting_onto_the_source_or_its_sidecar_is_refused_and_nothing_is_touched() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = dir.path().join("orders.csv");
+    std::fs::write(&src, "id,name\n1,a\n").unwrap();
+    let side = csvedit_core::Sidecar::path_for(&src);
+    std::fs::write(&side, "{}").unwrap();
+    let t = Table::open(&src, &OpenOptions { delimiter: Some(b','), ..Default::default() }).unwrap();
+    let before = std::fs::read(&src).unwrap();
+    // the same file by another spelling: ./ and a symlink
+    let link = dir.path().join("link.csv");
+    std::os::unix::fs::symlink(&src, &link).unwrap();
+    let dotted = dir.path().join(".").join("orders.csv");
+    for target in [src.clone(), dotted, link, side.clone()] {
+        let mut s = spec(Format::Csv, &target);
+        s.from = Some(src.clone());
+        let e = run_export(&t, &s, &no(), &mut |_, _| {}).unwrap_err();
+        assert!(e.contains("fichier source") || e.contains("source"), "{e}");
+        assert_eq!(std::fs::read(&src).unwrap(), before, "source untouched via {}", target.display());
+        assert_eq!(std::fs::read(&side).unwrap(), b"{}", "sidecar untouched");
+        assert!(!part_path(&target).exists(), "no .part left");
+    }
+    // a different name still works
+    let mut s = spec(Format::Csv, &dir.path().join("orders-export.csv"));
+    s.from = Some(src.clone());
+    assert!(run_export(&t, &s, &no(), &mut |_, _| {}).is_ok());
+}

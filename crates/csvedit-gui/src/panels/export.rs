@@ -51,6 +51,29 @@ impl ExportSpec {
     }
 }
 
+/// `<stem>-export.<ext>` next to the source, so a click on Export can never aim at the file that is open.
+pub fn default_export_path(source: Option<&Path>, f: Format) -> PathBuf {
+    match source {
+        Some(p) => { let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into()); p.with_file_name(format!("{stem}-export.{}", f.ext())) }
+        None => PathBuf::from(format!("export.{}", f.ext())),
+    }
+}
+/// The real file behind a path that may not exist yet: the parent is resolved (symlinks, `.`), the name is kept.
+fn resolved(p: &Path) -> PathBuf {
+    if let Ok(c) = std::fs::canonicalize(p) { return c }
+    let name = p.file_name().map(|n| n.to_owned()).unwrap_or_default();
+    let parent = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    std::fs::canonicalize(parent).map(|d| d.join(&name)).unwrap_or_else(|_| p.to_path_buf())
+}
+/// An export never overwrites the file it reads from, nor that file's sidecar.
+fn check_target(s: &ExportSpec) -> Result<(), String> {
+    let Some(src) = &s.from else { return Ok(()) };
+    let target = resolved(&s.path);
+    if target == resolved(src) || target == resolved(&csvedit_core::Sidecar::path_for(src)) {
+        return Err(format!("{} est le fichier source (ou son fichier de réglages) : choisissez un autre nom, rien n'a été écrit", s.path.display()));
+    }
+    Ok(())
+}
 pub fn part_path(p: &Path) -> PathBuf { let mut s = p.as_os_str().to_owned(); s.push(".part"); PathBuf::from(s) }
 
 pub fn sanitize_table(name: &str) -> String {
@@ -303,6 +326,7 @@ pub struct Done { pub path: PathBuf, pub rows: usize }
 /// `progress(bytes_done, bytes_estimated)`; returns the error text, "cancelled" for a cancel.
 pub fn run_export(t: &Table, s: &ExportSpec, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<Done, String> {
     check_ready(t, s)?;
+    check_target(s)?;
     let part = part_path(&s.path);
     let est = std::fs::metadata(s.from.as_deref().unwrap_or(&s.path)).map(|m| m.len()).unwrap_or(0);
     let est = estimate_bytes(t, s, if est == 0 { 1 } else { est });
@@ -411,7 +435,7 @@ impl Panel for ExportPanel {
             let stem = doc.path().and_then(|x| x.file_stem()).map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "export".into());
             self.spec.sql_table = sanitize_table(&stem);
             self.spec.sheet = default_sheet(Path::new(&stem));
-            self.path_text = doc.path().map(|x| x.with_extension(self.spec.format.ext()).display().to_string()).unwrap_or_else(|| format!("{stem}.{}", self.spec.format.ext()));
+            self.path_text = doc.path().map(|x| default_export_path(Some(x), self.spec.format).display().to_string()).unwrap_or_else(|| format!("{stem}.{}", self.spec.format.ext()));
         }
         ui.horizontal_wrapped(|ui| {
             for f in Format::ALL {
