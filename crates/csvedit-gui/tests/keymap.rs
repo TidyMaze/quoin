@@ -91,3 +91,78 @@ fn vim_is_gone_old_configs_still_load() {
     assert_eq!(r.resolve(&k("j", "")), None);
     assert_eq!(r.resolve(&k("h", "")), None);
 }
+
+// ---- contexts (ADR 0026): global, grid, cell editor, SQL editor, panel, dialog; the most specific wins ----
+
+#[test]
+fn contexts_have_names_and_a_specificity_chain() {
+    for (c, n) in [(Context::Global, "global"), (Context::Grid, "grid"), (Context::CellEditor, "cell_editor"), (Context::SqlEditor, "sql_editor"), (Context::Panel, "panel"), (Context::Dialog, "dialog")] {
+        assert_eq!(c.name(), n);
+        assert_eq!(Context::from_name(n), Some(c));
+    }
+    assert_eq!(Context::from_name("nowhere"), None);
+    assert_eq!(Context::CellEditor.chain(), [Context::CellEditor, Context::Grid, Context::Global]);
+    assert_eq!(Context::SqlEditor.chain(), [Context::SqlEditor, Context::Global]);
+    assert_eq!(Context::Panel.chain(), [Context::Panel, Context::Global]);
+    assert_eq!(Context::Dialog.chain(), [Context::Dialog, Context::Global]);
+    assert_eq!(Context::Grid.chain(), [Context::Grid, Context::Global]);
+    assert_eq!(Context::Global.chain(), [Context::Global]);
+}
+
+#[test]
+fn the_defaults_and_old_flat_configs_are_global_and_resolve_in_every_context() {
+    let mut r = Resolver::new(Config::from_toml("[keys]\n\"ctrl+j\" = \"move_down\"\n").unwrap());
+    for c in [Context::Global, Context::Grid, Context::CellEditor, Context::SqlEditor, Context::Panel, Context::Dialog] {
+        assert_eq!(r.resolve_in(&k("z", "mod"), c), Some(Action::Undo), "{c:?}");
+        assert_eq!(r.resolve_in(&k("j", "ctrl"), c), Some(Action::MoveDown), "{c:?}");
+    }
+    assert_eq!(r.resolve(&k("z", "mod")), r.resolve_in(&k("z", "mod"), Context::Grid), "resolve() keeps its old meaning");
+}
+
+#[test]
+fn the_most_specific_context_wins_and_siblings_do_not_see_it() {
+    let c = Config::from_toml("[keys]\n\"enter\" = \"edit\"\n[keys.cell_editor]\n\"enter\" = \"move_down\"\n[keys.panel]\n\"mod+f\" = \"find_next\"\n").unwrap();
+    let mut r = Resolver::new(c);
+    assert_eq!(r.resolve_in(&k("enter", ""), Context::CellEditor), Some(Action::MoveDown));
+    assert_eq!(r.resolve_in(&k("enter", ""), Context::Grid), Some(Action::Edit), "the cell editor binding is invisible in the grid");
+    assert_eq!(r.resolve_in(&k("enter", ""), Context::Panel), Some(Action::Edit));
+    assert_eq!(r.resolve_in(&k("f", "mod"), Context::Panel), Some(Action::FindNext));
+    assert_eq!(r.resolve_in(&k("f", "mod"), Context::Grid), Some(Action::Find));
+    // the cell editor sits on top of the grid: a grid binding is seen from the editor, a cell-editor one wins over it
+    let mut r = Resolver::new(Config::from_toml("[keys.grid]\n\"j\" = \"move_down\"\n").unwrap());
+    assert_eq!(r.resolve_in(&k("j", ""), Context::CellEditor), Some(Action::MoveDown));
+    assert_eq!(r.resolve_in(&k("j", ""), Context::SqlEditor), None);
+}
+
+#[test]
+fn none_in_a_context_masks_the_inherited_binding_there_only() {
+    let mut r = Resolver::new(Config::from_toml("[keys.sql_editor]\n\"mod+s\" = \"none\"\n").unwrap());
+    assert_eq!(r.resolve_in(&k("s", "mod"), Context::SqlEditor), None);
+    assert_eq!(r.resolve_in(&k("s", "mod"), Context::Grid), Some(Action::Save));
+}
+
+#[test]
+fn contexts_round_trip_through_toml_and_flat_keys_stay_flat() {
+    let c = Config::from_toml("[keys]\n\"ctrl+j\" = \"move_down\"\n[keys.dialog]\n\"enter\" = \"escape\"\n").unwrap();
+    let text = c.to_toml();
+    assert_eq!(Config::from_toml(&text).unwrap(), c, "{text}");
+    assert!(text.contains("\"ctrl+j\" = \"move_down\""), "a global binding is written as before: {text}");
+    assert_eq!(c.keys.get("ctrl+j").map(String::as_str), Some("move_down"));
+    assert_eq!(c.context_keys(Context::Dialog).get("enter").map(String::as_str), Some("escape"));
+}
+
+#[test]
+fn bad_context_tables_are_errors() {
+    assert!(Config::from_toml("[keys.nowhere]\n\"a\" = \"edit\"\n").unwrap_err().contains("nowhere"));
+    assert!(Config::from_toml("[keys.grid]\n\"a\" = \"launch_rockets\"\n").unwrap_err().contains("launch_rockets"));
+    assert!(Config::from_toml("[keys.global]\n\"a\" = \"edit\"\n").is_err(), "global bindings stay directly under [keys]");
+}
+
+#[test]
+fn a_clash_is_per_context_a_binding_in_a_sibling_or_parent_is_not_one() {
+    let r = Resolver::new(Config::from_toml("[keys.panel]\n\"j\" = \"move_down\"\n").unwrap());
+    assert_eq!(r.binding_in(&k("j", ""), Context::Panel), Some(Action::MoveDown));
+    assert_eq!(r.binding_in(&k("j", ""), Context::Grid), None);
+    assert_eq!(r.binding_in(&k("s", "mod"), Context::Global), Some(Action::Save));
+    assert_eq!(r.binding_in(&k("s", "mod"), Context::Panel), None, "binding_in looks at one context only: overriding a global key there is not a clash");
+}

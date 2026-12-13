@@ -1,18 +1,20 @@
 //! Settings (design/files.md section 8): theme, Vim keys, the AI and agent-control switches (off by default) and the key bindings table
 //! with capture and conflicts. Strictness is not a setting here (it stays STRICT by default). The app writes the config on Apply.
-use crate::keymap::{Action, Config, KeyEv, Theme, DEFAULT_KEYS};
+use crate::keymap::{Action, Config, Context, KeyEv, Theme, DEFAULT_KEYS};
 use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum CaptureResult { Bound, Cleared, Cancelled, Conflict { with: Action, key: String }, Refused(String) }
+pub enum CaptureResult { Bound, Cleared, Cancelled, Conflict { with: Action, key: String }, /// The key is bound to another action in a related context (an ancestor or a descendant): both can stay, the more specific one wins.
+    Shadow { with: Action, key: String, context: Context }, Refused(String) }
 
 #[derive(Clone, Debug)]
 pub struct BindingRow { pub action: Action, pub keys: Vec<String>, pub modified: bool }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Pending { pub action: Action, pub spec: String, pub with: Action }
+pub struct Pending { pub action: Action, pub spec: String, pub with: Action, /// The related context that holds the other binding (`None`: the clash is inside the selected context).
+    pub other: Option<Context> }
 
-pub struct SettingsState { cfg: Config, capture: Option<Action>, pending: Option<Pending> }
+pub struct SettingsState { cfg: Config, capture: Option<Action>, pending: Option<Pending>, ctx: Context }
 
 /// "mod+alt+k" -> the canonical form the resolver uses.
 fn canon_spec(spec: &str) -> String {
@@ -23,8 +25,11 @@ fn canon_spec(spec: &str) -> String {
 fn needs_modifier(key: &str) -> bool { key.chars().count() == 1 && key.chars().all(|c| c.is_alphanumeric() || c.is_ascii_punctuation()) }
 
 impl SettingsState {
-    pub fn new(cfg: Config) -> SettingsState { SettingsState { cfg, capture: None, pending: None } }
+    pub fn new(cfg: Config) -> SettingsState { SettingsState { cfg, capture: None, pending: None, ctx: Context::Global } }
     pub fn config(&self) -> &Config { &self.cfg }
+    /// The context the table shows and capture binds in.
+    pub fn context(&self) -> Context { self.ctx }
+    pub fn set_context(&mut self, c: Context) { self.ctx = c; self.capture = None; self.pending = None }
     pub fn set_theme(&mut self, t: Theme) { self.cfg.theme = t }
     pub fn set_ai(&mut self, on: bool) { self.cfg.ai = on }
     pub fn set_control(&mut self, on: bool) { self.cfg.control = on }
@@ -39,16 +44,22 @@ impl SettingsState {
         }
         m
     }
+    /// What is bound in exactly one context (`Global` includes the defaults).
+    fn effective_in(&self, c: Context) -> BTreeMap<String, Action> {
+        if c == Context::Global { return self.effective() }
+        self.cfg.contexts.get(&c).into_iter().flatten().filter_map(|(k, a)| Action::from_name(a).filter(|x| *x != Action::None).map(|x| (canon_spec(k), x))).collect()
+    }
     pub fn keys_of(&self, a: Action) -> Vec<String> { self.effective().into_iter().filter(|(_, x)| *x == a).map(|(k, _)| k).collect() }
     /// The table (search box = `filter`, matched on the action name, label or key).
     pub fn rows(&self, filter: &str) -> Vec<BindingRow> {
         let f = filter.to_lowercase();
-        let eff = self.effective();
-        let overridden: Vec<Action> = self.cfg.keys.values().filter_map(|a| Action::from_name(a)).collect();
-        let masked: Vec<String> = self.cfg.keys.iter().filter(|(_, a)| Action::from_name(a) == Some(Action::None)).map(|(k, _)| canon_spec(k)).collect();
+        let eff = self.effective_in(self.ctx);
+        let own = self.cfg.context_keys(self.ctx);
+        let overridden: Vec<Action> = own.values().filter_map(|a| Action::from_name(a)).collect();
+        let masked: Vec<String> = if self.ctx == Context::Global { own.iter().filter(|(_, a)| Action::from_name(a) == Some(Action::None)).map(|(k, _)| canon_spec(k)).collect() } else { vec![] };
         Action::ALL.iter().copied().filter(|a| *a != Action::None).filter_map(|action| {
             let keys: Vec<String> = eff.iter().filter(|(_, x)| **x == action).map(|(k, _)| k.clone()).collect();
-            let modified = overridden.contains(&action) || DEFAULT_KEYS.iter().any(|(k, a)| Action::from_name(a) == Some(action) && masked.contains(&canon_spec(k)));
+            let modified = overridden.contains(&action) || self.ctx == Context::Global && DEFAULT_KEYS.iter().any(|(k, a)| Action::from_name(a) == Some(action) && masked.contains(&canon_spec(k)));
             let hit = f.is_empty() || action.name().contains(&f) || action.label().to_lowercase().contains(&f) || keys.iter().any(|k| k.contains(&f));
             hit.then_some(BindingRow { action, keys, modified })
         }).collect()
@@ -64,33 +75,63 @@ impl SettingsState {
         if ev.key == "backspace" && ev.canon() == "backspace" { self.clear_binding(action); self.capture = None; return CaptureResult::Cleared }
         if needs_modifier(&ev.key) && !(ev.mods.cmd || ev.mods.ctrl || ev.mods.alt) { return CaptureResult::Refused("a key needs Mod, Ctrl or Alt: plain typing stays free".into()) }
         let spec = ev.canon();
-        if let Some(&with) = self.effective().get(&spec) {
+        if let Some(&with) = self.effective_in(self.ctx).get(&spec) {
             if with == action { self.capture = None; return CaptureResult::Bound }
-            self.pending = Some(Pending { action, spec: spec.clone(), with });
+            self.pending = Some(Pending { action, spec: spec.clone(), with, other: None });
             self.capture = None;
             return CaptureResult::Conflict { with, key: spec };
+        }
+        // a related context (ancestor: shadowed by the new binding; descendant: shadows it) holds the key for another action
+        for c in Context::ALL {
+            if c == self.ctx || !(self.ctx.chain().contains(&c) || c.chain().contains(&self.ctx)) { continue }
+            if let Some(&with) = self.effective_in(c).get(&spec) && with != action {
+                self.pending = Some(Pending { action, spec: spec.clone(), with, other: Some(c) });
+                self.capture = None;
+                return CaptureResult::Shadow { with, key: spec, context: c };
+            }
         }
         self.bind(action, &spec);
         self.capture = None;
         CaptureResult::Bound
     }
-    fn bind(&mut self, a: Action, spec: &str) { self.cfg.keys.insert(spec.to_string(), a.name().to_string()); }
-    /// Replace = the key moves to the new action (the old one loses it); otherwise nothing changes.
+    fn bind(&mut self, a: Action, spec: &str) {
+        if self.ctx == Context::Global { self.cfg.keys.insert(spec.to_string(), a.name().to_string()); }
+        else { self.cfg.contexts.entry(self.ctx).or_default().insert(spec.to_string(), a.name().to_string()); }
+    }
+    /// Remove the binding of `spec` in context `c` (a global default is masked with `none`).
+    fn unbind(&mut self, c: Context, spec: &str) {
+        if c == Context::Global { self.cfg.keys.retain(|k, _| canon_spec(k) != spec); self.cfg.keys.insert(spec.to_string(), "none".into()); }
+        else if let Some(m) = self.cfg.contexts.get_mut(&c) { m.retain(|k, _| canon_spec(k) != spec); if m.is_empty() { self.cfg.contexts.remove(&c); } }
+    }
+    /// Replace = the key moves to the new action (the other binding, in this context or the related one, is removed); otherwise nothing changes.
     pub fn resolve_conflict(&mut self, replace: bool) {
-        if let Some(p) = self.pending.take() && replace { self.bind(p.action, &p.spec) }
+        if let Some(p) = self.pending.take() && replace {
+            if let Some(c) = p.other { self.unbind(c, &p.spec) }
+            self.bind(p.action, &p.spec)
+        }
+    }
+    /// "Garder les deux": only when the other binding lives in a different context (the more specific one wins); inside one context a key has one action.
+    pub fn keep_both(&mut self) {
+        if self.pending.as_ref().is_some_and(|p| p.other.is_some()) { let p = self.pending.take().unwrap(); self.bind(p.action, &p.spec) }
     }
     /// Remove every key of the action (a default key is masked with `none`, so the file says it was removed on purpose).
     pub fn clear_binding(&mut self, a: Action) {
+        if self.ctx != Context::Global { self.drop_own(a); return }
         self.cfg.keys.retain(|_, x| Action::from_name(x) != Some(a));
         for (k, act) in DEFAULT_KEYS { if Action::from_name(act) == Some(a) { self.cfg.keys.insert(canon_spec(k), "none".into()); } }
     }
+    /// Remove the selected (non-global) context's bindings of an action.
+    fn drop_own(&mut self, a: Action) {
+        if let Some(m) = self.cfg.contexts.get_mut(&self.ctx) { m.retain(|_, x| Action::from_name(x) != Some(a)); if m.is_empty() { self.cfg.contexts.remove(&self.ctx); } }
+    }
     pub fn reset_binding(&mut self, a: Action) {
+        if self.ctx != Context::Global { self.drop_own(a); return }
         let defaults: Vec<String> = DEFAULT_KEYS.iter().filter(|(_, x)| Action::from_name(x) == Some(a)).map(|(k, _)| canon_spec(k)).collect();
         self.cfg.keys.retain(|k, x| Action::from_name(x) != Some(a) && !(defaults.contains(&canon_spec(k)) && x == "none"));
         // a default key another action took over comes back to this one
         for d in &defaults { self.cfg.keys.remove(d); }
     }
-    pub fn reset_all_bindings(&mut self) { self.cfg.keys.clear(); self.capture = None; self.pending = None }
+    pub fn reset_all_bindings(&mut self) { self.cfg.keys.clear(); self.cfg.contexts.clear(); self.capture = None; self.pending = None }
 
     pub fn toml_text(&self) -> String { self.cfg.to_toml() }
     /// Apply the text of the TOML view; an invalid text is an error with its line and the previous config is kept.
@@ -140,7 +181,7 @@ impl Panel for SettingsPanel {
                     let k = KeyEv { key: key_name(key), mods: crate::keymap::Mods { cmd: modifiers.command, ctrl: modifiers.ctrl && cfg!(target_os = "macos"), alt: modifiers.alt, shift: modifiers.shift } };
                     match self.st.capture_key(&k) {
                         CaptureResult::Refused(m) => { self.msg = Some((false, m)); self.st.begin_capture(a) }
-                        CaptureResult::Conflict { .. } => self.msg = None,
+                        CaptureResult::Conflict { .. } | CaptureResult::Shadow { .. } => self.msg = None,
                         _ => self.msg = None,
                     }
                     break;
@@ -160,10 +201,21 @@ impl Panel for SettingsPanel {
         self.st.set_theme(cfg.theme); self.st.set_ai(cfg.ai); self.st.set_control(cfg.control);
         ui.separator();
         ui.horizontal(|ui| { ui.heading(tp("settings.keys")); ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text(tp("settings.search")).desired_width(180.0)); if ui.button(tp("settings.reset_all")).clicked() { self.st.reset_all_bindings() } });
+        ui.horizontal(|ui| {
+            ui.label(tp("settings.context"));
+            let mut c = self.st.context();
+            for x in Context::ALL { ui.selectable_value(&mut c, x, x.label()); }
+            if c != self.st.context() { self.st.set_context(c); self.msg = None }
+        });
         if let Some(c) = self.st.pending_conflict().cloned() {
-            ui.horizontal(|ui| {
-                ui.colored_label(p.warn, format!("! {}", tf("settings.conflict", &[("key", c.spec.clone()), ("with", c.with.label().to_string())])));
+            ui.horizontal_wrapped(|ui| {
+                let text = match c.other {
+                    Some(o) => tf("settings.shadow", &[("key", c.spec.clone()), ("with", c.with.label().to_string()), ("ctx", o.label().to_string())]),
+                    None => tf("settings.conflict", &[("key", c.spec.clone()), ("with", c.with.label().to_string())]),
+                };
+                ui.colored_label(p.warn, format!("! {text}"));
                 if ui.button(tp("settings.replace")).clicked() { self.st.resolve_conflict(true) }
+                if c.other.is_some() && ui.button(tp("settings.keep_both")).clicked() { self.st.keep_both() }
                 if ui.button(tp("settings.keep")).clicked() { self.st.resolve_conflict(false) }
             });
         }

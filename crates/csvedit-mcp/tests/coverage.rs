@@ -100,11 +100,12 @@ fn table() -> BTreeMap<String, C> {
     for f in ["write_json", "write_jsonl", "write_markdown", "write_csv", "write_sql_insert", "write_xlsx", "write_parquet", "write_result_parquet"] { put(&format!("export:{f}"), Tool("export")); }
     put("query:typed_view_spec", Tool("sql_query")); put("core:disk_changed", Tool("poll_events")); put("model:disk_changed", Tool("poll_events")); put("model:start_unique_key", Tool("set_column_settings"));
     for f in ["free_space", "part_path", "write_atomic", "write_atomic_stream"] { put(&format!("export:{f}"), Not("file-writing helper behind export / save_as (atomic temp + rename, free-space check)")); }
+    for f in ["set_big_table_bytes", "is_big", "table_bytes"] { put(&format!("query:{f}"), Not("internal to csvedit-query: picks the memory-bounded (spilling) plans for big tables; sql_query, group_by, join and diff apply it by themselves")); }
     put("query:set_overlay_long_range", Not("internal to csvedit-query: how an edited file-backed table is registered for SQL (overlay view)"));
     put("query:new", Tool("sql_query")); put("export:new", internal()); put("export:unique_names", internal());
     for f in ["md_escape"] { put(&format!("export:{f}"), internal()); }
     // ---- app settings (keymap.rs Config) and column / grid state (model.rs Doc)
-    put("config:theme", Tool("get_settings")); put("config:keys", Tool("set_settings"));
+    put("config:theme", Tool("get_settings")); put("config:keys", Tool("set_settings")); put("config:contexts", Not("bindings of the grid / cell editor / SQL editor / panel / dialog contexts (ADR 0026) are edited in the settings panel; set_settings still sets the global ones"));
     put("config:ai", Not("the AI panel is off by default and is the user's decision; the MCP client is itself an AI"));
     put("config:control", Not("this switch is the agent socket itself: enabling it is the user's decision, never the agent's"));
     let ui = || Not("UI state of the window (cursor, selection, open editor, job spinner): the agent addresses cells by row and column");

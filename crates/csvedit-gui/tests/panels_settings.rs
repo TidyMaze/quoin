@@ -107,3 +107,67 @@ fn the_toml_view_applies_or_keeps_the_previous_config_with_the_line_number() {
     assert!(s.apply_toml("[keys]\n\"mod+j\" = \"nope\"").is_err());
     assert!(s.toml_text().contains("theme = \"light\""));
 }
+
+// ---- contexts (ADR 0026, T09): a Contexte selector, per-context clashes, "Garder les deux" ----
+use csvedit_gui::keymap::Context;
+
+#[test]
+fn the_table_shows_one_context_at_a_time() {
+    let mut s = SettingsState::new(Config::from_toml("[keys.grid]\n\"mod+k\" = \"find\"\n").unwrap());
+    assert_eq!(s.context(), Context::Global);
+    assert!(s.rows("").iter().find(|r| r.action == Action::Find).unwrap().keys.contains(&"mod+f".to_string()));
+    s.set_context(Context::Grid);
+    let find = s.rows("").into_iter().find(|r| r.action == Action::Find).unwrap();
+    assert_eq!(find.keys, vec!["mod+k".to_string()], "grid shows only what is bound in the grid");
+    assert!(find.modified);
+    assert!(s.rows("").iter().find(|r| r.action == Action::Save).unwrap().keys.is_empty());
+}
+
+#[test]
+fn a_key_bound_in_another_context_is_a_shadow_not_a_conflict_and_keep_both_binds_it() {
+    let mut s = st();
+    s.set_context(Context::Grid);
+    s.begin_capture(Action::Find);
+    // mod+w is CloseTab in the global context: binding it in the grid shadows it there
+    let r = s.capture_key(&KeyEv::new("w", "mod"));
+    assert_eq!(r, CaptureResult::Shadow { with: Action::CloseTab, key: "mod+w".into(), context: Context::Global });
+    assert!(s.config().contexts.is_empty(), "nothing written while the choice is open");
+    assert!(s.pending_conflict().is_some());
+    s.keep_both();
+    assert_eq!(s.config().context_keys(Context::Grid).get("mod+w").map(String::as_str), Some("find"));
+    assert_eq!(s.config().keys, Config::default().keys, "the global binding is untouched");
+    let mut r = Resolver::new(s.config().clone());
+    assert_eq!(r.resolve_in(&KeyEv::new("w", "mod"), Context::Grid), Some(Action::Find));
+    assert_eq!(r.resolve_in(&KeyEv::new("w", "mod"), Context::Panel), Some(Action::CloseTab));
+    assert_eq!(r.resolve(&KeyEv::new("w", "mod")), Some(Action::Find));
+}
+
+#[test]
+fn replace_after_a_shadow_removes_the_other_binding() {
+    let mut s = st();
+    s.set_context(Context::Grid);
+    s.begin_capture(Action::Find);
+    s.capture_key(&KeyEv::new("w", "mod"));
+    s.resolve_conflict(true);
+    let r = Resolver::new(s.config().clone());
+    assert_eq!(r.binding_in(&KeyEv::new("w", "mod"), Context::Global), None, "the global default is masked");
+    assert_eq!(r.binding_in(&KeyEv::new("w", "mod"), Context::Grid), Some(Action::Find));
+}
+
+#[test]
+fn a_clash_inside_one_context_still_offers_only_replace_or_keep_the_old() {
+    let mut s = SettingsState::new(Config::from_toml("[keys.panel]\n\"mod+j\" = \"save\"\n").unwrap());
+    s.set_context(Context::Panel);
+    s.begin_capture(Action::Find);
+    assert_eq!(s.capture_key(&KeyEv::new("j", "mod")), CaptureResult::Conflict { with: Action::Save, key: "mod+j".into() });
+    s.keep_both();
+    assert!(s.config().context_keys(Context::Panel).get("mod+j").map(String::as_str) == Some("save"), "keep_both is refused inside one context");
+    assert!(s.pending_conflict().is_some());
+}
+
+#[test]
+fn reset_all_clears_every_context() {
+    let mut s = SettingsState::new(Config::from_toml("[keys.grid]\n\"mod+k\" = \"find\"\n").unwrap());
+    s.reset_all_bindings();
+    assert!(s.config().contexts.is_empty() && s.config().keys.is_empty());
+}

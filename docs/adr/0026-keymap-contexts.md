@@ -14,4 +14,9 @@ Key bindings are scoped to contexts: global, grid, cell editor, SQL editor, pane
 
 ## Consequences
 
-keymap.rs and the settings panel (conflict detection) must resolve per context; the settings key capture already flags clashes (see themes-keys K8). Implementation and tests for contexts: not evidenced yet (not done). Conflict rules between contexts: not recorded.
+Implemented in `keymap.rs` (2026-12-14): `Context` (`global`, `grid`, `cell_editor`, `sql_editor`, `panel`, `dialog`) with a lookup chain, most specific first: cell editor, grid, global; SQL editor, panel and dialog each fall back to global only.
+`Resolver::resolve_in(key, context)` returns the first binding along the chain; `none` in a context masks what the less specific contexts bind, there only. `resolve(key)` keeps its old meaning (grid, then global).
+Config: the flat `[keys]` table of old configs is the `global` context and loads unchanged; other contexts are sub-tables (`[keys.grid]`, `[keys.cell_editor]`, ...). `Config.keys` stays the global map, `Config.contexts` holds the others. An unknown context or action is an error; `[keys.global]` is refused (global bindings stay directly under `[keys]`).
+Conflicts are per context: `Resolver::binding_in(key, context)` looks at exactly one context, so overriding a global key in `grid` is not a clash, while binding a key twice in the same context is. All default bindings are global, so behaviour without a config is unchanged.
+The app picks the context of a key press from the state: a dialog open, the cell editor, the SQL editor, a panel (focused text field or focused dock tab), else the grid.
+Not done: the settings panel column "Contexte" and "Garder les deux" (T09). MCP `set_settings` sets global bindings only.

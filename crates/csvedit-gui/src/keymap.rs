@@ -40,6 +40,32 @@ actions! {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Theme { Dark, Light }
 
+/// Where a key is pressed (ADR 0026). A binding lives in one context; the most specific context that has the key wins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Context { Global, Grid, CellEditor, SqlEditor, Panel, Dialog }
+impl Context {
+    pub const ALL: [Context; 6] = [Context::Global, Context::Grid, Context::CellEditor, Context::SqlEditor, Context::Panel, Context::Dialog];
+    pub fn name(self) -> &'static str {
+        match self { Context::Global => "global", Context::Grid => "grid", Context::CellEditor => "cell_editor", Context::SqlEditor => "sql_editor", Context::Panel => "panel", Context::Dialog => "dialog" }
+    }
+    /// French label for the settings panel.
+    pub fn label(self) -> &'static str {
+        match self { Context::Global => "Global", Context::Grid => "Grille", Context::CellEditor => "Édition de cellule", Context::SqlEditor => "Éditeur SQL", Context::Panel => "Panneau", Context::Dialog => "Dialogue" }
+    }
+    pub fn from_name(s: &str) -> Option<Context> { Context::ALL.into_iter().find(|c| c.name() == s) }
+    /// From the most specific context to `Global`: the order in which a key is looked up. The cell editor sits on top of the grid.
+    pub fn chain(self) -> &'static [Context] {
+        match self {
+            Context::Global => &[Context::Global],
+            Context::Grid => &[Context::Grid, Context::Global],
+            Context::CellEditor => &[Context::CellEditor, Context::Grid, Context::Global],
+            Context::SqlEditor => &[Context::SqlEditor, Context::Global],
+            Context::Panel => &[Context::Panel, Context::Global],
+            Context::Dialog => &[Context::Dialog, Context::Global],
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct KeyEv { pub key: String, pub mods: Mods }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -70,28 +96,55 @@ fn canon_str(spec: &str) -> String {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Config { pub theme: Theme, pub keys: BTreeMap<String, String>, /// Optional AI panel (feature `ai` only). Off unless the user writes `ai = true`.
+pub struct Config { pub theme: Theme, /// Bindings of the `global` context (the flat `[keys]` table of old configs).
+    pub keys: BTreeMap<String, String>, /// Bindings of the other contexts (`[keys.grid]`, `[keys.cell_editor]`, ...); never holds `Global`.
+    pub contexts: BTreeMap<Context, BTreeMap<String, String>>, /// Optional AI panel (feature `ai` only). Off unless the user writes `ai = true`.
     pub ai: bool,
     /// Attached mode (feature `control`): a private socket for an agent. Off unless the user writes `control = true`.
     pub control: bool }
-impl Default for Config { fn default() -> Self { Config { theme: Theme::Dark, keys: BTreeMap::new(), ai: false, control: false } } }
+impl Default for Config { fn default() -> Self { Config { theme: Theme::Dark, keys: BTreeMap::new(), contexts: BTreeMap::new(), ai: false, control: false } } }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Raw { theme: Option<String>, /// ADR 0029: Vim keys were removed; an old `vim = ...` is accepted and ignored.
-    #[allow(dead_code)] vim: Option<toml::Value>, keys: Option<BTreeMap<String, String>>, ai: Option<bool>, control: Option<bool> }
+    #[allow(dead_code)] vim: Option<toml::Value>, keys: Option<BTreeMap<String, toml::Value>>, ai: Option<bool>, control: Option<bool> }
 impl Config {
     pub fn from_toml(s: &str) -> Result<Config, String> {
         let raw: Raw = toml::from_str(s).map_err(|e| format!("config: {e}"))?;
         let theme = match raw.theme.as_deref() { None | Some("dark") => Theme::Dark, Some("light") => Theme::Light, Some(o) => return Err(format!("config: unknown theme {o:?} (dark|light)")) };
-        let keys = raw.keys.unwrap_or_default();
-        for (k, a) in &keys { if Action::from_name(a).is_none() { return Err(format!("config: unknown action {a:?} for key {k:?}")) } }
-        Ok(Config { theme, keys, ai: raw.ai.unwrap_or(false), control: raw.control.unwrap_or(false) })
+        let (mut keys, mut contexts) = (BTreeMap::new(), BTreeMap::new());
+        for (k, v) in raw.keys.unwrap_or_default() {
+            match v {
+                toml::Value::String(a) => { if Action::from_name(&a).is_none() { return Err(format!("config: unknown action {a:?} for key {k:?}")) } keys.insert(k, a); }
+                toml::Value::Table(t) => {
+                    let ctx = match Context::from_name(&k) { Some(c) if c != Context::Global => c, _ => return Err(format!("config: unknown key context {k:?} (grid|cell_editor|sql_editor|panel|dialog; global bindings go directly under [keys])")) };
+                    let m: &mut BTreeMap<String, String> = contexts.entry(ctx).or_default();
+                    for (key, a) in t {
+                        let toml::Value::String(a) = a else { return Err(format!("config: key {key:?} in [keys.{k}] must be an action name")) };
+                        if Action::from_name(&a).is_none() { return Err(format!("config: unknown action {a:?} for key {key:?}")) }
+                        m.insert(key, a);
+                    }
+                }
+                _ => return Err(format!("config: [keys] {k:?} must be an action name or a context table")),
+            }
+        }
+        Ok(Config { theme, keys, contexts, ai: raw.ai.unwrap_or(false), control: raw.control.unwrap_or(false) })
+    }
+    /// The bindings written for one context (`Global` is `keys`).
+    pub fn context_keys(&self, c: Context) -> BTreeMap<String, String> {
+        if c == Context::Global { self.keys.clone() } else { self.contexts.get(&c).cloned().unwrap_or_default() }
     }
     /// The config file text (read back by `from_toml`).
     pub fn to_toml(&self) -> String {
         #[derive(serde::Serialize)]
-        struct Out<'a> { theme: &'a str, ai: bool, control: bool, keys: &'a BTreeMap<String, String> }
-        let o = Out { theme: if self.theme == Theme::Light { "light" } else { "dark" }, ai: self.ai, control: self.control, keys: &self.keys };
+        #[serde(untagged)]
+        enum V<'a> { A(&'a str), T(&'a BTreeMap<String, String>) }
+        #[derive(serde::Serialize)]
+        struct Out<'a> { theme: &'a str, ai: bool, control: bool, keys: BTreeMap<&'a str, V<'a>> }
+        // plain strings first, then one sub-table per context (toml needs values before tables; the BTreeMap order of names would not do it)
+        let mut keys: BTreeMap<&str, V> = BTreeMap::new();
+        for (k, a) in &self.keys { keys.insert(k.as_str(), V::A(a.as_str())); }
+        for (c, m) in &self.contexts { if !m.is_empty() { keys.insert(c.name(), V::T(m)); } }
+        let o = Out { theme: if self.theme == Theme::Light { "light" } else { "dark" }, ai: self.ai, control: self.control, keys };
         toml::to_string(&o).unwrap_or_default()
     }
     /// Write the user config atomically (temp file + rename).
@@ -137,22 +190,40 @@ pub const DEFAULT_KEYS: &[(&str, &str)] = &[
 
 pub struct Resolver {
     cfg: Config,
-    map: HashMap<String, Action>,
+    /// One map per context: a key maps to an action, or to `Action::None` (an explicit mask of what a less specific context binds).
+    maps: HashMap<Context, HashMap<String, Action>>,
 }
 impl Resolver {
     pub fn new(cfg: Config) -> Resolver {
-        let mut map = HashMap::new();
-        for (k, a) in DEFAULT_KEYS { map.insert(canon_str(k), Action::from_name(a).unwrap()); }
-        for (k, a) in &cfg.keys { let act = Action::from_name(a).unwrap_or(Action::None); if act == Action::None { map.remove(&canon_str(k)); } else { map.insert(canon_str(k), act); } }
-        Resolver { cfg, map }
+        let mut maps: HashMap<Context, HashMap<String, Action>> = HashMap::new();
+        let g = maps.entry(Context::Global).or_default();
+        for (k, a) in DEFAULT_KEYS { g.insert(canon_str(k), Action::from_name(a).unwrap()); }
+        // global: `none` removes the default (as before)
+        for (k, a) in &cfg.keys { let act = Action::from_name(a).unwrap_or(Action::None); if act == Action::None { g.remove(&canon_str(k)); } else { g.insert(canon_str(k), act); } }
+        // other contexts: `none` is kept as a mask so the lookup stops there
+        for (c, m) in &cfg.contexts { let t = maps.entry(*c).or_default(); for (k, a) in m { t.insert(canon_str(k), Action::from_name(a).unwrap_or(Action::None)); } }
+        Resolver { cfg, maps }
     }
     pub fn config(&self) -> &Config { &self.cfg }
     /// Replace the whole config (theme, key bindings): the key map is rebuilt.
     pub fn replace_config(&mut self, cfg: Config) { *self = Resolver::new(cfg) }
     pub fn set_theme(&mut self, t: Theme) { self.cfg.theme = t }
-    pub fn resolve(&mut self, ev: &KeyEv) -> Option<Action> { self.map.get(&ev.canon()).copied() }
+    /// The action of `ev` as the grid sees it (grid, then global): the behaviour before contexts existed.
+    pub fn resolve(&mut self, ev: &KeyEv) -> Option<Action> { self.resolve_in(ev, Context::Grid) }
+    /// The action of `ev` where it was pressed: the most specific context of `ctx.chain()` that binds the key wins; `none` there masks the rest.
+    pub fn resolve_in(&self, ev: &KeyEv, ctx: Context) -> Option<Action> {
+        let key = ev.canon();
+        for c in ctx.chain() {
+            if let Some(a) = self.maps.get(c).and_then(|m| m.get(&key)) { return if *a == Action::None { None } else { Some(*a) } }
+        }
+        None
+    }
+    /// What `ev` is bound to in exactly this context (no inheritance): a clash exists only when this is `Some`.
+    pub fn binding_in(&self, ev: &KeyEv, ctx: Context) -> Option<Action> {
+        self.maps.get(&ctx).and_then(|m| m.get(&ev.canon())).copied().filter(|a| *a != Action::None)
+    }
     pub fn help_lines(&self) -> Vec<(String, String)> {
-        let mut v: Vec<(String, String)> = self.map.iter().map(|(k, a)| (k.clone(), a.label().to_string())).collect();
+        let mut v: Vec<(String, String)> = self.maps.get(&Context::Global).into_iter().flat_map(|m| m.iter()).map(|(k, a)| (k.clone(), a.label().to_string())).collect();
         v.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
         v
     }

@@ -11,6 +11,8 @@ impl Default for Dock { fn default() -> Self { Dock::new() } }
 impl Dock {
     pub fn new() -> Dock { Dock { state: DockState::new(vec![DockTab::Grid]) } }
     pub fn tabs(&self) -> Vec<DockTab> { self.state.iter_all_tabs().map(|(_, t)| *t).collect() }
+    /// The tab that has the focus in the dock (the active tab of the focused pane).
+    pub fn focused_tab(&mut self) -> Option<DockTab> { self.state.find_active_focused().map(|(_, t)| *t) }
     pub fn contains(&self, t: &DockTab) -> bool { self.state.find_tab(t).is_some() }
     /// Open a tab (no duplicate). Errors, SQL and the panels go under the grid; the AI assistant goes to its right.
     pub fn open(&mut self, t: DockTab) {

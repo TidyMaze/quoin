@@ -216,14 +216,25 @@ impl App {
         KeyEv { key: name, mods: Mods { cmd: m.command, ctrl: m.ctrl && cfg!(target_os = "macos"), alt: m.alt, shift: m.shift } }
     }
 
+    /// Where a key press lands (ADR 0026): a dialog, the cell editor, the SQL editor, a panel, else the grid.
+    fn key_context(&mut self, ctx: &egui::Context) -> crate::keymap::Context {
+        use crate::keymap::Context as C;
+        if self.dialog.is_some() { return C::Dialog }
+        if self.ws.cur().is_some_and(|d| d.is_editing()) { return C::CellEditor }
+        let focused = self.dock.focused_tab();
+        if ctx.egui_wants_keyboard_input() { return if matches!(focused, Some(DockTab::Sql)) { C::SqlEditor } else { C::Panel } }
+        match focused { Some(DockTab::Panel(_)) | Some(DockTab::Errors) | Some(DockTab::Ai) => C::Panel, Some(DockTab::Sql) => C::SqlEditor, _ => C::Grid }
+    }
+
     fn handle_input(&mut self, ctx: &egui::Context) {
+        let kctx = self.key_context(ctx);
         let events = ctx.input(|i| i.events.clone());
         let mut skip_text = false;
         for ev in events {
             match ev {
                 egui::Event::Key { key, pressed: true, modifiers, .. } => {
                     let k = Self::key_ev(key, modifiers);
-                    if let Some(a) = self.res.resolve(&k) { skip_text = true; self.act(ctx, a) }
+                    if let Some(a) = self.res.resolve_in(&k, kctx) { skip_text = true; self.act(ctx, a) }
                 }
                 egui::Event::Copy => self.act(ctx, Action::Copy),
                 egui::Event::Cut => self.act(ctx, Action::Cut),

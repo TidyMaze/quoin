@@ -61,19 +61,23 @@ impl Db {
     fn group_by_big_median(&self, table: &str, keys: &[&str], aggs: &[(Agg, &str)]) -> Result<ResultTable> {
         let kq: Vec<String> = keys.iter().map(|k| qi(k)).collect();
         let kl = kq.join(", ");
-        let (mut ctes, mut cols, mut joins) = (vec![], vec![], vec![]);
+        let tag = self.next_id();
+        let tbase = format!("__gb_base{tag}");
+        let (mut steps, mut drops, mut cols, mut joins) = (vec![], vec![format!("DROP TABLE IF EXISTS {}", qi(&tbase))], vec![], vec![]);
         let mut base: Vec<String> = kq.clone();
-        let mut order: Vec<String> = vec![];
         for (j, (a, c)) in aggs.iter().enumerate() {
             let out = if *c == "*" { "count_star".to_string() } else { format!("{}_{c}", a.name()) };
             if *a == Agg::Median && *c != "*" {
                 let part = if keys.is_empty() { String::new() } else { format!("PARTITION BY {kl} ") };
                 let (sel_k, grp) = if keys.is_empty() { (String::new(), String::new()) } else { (format!("{kl}, "), format!(" GROUP BY {kl}")) };
-                ctes.push(format!("m{j} AS (SELECT {sel_k}avg(v) AS med FROM (SELECT {sel_k}v, row_number() OVER ({part}ORDER BY v) AS rn, count(*) OVER ({}) AS c FROM \
-                    (SELECT {sel_k}TRY_CAST({} AS DOUBLE) AS v FROM {}) WHERE v IS NOT NULL) WHERE rn IN ((c + 1) // 2, c // 2 + 1){grp})",
-                    if keys.is_empty() { String::new() } else { format!("PARTITION BY {kl}") }, qi(c), qi(table)));
+                let tm = format!("__gb_med{tag}_{j}");
+                // every step is materialised on its own: a window sort and a join in one plan did not fit the memory budget on 10 GB
+                steps.push(format!("CREATE TEMP TABLE {} AS SELECT {sel_k}avg(v) AS med FROM (SELECT {sel_k}v, row_number() OVER ({part}ORDER BY v) AS rn, count(*) OVER ({}) AS c FROM \
+                    (SELECT {sel_k}TRY_CAST({} AS DOUBLE) AS v FROM {}) WHERE v IS NOT NULL) WHERE rn IN ((c + 1) // 2, c // 2 + 1){grp}",
+                    qi(&tm), if keys.is_empty() { String::new() } else { format!("PARTITION BY {kl}") }, qi(c), qi(table)));
+                drops.push(format!("DROP TABLE IF EXISTS {}", qi(&tm)));
                 let on = if keys.is_empty() { "true".to_string() } else { kq.iter().map(|k| format!("base.{k} IS NOT DISTINCT FROM m{j}.{k}")).collect::<Vec<_>>().join(" AND ") };
-                joins.push(format!("LEFT JOIN m{j} ON {on}"));
+                joins.push(format!("LEFT JOIN {} m{j} ON {on}", qi(&tm)));
                 cols.push(format!("m{j}.med AS {}", qi(&out)));
             } else {
                 let e = if *c == "*" { "count(*)".to_string() } else { a.expr(&qi(c)) };
@@ -81,15 +85,14 @@ impl Db {
                 cols.push(format!("base.{} AS {}", qi(&format!("__a{j}")), qi(&out)));
             }
         }
-        for k in &kq { order.push(format!("base.{k}")); cols.insert(order.len() - 1, format!("base.{k} AS {k}")); }
+        for (i, k) in kq.iter().enumerate() { cols.insert(i, format!("base.{k} AS {k}")); }
         let base_sql = if keys.is_empty() { if base.is_empty() { "SELECT 1 AS __b".to_string() } else { format!("SELECT {} FROM {}", base.join(", "), qi(table)) } }
             else { format!("SELECT {} FROM {} GROUP BY {kl}", base.join(", "), qi(table)) };
-        // the plain aggregates run first into a small temp table: two scans of the file at once would not fit the memory budget
-        let tb = format!("__gb_base{}", self.next_id());
-        self.exec_spilling(&[format!("CREATE TEMP TABLE {} AS {base_sql}", qi(&tb))], SPILL_PLAN_MB)?;
-        let ord = if keys.is_empty() { String::new() } else { format!(" ORDER BY {}", order.join(", ")) };
-        let r = self.query_trusted_spilling(&format!("WITH {} SELECT {} FROM {} base {}{ord}", ctes.join(", "), cols.join(", "), qi(&tb), joins.join(" ")), SPILL_PLAN_MB);
-        let _ = self.exec_spilling(&[format!("DROP TABLE IF EXISTS {}", qi(&tb))], SPILL_PLAN_MB);
+        steps.insert(0, format!("CREATE TEMP TABLE {} AS {base_sql}", qi(&tbase)));
+        let ord = if keys.is_empty() { String::new() } else { format!(" ORDER BY {}", kq.iter().map(|k| format!("base.{k}")).collect::<Vec<_>>().join(", ")) };
+        let r = self.exec_spilling(&steps, SPILL_PLAN_MB)
+            .and_then(|_| self.query_trusted(&format!("SELECT {} FROM {} base {}{ord}", cols.join(", "), qi(&tbase), joins.join(" "))));
+        let _ = self.exec_spilling(&drops, SPILL_PLAN_MB);
         r
     }
 
@@ -184,9 +187,15 @@ impl Db {
                 if fwd.is_empty() { "0::UBIGINT".to_string() } else { format!("hash({})", fwd.join(", ")) },
                 if fwd.is_empty() { "0::UBIGINT".to_string() } else { format!("hash('s', {})", rev.join(", ")) }, qi(t));
             let r = (|| -> Result<()> {
-                self.exec_spilling(&[hs(a), hs(b)], SPILL_PLAN_MB)?;
-                self.unique_key(&ta, keys).map_err(|e| match e { QueryError::DuplicateKey { key, .. } => QueryError::DuplicateKey { side: a.to_string(), key }, e => e })?;
-                self.unique_key(&tb, keys).map_err(|e| match e { QueryError::DuplicateKey { key, .. } => QueryError::DuplicateKey { side: b.to_string(), key }, e => e })?;
+                let (da, db_) = (format!("__dk_da{tag}"), format!("__dk_db{tag}"));
+                cleanup.push(format!("DROP TABLE IF EXISTS {}", qi(&da))); cleanup.push(format!("DROP TABLE IF EXISTS {}", qi(&db_)));
+                let dup = |t: &str, d: &str| format!("CREATE TEMP TABLE {} AS SELECT {kl} FROM {} GROUP BY {kl} HAVING count(*) > 1 LIMIT 1", qi(d), qi(t));
+                self.exec_spilling(&[hs(a), hs(b), dup(&ta, &da), dup(&tb, &db_)], SPILL_PLAN_MB)?;
+                for (side, d) in [(a, &da), (b, &db_)] {
+                    if let Some(r) = self.run_sql_rows(&format!("SELECT * FROM {}", qi(d)))?.first() {
+                        return Err(QueryError::DuplicateKey { side: side.to_string(), key: r.iter().map(|c| c.clone().unwrap_or_default()).collect::<Vec<_>>().join(",") });
+                    }
+                }
                 let sel_k = keys.iter().map(|k| format!("coalesce(x.{q}, y.{q}) AS {q}", q = qi(k))).collect::<Vec<_>>().join(", ");
                 self.exec_spilling(&[format!("CREATE TEMP TABLE {} AS SELECT {sel_k} FROM {} x FULL OUTER JOIN {} y ON {on} WHERE x.{k0} IS NULL OR y.{k0} IS NULL OR x.h1 <> y.h1 OR x.h2 <> y.h2",
                     qi(&tk), qi(&ta), qi(&tb)), format!("DROP TABLE {}", qi(&ta)), format!("DROP TABLE {}", qi(&tb))], SPILL_PLAN_MB)
