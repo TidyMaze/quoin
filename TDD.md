@@ -151,3 +151,5 @@
 03:49 T27 gap: an_agent_undo_of_a_type_fires_the_event_and_the_flags_count_a_pending_type_step seen red twice (can_undo flag; event emission disabled -> count 1 != 2), green after fix
 07:15 T22 shared instance: every_operation_runs_on_the_one_duckdb_instance... written after the code, seen red by mutation (USE memory.main -> b sees a's table); query suite 12/12 limits + all files green, gui suite no failure
 07:23 panel median: spilling_aggs mapping test a_median_on_a_big_file_takes_the_spilling_plan_and_only_then written after the code (not seen red); real-app run on 10gb ok
+07:25 panel median tests seen red by mutation: mapping Median->Sum (a_median_on_a_big_file...), panel ignoring spilling_aggs (the_panel_runs_a_median_on_a_big_file_through_the_spilling_plan...); restored, 32 groupby tests green
+07:26 limits tests made race-free under the shared instance (isolated Db, set_process_base_mb hook); budget test seen red when budget ignores base

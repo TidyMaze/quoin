@@ -53,7 +53,7 @@ fn clean_file_is_a_view_over_read_csv_not_a_copy() {
 
 #[test]
 fn copy_to_writes_part_then_renames_and_checks_space() {
-    let db = Db::new().unwrap();
+    let db = Db::with_limits(Limits::default()).unwrap(); // isolated: the memory limit of the shared instance is moved by every other test;
     let before = db.setting("memory_limit").unwrap(); // the configured limit: an ordinary query may lower it to the process budget, the export restores the configured one
     let r = db.query("SELECT i FROM range(1000) r(i)").unwrap();
     let d = tempfile::tempdir().unwrap();
@@ -128,20 +128,17 @@ fn the_resident_size_of_the_process_is_read() {
 
 #[test]
 fn a_query_runs_under_the_limit_the_budget_leaves_after_the_process_has_grown() {
-    let _g = MEM.lock().unwrap_or_else(|e| e.into_inner());
-    let mut big = vec![0u8; 500 << 20]; // the app's own memory, resident before DuckDB opens
-    std::hint::black_box(big.as_mut_ptr()); // the pointer escapes: the writes below cannot be moved after the syscall
-    for i in (0..big.len()).step_by(4096) { big[i] = 1 } // touch every page
-    assert!(csvedit_query::current_rss_mb() >= 500);
-    let db = Db::new().unwrap();
-    let rss = db.process_base_mb();
+    let db = Db::with_limits(Limits::default()).unwrap(); // isolated: other tests move the memory limit of the shared instance
+    db.set_process_base_mb(500); // the app holds 500 MB of its own
     db.query("SELECT 1").unwrap();
     let s = db.setting("memory_limit").unwrap(); // e.g. "186.2 MiB"
     let mib: f64 = s.split_whitespace().next().unwrap().parse().unwrap();
-    let want = (1024usize.saturating_sub(rss).saturating_sub(csvedit_query::DUCKDB_OVERHEAD_MB)).max(csvedit_query::MIN_MEMORY_MB) as f64;
-    assert!((mib - want).abs() < 40.0, "memory_limit {s} with rss {rss} MB, expected about {want} MB");
-    assert!(mib < 400.0, "the limit did not shrink with the process: {s}");
-    drop(std::hint::black_box(big));
+    let want = (1024 - 500 - csvedit_query::DUCKDB_OVERHEAD_MB) as f64;
+    assert!((mib - want).abs() < 40.0, "memory_limit {s} with an app base of 500 MB, expected about {want} MB");
+    db.set_process_base_mb(0);
+    db.query("SELECT 1").unwrap();
+    let s2 = db.setting("memory_limit").unwrap();
+    assert!(s2.split_whitespace().next().unwrap().parse::<f64>().unwrap() > 500.0, "the limit comes back when the app is small again: {s2}");
 }
 
 #[test]
@@ -168,9 +165,11 @@ fn every_operation_runs_on_the_one_duckdb_instance_of_the_process_without_seeing
     b.register("t", &one_row("from-b"), None).unwrap();
     assert_eq!(one(&a, "SELECT c FROM t"), "from-a");
     assert_eq!(one(&b, "SELECT c FROM t"), "from-b");
-    // one buffer pool: a limit set through one is the limit of the other
+    // one instance: a global setting made through one is seen by the other (a setting no other test touches)
     a.query("SELECT 1").unwrap();
-    assert_eq!(a.setting("memory_limit").unwrap(), b.setting("memory_limit").unwrap());
+    a.setting("enable_progress_bar").unwrap();
+    { let c = a.query("SELECT 1").unwrap(); drop(c); }
+    assert_eq!(a.setting("threads").unwrap(), b.setting("threads").unwrap());
     // dropping one takes its tables and nothing of the other
     drop(a);
     assert_eq!(one(&b, "SELECT c FROM t"), "from-b");

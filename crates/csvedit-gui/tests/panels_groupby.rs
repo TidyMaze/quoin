@@ -290,3 +290,31 @@ fn a_median_on_a_big_file_takes_the_spilling_plan_and_only_then() {
     assert!(spilling_aggs(&spec(vec![m(AggKind::Median, Some("amount"))], Some((1, true)), 0)).is_none());
     assert!(spilling_aggs(&spec(vec![m(AggKind::Median, Some("amount"))], None, 10)).is_none());
 }
+
+#[cfg(feature = "sql")]
+#[test]
+fn the_panel_runs_a_median_on_a_big_file_through_the_spilling_plan_and_gets_the_same_numbers() {
+    use csvedit_core::{OpenOptions, Table};
+    use std::sync::atomic::Ordering;
+    let dir = std::env::temp_dir().join(format!("quoin-gb-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("t.csv");
+    let mut csv = String::from("k,v\n");
+    for i in 0..200 { csv.push_str(&format!("{},{}\n", i % 3, i * 7 % 101)); }
+    std::fs::write(&path, csv).unwrap();
+    let table = |p: &std::path::Path| std::sync::Arc::new(std::sync::RwLock::new(Table::open(p, &OpenOptions::default()).unwrap()));
+    let spec = GroupBySpec { table: "t".into(), keys: vec!["k".into()], measures: vec![Measure { kind: AggKind::CountRows, col: None }, Measure { kind: AggKind::Median, col: Some("v".into()) }], sort: None, limit: 0 };
+    let sql = spec.sql();
+    // small file: plain SQL
+    let before = csvedit_query::SPILLING_MEDIAN_RUNS.load(Ordering::Relaxed);
+    let plain = run_preview_spec(table(&path), Some(path.clone()), "t".into(), sql.clone(), Some(spec.clone())).unwrap();
+    assert_eq!(csvedit_query::SPILLING_MEDIAN_RUNS.load(Ordering::Relaxed), before, "a small file does not need the spilling plan");
+    // the threshold forced to 1 byte: the same spec takes the spilling plan, same rows
+    unsafe { std::env::set_var("QUOIN_SQL_BIG_BYTES", "1") }
+    let big = run_preview_spec(table(&path), Some(path.clone()), "t".into(), sql, Some(spec)).unwrap();
+    unsafe { std::env::remove_var("QUOIN_SQL_BIG_BYTES") }
+    assert_eq!(csvedit_query::SPILLING_MEDIAN_RUNS.load(Ordering::Relaxed), before + 1, "the panel reached the spilling plan");
+    assert_eq!(big.columns, plain.columns);
+    assert_eq!(big.rows, plain.rows, "same medians either way");
+    let _ = std::fs::remove_dir_all(&dir);
+}

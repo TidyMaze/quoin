@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 mod analytics;
 pub mod completion;
-pub use analytics::{Agg, JoinKind};
+pub use analytics::{Agg, JoinKind, SPILLING_MEDIAN_RUNS};
 
 #[derive(Debug)]
 pub enum QueryError {
@@ -118,6 +118,8 @@ pub fn budget_limit_mb(want_mb: usize, configured_mb: usize, rss_mb: usize) -> u
 pub const KEEP_FREE_MB: u64 = 10 * 1024;
 /// A file-backed table at least this big (bytes) gets the spilling plans of group-by median and diff.
 pub const BIG_TABLE_BYTES: u64 = 256 << 20;
+/// `QUOIN_SQL_BIG_BYTES` overrides the threshold (tests of callers that build their own `Db`).
+fn big_table_bytes() -> u64 { std::env::var("QUOIN_SQL_BIG_BYTES").ok().and_then(|v| v.parse().ok()).unwrap_or(BIG_TABLE_BYTES) }
 impl Default for Limits {
     fn default() -> Self {
         Limits { memory_limit_mb: 600, threads: 2, temp_dir: std::env::temp_dir().join(format!("quoin-duckdb-{}", std::process::id())), max_temp_mb: 1 << 20 }
@@ -158,7 +160,7 @@ struct Inner {
     big_bytes: AtomicU64,
     next: AtomicUsize,
     /// Resident memory of the process that is not DuckDB's at the moment this instance was opened (see `RETAINED_MB`).
-    base_mb: usize,
+    base_mb: AtomicUsize,
     /// Set for a Db on the process-wide DuckDB instance: the schema holding this Db's tables, dropped with it.
     schema: Option<String>,
     /// Declared last: dropped after the connection, it records how far the process grew because of this instance.
@@ -235,7 +237,7 @@ impl Db {
         let rss = current_rss_mb();
         let base_mb = shared_base_mb(rss);
         if std::env::var_os("QUOIN_SQL_TRACE").is_some() { eprintln!("[sql budget] open (shared): rss {rss} MB, base {base_mb} MB") }
-        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(BIG_TABLE_BYTES), long_range: AtomicUsize::new(LONG_RANGE), base_mb, schema: Some(schema), _retained: Retained(0) })))
+        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(big_table_bytes()), long_range: AtomicUsize::new(LONG_RANGE), base_mb: AtomicUsize::new(base_mb), schema: Some(schema), _retained: Retained(0) })))
     }
     pub fn with_limits(mut limits: Limits) -> Result<Db> {
         // one spill directory per Db: dropping one instance must never delete another's files
@@ -252,7 +254,7 @@ impl Db {
         let rss = current_rss_mb();
         let base_mb = rss.saturating_sub(RETAINED_MB.load(Ordering::Relaxed).min(rss));
         if std::env::var_os("QUOIN_SQL_TRACE").is_some() { eprintln!("[sql budget] open: rss {rss} MB, retained {} MB, base {base_mb} MB", RETAINED_MB.load(Ordering::Relaxed)) }
-        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(BIG_TABLE_BYTES), long_range: AtomicUsize::new(LONG_RANGE), base_mb, schema: None, _retained: Retained(base_mb) })))
+        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(big_table_bytes()), long_range: AtomicUsize::new(LONG_RANGE), base_mb: AtomicUsize::new(base_mb), schema: None, _retained: Retained(base_mb) })))
     }
     /// Test hook: deleted ranges of at least `n` rows use the inline predicate (default 1 Mi rows).
     #[doc(hidden)]
@@ -382,11 +384,14 @@ impl Db {
         r
     }
     /// Resident memory that is the app's, not DuckDB's, when this instance opened: what the budget counts.
-    pub fn process_base_mb(&self) -> usize { self.0.base_mb }
+    pub fn process_base_mb(&self) -> usize { self.0.base_mb.load(Ordering::Relaxed) }
+    /// Test hook: pretend the app itself holds `n` MB (the budget then leaves 1024 - n - overhead for DuckDB).
+    #[doc(hidden)]
+    pub fn set_process_base_mb(&self, n: usize) { self.0.base_mb.store(n, Ordering::Relaxed) }
     /// `budget_limit_mb` with this instance's configured limit and the resident memory now; traced with QUOIN_SQL_TRACE.
     fn budget_mb(&self, want_mb: usize) -> usize {
         let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
-        let rss = self.0.base_mb;
+        let rss = self.process_base_mb();
         // QUOIN_SQL_BUDGET=off: the old fixed limits (for before/after measurements only)
         let lim = if std::env::var_os("QUOIN_SQL_BUDGET").is_some_and(|v| v == "off") { want_mb.min(normal) } else { budget_limit_mb(want_mb, normal, rss) };
         if std::env::var_os("QUOIN_SQL_TRACE").is_some() { eprintln!("[sql budget] base {rss} MB (rss now {} MB), wanted {want_mb}, configured {normal} -> memory_limit {lim} MB", current_rss_mb()) }

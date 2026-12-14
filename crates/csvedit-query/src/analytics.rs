@@ -32,6 +32,9 @@ impl Agg {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JoinKind { Inner, Left, Full }
 
+/// How many times the spilling exact-median plan ran in this process (tests check which plan a caller reaches).
+pub static SPILLING_MEDIAN_RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 impl Db {
     fn cols_of(&self, table: &str) -> Result<Vec<String>> { self.columns(table).ok_or_else(|| QueryError::NoColumn(format!("table {table}"))) }
     fn need(&self, cols: &[String], c: &str) -> Result<()> { if cols.iter().any(|x| x == c) { Ok(()) } else { Err(QueryError::NoColumn(c.to_string())) } }
@@ -61,6 +64,7 @@ impl Db {
     /// Group-by with an EXACT median on a table too big for DuckDB's `median` (it keeps every value of a group in memory, not spillable):
     /// the median is the middle value(s) of a sorted window (external sort, spills), joined back to the other aggregates on the keys.
     fn group_by_big_median(&self, table: &str, keys: &[&str], aggs: &[(Agg, &str)]) -> Result<ResultTable> {
+        SPILLING_MEDIAN_RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let kq: Vec<String> = keys.iter().map(|k| qi(k)).collect();
         let kl = kq.join(", ");
         let tag = self.next_id();
