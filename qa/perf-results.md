@@ -219,3 +219,11 @@ Before: the panel's raw SQL (median(TRY_CAST(...))) ran out of memory at 572 MB.
 - Driver (same function run_preview_spec, count + median amount): 41.7 s, peak RSS 488 MB.
 Not measured: median of amount from the panel itself (the measure menu is long; median id was used), join from the panel.
 Flags (lead's note): (1) another 6 GB test by the lead overlapped the T22 "after" run around 07:09-07:11 UTC: its per-op TIMES are not clean, its RSS numbers stand. (2) The panel-median run's peak memory footprint (979 MiB) is close to the 1 GiB limit while its RSS is 657 MiB: the footprint of that run includes the opened 10 GB table's index and the preview; both figures are given, the footprint is the one to watch.
+
+## T28 - 10 GB join with the column picker (2026-12-14 08:09 UTC)
+10gb.csv joined with itself on id (inner), kept columns: name, amount from A and score from B (key + 3), driver QUOIN_OP=join, /usr/bin/time -l, load 2.8 (not quiet).
+- Direct streamed join (one COPY of the join): Out of Memory at 572 MB after 38-44 s, even with only key + 3 columns. Not shippable.
+- Grace plan v1 (Db::join_to_csv: both sides cut into 64 hash buckets of the key as temp tables, one small join per bucket appended to the CSV, memory 600 MB): works, 1554.9 s, 4 736 574 777 B result, BUT process peak RSS 1207 MB (max resident 1 266 139 136 B, footprint 1 419 MB): FAIL.
+- Grace plan v2 (temp tables sorted by bucket so each pass reads only its bucket; memory 300 MB): 112.6 s, 4 736 574 777 B result (same size), RSS after 502 MB, peak 636 MB, max resident set 667 385 856 B (636 MiB), peak memory footprint 608 091 064 B (580 MiB). PASS (< 1 GB). Temp disk use during the run was about 12 GB (free space fell 39 -> 26 GB, released at the end).
+- Correctness: same grace code forced on 200mb.csv (QUOIN_SQL_BIG_BYTES=1): 2 920 001 lines = header + 2 920 000 rows = rows of the table. Unit test: grace output rows equal the plain join rows for inner/left/full. Not checked: row-by-row comparison of the 10 GB output.
+- Picker: shown above 256 MiB on either file, key always kept, nothing else ticked at first; snapshot crates/csvedit-gui/tests/snapshots/panel_join_picker.png (egui_kittest, threshold lowered by QUOIN_JOIN_PICKER_BYTES so a small file counts as big). Not driven in the real app by clicks (layout of the scripted run drifted).

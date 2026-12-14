@@ -1,6 +1,6 @@
 //! Snapshots of the panels (egui_kittest, same renderer as ui_snapshot.rs). Update with UPDATE_SNAPSHOTS=1; images reviewed by eye.
 use csvedit_core::OpenOptions;
-use csvedit_gui::{keymap::{Config, Theme}, model::Doc, panels::{export::ExportPanel, replace::ReplacePanel, settings::SettingsPanel, stats::StatsPanel, typing::TypesPanel, Panel}, theme::Palette};
+use csvedit_gui::{keymap::{Config, Theme}, model::Doc, panels::{diff::DiffPanel, export::ExportPanel, replace::ReplacePanel, settings::SettingsPanel, stats::StatsPanel, typing::TypesPanel, Panel}, theme::Palette};
 use eframe::egui;
 
 fn doc(tag: &str) -> Doc {
@@ -85,4 +85,15 @@ fn the_key_table_shows_at_least_eight_rows_in_a_short_panel() {
     // the 8th row of the global context
     let r = h.get_by_label("shift+right").rect();
     assert!(r.max.y <= 312.0 - 30.0, "8th key row at {r:?} is hidden or under the button bar");
+}
+
+#[test]
+fn the_join_panel_asks_for_columns_on_a_big_file() {
+    // the 256 MiB threshold lowered so the small fixture counts as big
+    unsafe { std::env::set_var("QUOIN_JOIN_PICKER_BYTES", "1") }
+    let d = doc("join");
+    let mut panel = DiffPanel::new();
+    panel.open_join_for_test(d.path().unwrap().to_path_buf(), &["id"]);
+    shot("panel_join_picker", egui::vec2(760.0, 460.0), Box::new(panel), d, 8);
+    unsafe { std::env::remove_var("QUOIN_JOIN_PICKER_BYTES") }
 }

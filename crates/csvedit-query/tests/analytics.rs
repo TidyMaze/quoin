@@ -210,3 +210,59 @@ fn two_numeric_aggregates_of_a_text_column_survive_a_non_numeric_cell() {
     let g = db.group_by("t", &[], &[(Agg::Sum, "w"), (Agg::Avg, "w")]).unwrap();
     assert_eq!(all(&g), rows(&[&["4.0", "2.0"]]));
 }
+
+#[test]
+fn join_keeps_only_the_chosen_columns_and_streams_to_a_file() {
+    let db = Db::new().unwrap();
+    db.register("a", &keyed_a(), None).unwrap();
+    db.register("b", &keyed_b(), None).unwrap();
+    // key always kept; a keeps `city`, b keeps `name`
+    let r = db.join_columns("a", "b", &["id"], JoinKind::Inner, Some(&["city"]), Some(&["name"])).unwrap();
+    assert_eq!(r.columns(), ["id", "city", "b.name"]);
+    assert_eq!(all(&r), rows(&[&["2", "Rome", "Bob"], &["3", "Oslo", "Cyril"]]));
+    // None keeps every column (same as `join`); an empty list keeps the key only
+    assert_eq!(db.join_columns("a", "b", &["id"], JoinKind::Inner, None, None).unwrap().columns(), db.join("a", "b", &["id"], JoinKind::Inner).unwrap().columns());
+    assert_eq!(db.join_columns("a", "b", &["id"], JoinKind::Inner, Some(&[]), Some(&[])).unwrap().columns(), ["id"]);
+    // an unknown column is refused by name
+    assert!(matches!(db.join_columns("a", "b", &["id"], JoinKind::Inner, Some(&["nope"]), None), Err(QueryError::NoColumn(c)) if c.contains("nope")));
+    // streamed straight to a CSV, nothing materialised
+    let d = std::env::temp_dir().join(format!("quoin-jf-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let out = d.join("j.csv");
+    db.join_to_csv("a", "b", &["id"], JoinKind::Full, Some(&["city"]), Some(&[]), &out).unwrap();
+    let text = std::fs::read_to_string(&out).unwrap();
+    assert_eq!(text.lines().next().unwrap(), "id,city");
+    assert_eq!(text.lines().count(), 5, "header + 4 rows of the full join: {text}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_grace_join_of_a_big_table_gives_the_same_rows_as_the_plain_join() {
+    for kind in [JoinKind::Inner, JoinKind::Left, JoinKind::Full] {
+        let db = Db::new().unwrap();
+        db.register("a", &keyed_a(), None).unwrap();
+        db.register("b", &keyed_b(), None).unwrap();
+        let d = std::env::temp_dir().join(format!("quoin-gj-{}-{:?}", std::process::id(), kind as u8));
+        std::fs::create_dir_all(&d).unwrap();
+        let plain = d.join("plain.csv");
+        db.join_to_csv("a", "b", &["id"], kind, Some(&["city"]), Some(&["name"]), &plain).unwrap();
+        let big = d.join("big.csv");
+        db.set_big_table_bytes(0); // forces the grace plan only for file-backed tables: write real files
+        let (fa, fb) = (d.join("a.csv"), d.join("b.csv"));
+        std::fs::write(&fa, "id,name,city\n1,Ann,Paris\n2,Bob,Rome\n3,Cy,Oslo\n").unwrap();
+        std::fs::write(&fb, "id,name,city\n2,Bob,Rome\n3,Cyril,Oslo\n4,Di,Lima\n").unwrap();
+        let t = |p: &std::path::Path| Table::open(p, &opts()).unwrap();
+        db.register("fa", &t(&fa), Some(&fa)).unwrap();
+        db.register("fb", &t(&fb), Some(&fb)).unwrap();
+        assert!(db.is_big("fa"), "file-backed with a zero threshold counts as big");
+        db.join_to_csv("fa", "fb", &["id"], kind, Some(&["city"]), Some(&["name"]), &big).unwrap();
+        let norm = |p: &std::path::Path| { let s = std::fs::read_to_string(p).unwrap(); let mut l: Vec<String> = s.lines().map(String::from).collect(); let h = l.remove(0); l.sort(); (h, l) };
+        let (hp, lp) = norm(&plain);
+        let (hb, lb) = norm(&big);
+        assert_eq!(hp, "id,city,b.name");
+        assert_eq!(hb, "id,city,fb.name", "header of the grace file (the prefix is the table name)");
+        assert_eq!(lp, lb, "same rows for {:?}", kind as u8);
+        assert!(!d.join("big.csv.part").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

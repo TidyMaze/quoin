@@ -103,8 +103,9 @@ fn two_hundred_mb_through_duckdb() {
     }
     if want("join") {
     let t0 = Instant::now();
-    let p = sql_join_to_csv(a, Some(path.clone()), b, Some(path), &JoinSpec { a: "a".into(), b: "b".into(), keys, kind: JoinMode::Inner }, out.join("join.csv")).unwrap();
-    println!("sql join (inner, id) of the file with itself: {:.2} s, {} bytes", t0.elapsed().as_secs_f64(), std::fs::metadata(&p).unwrap().len());
+    let p = sql_join_to_csv(a, Some(path.clone()), b, Some(path), &JoinSpec { a: "a".into(), b: "b".into(), keys, kind: JoinMode::Inner, keep_a: Some(vec!["name".into(), "amount".into()]), keep_b: Some(vec!["score".into()]) }, out.join("join.csv")).unwrap();
+    println!("sql join (inner, key id + name, amount from A + score from B) of the file with itself: {:.2} s, {} bytes", t0.elapsed().as_secs_f64(), std::fs::metadata(&p).unwrap().len());
+    { use std::io::BufRead; let n = std::io::BufReader::new(std::fs::File::open(&p).unwrap()).split(b'\n').count(); println!("join output: {n} lines (header + rows; the table has {} rows including the header)", n); }
     mark("join");
     }
     let _ = std::fs::remove_dir_all(&out);

@@ -90,7 +90,7 @@ fn view_paging_filter_and_next_prev_navigation() {
 fn join_spec_validation_and_sql_text() {
     let ca = keys(&["id", "name"]);
     let cb = keys(&["id", "city"]);
-    let j = JoinSpec { a: "a".into(), b: "b".into(), keys: keys(&["id"]), kind: JoinMode::Left };
+    let j = JoinSpec { a: "a".into(), b: "b".into(), keys: keys(&["id"]), kind: JoinMode::Left, keep_a: None, keep_b: None };
     assert!(j.validate(&ca, &cb).is_ok());
     assert!(JoinSpec { keys: vec![], ..j.clone() }.validate(&ca, &cb).is_err());
     assert!(JoinSpec { keys: keys(&["name"]), ..j.clone() }.validate(&ca, &cb).unwrap_err().contains("name"));
@@ -131,4 +131,24 @@ fn picked_keys_survive_a_change_of_column_list() {
     assert_eq!(carry_keys(&old, &[true, false, true], &keys(&["id", "amount"])), vec![true, true]);
     assert_eq!(carry_keys(&old, &[true, false, true], &keys(&["id", "zz"])), vec![true, false]);
     assert_eq!(carry_keys(&[], &[], &keys(&["id"])), vec![false]);
+}
+
+#[test]
+fn above_256_mib_the_join_asks_for_columns_and_the_sql_keeps_only_the_chosen_ones() {
+    assert!(!join_needs_column_picker(Some(256 * 1024 * 1024 - 1), None));
+    assert!(join_needs_column_picker(Some(256 * 1024 * 1024), None));
+    assert!(join_needs_column_picker(None, Some(10 << 30)), "either side");
+    assert!(!join_needs_column_picker(None, None), "no file behind the table: it is in memory");
+    let ca = keys(&["id", "name", "note"]);
+    let cb = keys(&["id", "city", "note"]);
+    let j = JoinSpec { a: "a".into(), b: "b".into(), keys: keys(&["id"]), kind: JoinMode::Inner, keep_a: Some(keys(&["name"])), keep_b: Some(vec![]) };
+    assert!(j.validate(&ca, &cb).is_ok());
+    let sql = j.sql(&ca, &cb);
+    assert!(sql.contains("x.\"name\" AS \"name\"") && !sql.contains("note") && !sql.contains("city"), "{sql}");
+    // a kept column that is not there is named
+    let bad = JoinSpec { keep_a: Some(keys(&["nope"])), ..j.clone() };
+    assert!(bad.validate(&ca, &cb).unwrap_err().contains("nope"));
+    // None keeps everything
+    let all = JoinSpec { keep_a: None, keep_b: None, ..j };
+    assert!(all.sql(&ca, &cb).contains("y.\"city\" AS \"b.city\""));
 }

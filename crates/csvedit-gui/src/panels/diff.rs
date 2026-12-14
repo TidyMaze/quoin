@@ -135,19 +135,27 @@ impl DiffView {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JoinMode { Inner, Left, Full }
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct JoinSpec { pub a: String, pub b: String, pub keys: Vec<String>, pub kind: JoinMode }
+/// `keep_a` / `keep_b`: the non-key columns of each side to keep (`None` = all). Above `JOIN_PICKER_BYTES` the panel asks, none ticked at first.
+pub struct JoinSpec { pub a: String, pub b: String, pub keys: Vec<String>, pub kind: JoinMode, pub keep_a: Option<Vec<String>>, pub keep_b: Option<Vec<String>> }
+/// From this file size the join panel asks which columns to keep (a hash join of two wide big files does not fit the memory budget).
+pub const JOIN_PICKER_BYTES: u64 = 256 << 20;
+pub fn join_needs_column_picker(a_bytes: Option<u64>, b_bytes: Option<u64>) -> bool {
+    let limit = std::env::var("QUOIN_JOIN_PICKER_BYTES").ok().and_then(|v| v.parse().ok()).unwrap_or(JOIN_PICKER_BYTES); // tests and screenshots lower it
+    [a_bytes, b_bytes].iter().any(|b| b.is_some_and(|n| n >= limit))
+}
 fn qi(s: &str) -> String { format!("\"{}\"", s.replace('"', "\"\"")) }
 impl JoinSpec {
     pub fn validate(&self, ca: &[String], cb: &[String]) -> Result<(), String> {
         if self.keys.is_empty() { return Err("pick at least one key column".into()) }
         for k in &self.keys { if !ca.contains(k) || !cb.contains(k) { return Err(format!("key column {k} is not in both files")) } }
+        for (keep, cols) in [(&self.keep_a, ca), (&self.keep_b, cb)] { for c in keep.iter().flatten() { if !cols.contains(c) { return Err(format!("column {c} is not in the file")) } } }
         Ok(())
     }
     /// The statement shown (and run by the query engine): keys, then A's other columns, then B's prefixed `b.`.
     pub fn sql(&self, ca: &[String], cb: &[String]) -> String {
         let mut sel: Vec<String> = self.keys.iter().map(|k| format!("coalesce(x.{q}, y.{q}) AS {q}", q = qi(k))).collect();
-        sel.extend(ca.iter().filter(|c| !self.keys.contains(c)).map(|c| format!("x.{} AS {}", qi(c), qi(c))));
-        sel.extend(cb.iter().filter(|c| !self.keys.contains(c)).map(|c| format!("y.{} AS {}", qi(c), qi(&format!("{}.{c}", self.b)))));
+        sel.extend(ca.iter().filter(|c| !self.keys.contains(c) && self.keep_a.as_ref().is_none_or(|k| k.contains(c))).map(|c| format!("x.{} AS {}", qi(c), qi(c))));
+        sel.extend(cb.iter().filter(|c| !self.keys.contains(c) && self.keep_b.as_ref().is_none_or(|k| k.contains(c))).map(|c| format!("y.{} AS {}", qi(c), qi(&format!("{}.{c}", self.b)))));
         let jk = match self.kind { JoinMode::Inner => "INNER", JoinMode::Left => "LEFT", JoinMode::Full => "FULL OUTER" };
         let on = self.keys.iter().map(|k| format!("x.{q} = y.{q}", q = qi(k))).collect::<Vec<_>>().join(" AND ");
         format!("SELECT {} FROM {} x {jk} JOIN {} y ON {on}", sel.join(", "), qi(&self.a), qi(&self.b))
@@ -184,6 +192,14 @@ pub fn sql_diff_to_csv(a: Arc<RwLock<Table>>, a_path: Option<PathBuf>, b: Arc<Ta
 pub fn sql_join_to_csv(a: Arc<RwLock<Table>>, a_path: Option<PathBuf>, b: Arc<Table>, b_path: Option<PathBuf>, j: &JoinSpec, out: PathBuf) -> Result<PathBuf, String> {
     let db = sql_pair(&a, a_path.as_deref(), &b, b_path.as_deref())?;
     let j = JoinSpec { a: "a".into(), b: "b".into(), ..j.clone() };
+    if j.keep_a.is_some() || j.keep_b.is_some() {
+        // big files: only the chosen columns are read and the rows go straight to the file (nothing materialised, not sorted)
+        if let Some(d) = out.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())? }
+        let (ka, kb): (Option<Vec<&str>>, Option<Vec<&str>>) = (j.keep_a.as_ref().map(|v| v.iter().map(|s| s.as_str()).collect()), j.keep_b.as_ref().map(|v| v.iter().map(|s| s.as_str()).collect()));
+        let k: Vec<&str> = j.keys.iter().map(|s| s.as_str()).collect();
+        db.join_to_csv("a", "b", &k, join_kind(j.kind), ka.as_deref(), kb.as_deref(), &out).map_err(|e| e.to_string())?;
+        return Ok(out);
+    }
     write_csv_result(&run_sql_join(&db, &j)?, out)
 }
 #[cfg(not(feature = "sql"))]
@@ -191,11 +207,12 @@ pub fn sql_diff_to_csv(_: Arc<RwLock<Table>>, _: Option<PathBuf>, _: Arc<Table>,
 #[cfg(not(feature = "sql"))]
 pub fn sql_join_to_csv(_: Arc<RwLock<Table>>, _: Option<PathBuf>, _: Arc<Table>, _: Option<PathBuf>, _: &JoinSpec, _: PathBuf) -> Result<PathBuf, String> { Err(tp("diff.nosql").to_string()) }
 #[cfg(feature = "sql")]
+fn join_kind(m: JoinMode) -> csvedit_query::JoinKind { use csvedit_query::JoinKind; match m { JoinMode::Inner => JoinKind::Inner, JoinMode::Left => JoinKind::Left, JoinMode::Full => JoinKind::Full } }
+#[cfg(feature = "sql")]
 pub fn run_sql_join(db: &csvedit_query::Db, j: &JoinSpec) -> Result<csvedit_query::ResultTable, String> {
-    use csvedit_query::JoinKind;
     let k: Vec<&str> = j.keys.iter().map(|s| s.as_str()).collect();
-    let kind = match j.kind { JoinMode::Inner => JoinKind::Inner, JoinMode::Left => JoinKind::Left, JoinMode::Full => JoinKind::Full };
-    db.join(&j.a, &j.b, &k, kind).map_err(|e| e.to_string())
+    let (ka, kb): (Option<Vec<&str>>, Option<Vec<&str>>) = (j.keep_a.as_ref().map(|v| v.iter().map(|s| s.as_str()).collect()), j.keep_b.as_ref().map(|v| v.iter().map(|s| s.as_str()).collect()));
+    db.join_columns(&j.a, &j.b, &k, join_kind(j.kind), ka.as_deref(), kb.as_deref()).map_err(|e| e.to_string())
 }
 
 // ---------- the panel ----------
@@ -214,10 +231,22 @@ pub struct DiffPanel {
     key_pick: Vec<bool>, key_for: Vec<String>, run: Option<Job<Result<DiffResult, DiffError>>>, view: Option<DiffView>, err: Option<String>,
     cur: Option<usize>, join: JoinMode, show_join: bool, version: Option<u64>, stale: bool,
     sql_job: Option<Job<Result<PathBuf, String>>>,
+    /// Join column picker (big files): the ticked non-key columns of A and of B, by name.
+    keep_a: Vec<String>, keep_b: Vec<String>,
 }
 impl Default for DiffPanel { fn default() -> Self { DiffPanel::new() } }
 impl DiffPanel {
-    pub fn new() -> DiffPanel { DiffPanel { second: None, opening: None, key_pick: vec![], key_for: vec![], run: None, view: None, err: None, cur: None, join: JoinMode::Inner, show_join: false, version: None, stale: false, sql_job: None } }
+    /// Test / screenshot hook: the second file already open, the join section shown, these columns ticked as keys.
+    #[doc(hidden)]
+    pub fn open_join_for_test(&mut self, path: PathBuf, keys: &[&str]) {
+        let t = Table::open_lazy(&path, &csvedit_core::OpenOptions { sniff: true, ..Default::default() }).expect("open");
+        let names = t.header_names();
+        self.key_pick = names.iter().map(|n| keys.contains(&n.as_str())).collect();
+        self.key_for = names;
+        self.second = Some((path, Arc::new(t)));
+        self.show_join = true;
+    }
+    pub fn new() -> DiffPanel { DiffPanel { second: None, opening: None, key_pick: vec![], key_for: vec![], run: None, view: None, err: None, cur: None, join: JoinMode::Inner, show_join: false, version: None, stale: false, keep_a: vec![], keep_b: vec![], sql_job: None } }
 }
 /// Which of the `new` columns are picked as keys, carrying over the picks of the `old` list by column name.
 pub fn carry_keys(old: &[String], picked: &[bool], new: &[String]) -> Vec<bool> {
@@ -292,7 +321,27 @@ impl Panel for DiffPanel {
         if let Some(e) = &self.err { ui.colored_label(p.error, super::groupby::friendly_error(e)); }
         if self.show_join {
             ui.horizontal(|ui| { for (m, k) in [(JoinMode::Inner, "diff.join.inner"), (JoinMode::Left, "diff.join.left"), (JoinMode::Full, "diff.join.full")] { ui.selectable_value(&mut self.join, m, tp(k)); } });
-            let j = JoinSpec { a: "A".into(), b: "B".into(), keys: keys.clone(), kind: self.join };
+            let size_of = |p: Option<&std::path::Path>| p.and_then(|p| std::fs::metadata(p).ok()).map(|m| m.len());
+            let picker = join_needs_column_picker(size_of(doc.path()), size_of(self.second.as_ref().map(|s| s.0.as_path())));
+            if picker {
+                ui.label(RichText::new(tp("diff.join.pick")).small().color(p.warn));
+                ui.horizontal_top(|ui| {
+                    for (title, names, picked) in [(tp("diff.join.pick_a"), &a_names, &mut self.keep_a), (tp("diff.join.pick_b"), &b_names, &mut self.keep_b)] {
+                        ui.vertical(|ui| {
+                            ui.label(RichText::new(title).strong());
+                            egui::ScrollArea::vertical().id_salt(title).max_height(110.0).show(ui, |ui| {
+                                for n in names.iter().filter(|n| !keys.contains(n)) {
+                                    let mut on = picked.contains(n);
+                                    if ui.checkbox(&mut on, n).changed() { if on { picked.push(n.clone()) } else { picked.retain(|x| x != n) } }
+                                }
+                            });
+                        });
+                        ui.add_space(24.0);
+                    }
+                });
+            }
+            let (keep_a, keep_b) = if picker { (Some(self.keep_a.iter().filter(|n| a_names.contains(n)).cloned().collect()), Some(self.keep_b.iter().filter(|n| b_names.contains(n)).cloned().collect())) } else { (None, None) };
+            let j = JoinSpec { a: "A".into(), b: "B".into(), keys: keys.clone(), kind: self.join, keep_a, keep_b };
             match j.validate(&a_names, &b_names) {
                 Ok(()) => { let sql = j.sql(&a_names, &b_names); ui.label(RichText::new(sql.clone()).monospace().small()); ui.horizontal(|ui| {
                     if ui.button(tp("diff.copy_sql")).clicked() { ui.ctx().copy_text(sql) }

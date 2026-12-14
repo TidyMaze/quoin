@@ -113,7 +113,7 @@ fn sql_diff_and_join_run_on_two_registered_tables() {
     let rows = d.page(0, 20).unwrap();
     let txt: Vec<String> = rows.iter().map(|r| r.iter().map(|c| c.clone().unwrap_or_default()).collect::<Vec<_>>().join("|")).collect();
     assert_eq!(rows.len(), 3, "removed 1, changed 3, added 4: {txt:?}");
-    let j = run_sql_join(&q, &JoinSpec { a: "a".into(), b: "b".into(), keys: vec!["id".into()], kind: JoinMode::Left }).unwrap();
+    let j = run_sql_join(&q, &JoinSpec { a: "a".into(), b: "b".into(), keys: vec!["id".into()], kind: JoinMode::Left, keep_a: None, keep_b: None }).unwrap();
     assert_eq!(j.total_rows(), 3);
 }
 
@@ -127,7 +127,20 @@ fn sql_diff_and_join_results_go_to_csv_files_for_new_tabs() {
     let text = std::fs::read_to_string(&d).unwrap();
     assert_eq!(text.lines().count(), 4, "header + removed 1 + changed 3 + added 4: {text}");
     assert!(text.contains("Nantes") && text.contains("Lille") && text.contains("Paris"), "{text}");
-    let spec = JoinSpec { a: "a".into(), b: "b".into(), keys, kind: JoinMode::Inner };
+    let spec = JoinSpec { a: "a".into(), b: "b".into(), keys, kind: JoinMode::Inner, keep_a: None, keep_b: None };
     let j = sql_join_to_csv(a, None, b, None, &spec, dir.path().join("join.csv")).unwrap();
     assert_eq!(std::fs::read_to_string(&j).unwrap().lines().count(), 3, "header + ids 2 and 3");
+}
+
+#[test]
+fn a_join_with_chosen_columns_streams_only_those_to_the_csv() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = Arc::new(RwLock::new(tbl("id,city,note\n1,Paris,x\n2,Lyon,y\n3,Nice,z\n")));
+    let b = Arc::new(tbl("id,city,note\n2,Lyon,u\n3,Nantes,v\n4,Lille,w\n"));
+    let spec = JoinSpec { a: "a".into(), b: "b".into(), keys: vec!["id".into()], kind: JoinMode::Inner, keep_a: Some(vec!["city".into()]), keep_b: Some(vec![]) };
+    let j = sql_join_to_csv(a, None, b, None, &spec, dir.path().join("j").join("join.csv")).unwrap();
+    let text = std::fs::read_to_string(&j).unwrap();
+    assert_eq!(text.lines().next().unwrap(), "id,city");
+    assert_eq!(text.lines().count(), 3, "header + ids 2 and 3: {text}");
+    assert!(!text.contains("note") && !text.contains("Nantes"), "{text}");
 }

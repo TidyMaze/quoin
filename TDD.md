@@ -153,3 +153,5 @@
 07:23 panel median: spilling_aggs mapping test a_median_on_a_big_file_takes_the_spilling_plan_and_only_then written after the code (not seen red); real-app run on 10gb ok
 07:25 panel median tests seen red by mutation: mapping Median->Sum (a_median_on_a_big_file...), panel ignoring spilling_aggs (the_panel_runs_a_median_on_a_big_file_through_the_spilling_plan...); restored, 32 groupby tests green
 07:26 limits tests made race-free under the shared instance (isolated Db, set_process_base_mb hook); budget test seen red when budget ignores base
+07:31 T28 query: join_columns/join_to_csv tests written after the code (compile-red first); grace test seen red by mutation (partition filter off); direct stream OOM on 10gb at 572 MB -> grace plan
+08:09 T28 done: picker test above_256_mib... written after code; kittest snapshot panel_join_picker viewed; 10gb join 112.6 s peak 636 MB (v1 600 MB budget peaked 1207: FAIL, v2 300 MB + bucket-sorted temp tables PASS); full gui/query/core suites green

@@ -1,5 +1,6 @@
 //! group-by, pivot, stats, join, diff: SQL is generated here with every identifier quoted and every value literal-escaped.
 use crate::{lit, qi, Db, QueryError, ResultTable, Result};
+use std::path::{Path, PathBuf};
 
 /// Memory limit (MB) of the spilling plans (exact median by sort, diff by key+hash): the window and sort operators hold memory
 /// outside the buffer manager, measured RSS ~ limit + 250 MB.
@@ -32,6 +33,19 @@ impl Agg {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JoinKind { Inner, Left, Full }
 
+/// The join statement over tables `a` and `b` with the given non-key columns of each (no checks); returns it and its ORDER BY list.
+fn join_select_cols(a: &str, b_label: &str, b: &str, keys: &[&str], kind: JoinKind, ka: &[String], kb: &[String]) -> (String, String) {
+    let mut sel: Vec<String> = keys.iter().map(|k| format!("coalesce(x.{q}, y.{q}) AS {q}", q = qi(k))).collect();
+    sel.extend(ka.iter().map(|c| format!("x.{} AS {}", qi(c), qi(c))));
+    sel.extend(kb.iter().map(|c| format!("y.{} AS {}", qi(c), qi(&format!("{b_label}.{c}")))));
+    let jk = match kind { JoinKind::Inner => "INNER", JoinKind::Left => "LEFT", JoinKind::Full => "FULL OUTER" };
+    let on = keys.iter().map(|k| format!("x.{q} = y.{q}", q = qi(k))).collect::<Vec<_>>().join(" AND ");
+    let ord = keys.iter().map(|k| format!("coalesce(x.{q}, y.{q})", q = qi(k))).collect::<Vec<_>>().join(", ");
+    (format!("SELECT {} FROM {} x {jk} JOIN {} y ON {on}", sel.join(", "), qi(a), qi(b)), ord)
+}
+/// Memory a streamed join may use (the hash tables spill beyond it). Measured on 10 GB: 600 here gave a process peak of 1207 MB, DuckDB's COPY
+/// of a join holds about 600 MB outside its limit.
+const JOIN_MEMORY_MB: usize = 300;
 /// How many times the spilling exact-median plan ran in this process (tests check which plan a caller reaches).
 pub static SPILLING_MEDIAN_RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
@@ -149,16 +163,77 @@ impl Db {
 
     /// Join two registered tables on equal key columns (same names on both sides). Columns: keys, then `a`'s others, then `b`'s others prefixed `b.`.
     pub fn join(&self, a: &str, b: &str, keys: &[&str], kind: JoinKind) -> Result<ResultTable> {
-        let (ca, cb) = self.key_check(a, b, keys)?;
-        let mut sel: Vec<String> = keys.iter().map(|k| format!("coalesce(x.{q}, y.{q}) AS {q}", q = qi(k))).collect();
-        sel.extend(ca.iter().filter(|c| !keys.contains(&c.as_str())).map(|c| format!("x.{} AS {}", qi(c), qi(c))));
-        sel.extend(cb.iter().filter(|c| !keys.contains(&c.as_str())).map(|c| format!("y.{} AS {}", qi(c), qi(&format!("{b}.{c}")))));
-        let jk = match kind { JoinKind::Inner => "INNER", JoinKind::Left => "LEFT", JoinKind::Full => "FULL OUTER" };
-        let on = keys.iter().map(|k| format!("x.{q} = y.{q}", q = qi(k))).collect::<Vec<_>>().join(" AND ");
-        let ord = keys.iter().map(|k| format!("coalesce(x.{q}, y.{q})", q = qi(k))).collect::<Vec<_>>().join(", ");
-        self.query_trusted(&format!("SELECT {} FROM {} x {jk} JOIN {} y ON {on} ORDER BY {ord}", sel.join(", "), qi(a), qi(b)))
+        self.join_columns(a, b, keys, kind, None, None)
     }
-
+    /// Like `join`, keeping only the listed non-key columns of each side (`None` = all, `Some(&[])` = none; the keys are always kept). On a big file
+    /// the CSV scan reads only these columns, which is what lets a join of two 10 GB files fit the memory budget.
+    pub fn join_columns(&self, a: &str, b: &str, keys: &[&str], kind: JoinKind, keep_a: Option<&[&str]>, keep_b: Option<&[&str]>) -> Result<ResultTable> {
+        let (select, ord) = self.join_select(a, b, b, keys, kind, keep_a, keep_b)?;
+        self.query_trusted(&format!("{select} ORDER BY {ord}"))
+    }
+    /// The join written as a CSV with a header (`path`; `<path>.part` then rename). Nothing is materialised for the caller and the rows are not
+    /// sorted. A big table takes a grace plan: both sides are cut by hash of the key into `GRACE_PARTS` temp tables restricted to the kept
+    /// columns (they spill), then one small join per bucket is appended to the file, so the memory used does not depend on the file size.
+    pub fn join_to_csv(&self, a: &str, b: &str, keys: &[&str], kind: JoinKind, keep_a: Option<&[&str]>, keep_b: Option<&[&str]>, path: &Path) -> Result<()> {
+        if !(self.is_big(a) || self.is_big(b)) {
+            let (select, _) = self.join_select(a, b, b, keys, kind, keep_a, keep_b)?;
+            return self.copy_select_with(&select, path, "FORMAT CSV, HEADER", 0, JOIN_MEMORY_MB, false);
+        }
+        let (ca, cb) = self.key_check(a, b, keys)?;
+        for (cols, keep) in [(&ca, keep_a), (&cb, keep_b)] { for k in keep.unwrap_or(&[]) { self.need(cols, k)? } }
+        let pick = |cols: &Vec<String>, keep: Option<&[&str]>| -> Vec<String> { cols.iter().filter(|c| !keys.contains(&c.as_str()) && keep.is_none_or(|k| k.contains(&c.as_str()))).cloned().collect() };
+        let (ka, kb) = (pick(&ca, keep_a), pick(&cb, keep_b));
+        let tag = self.next_id();
+        let (ta, tb) = (format!("__jk_a{tag}"), format!("__jk_b{tag}"));
+        let kl = keys.iter().map(|k| qi(k)).collect::<Vec<_>>().join(", ");
+        let cut = |t: &str, src: &str, others: &[String]| format!("CREATE TEMP TABLE {} AS SELECT {kl}{}, CAST(hash({kl}) % {GRACE_PARTS} AS UTINYINT) AS __p FROM {} ORDER BY __p", qi(t), others.iter().map(|c| format!(", {}", qi(c))).collect::<String>(), qi(src));
+        let cleanup = vec![format!("DROP TABLE IF EXISTS {}", qi(&ta)), format!("DROP TABLE IF EXISTS {}", qi(&tb))];
+        let mut part_files: Vec<PathBuf> = vec![];
+        let mut part = path.as_os_str().to_owned(); part.push(".part");
+        let part = PathBuf::from(part);
+        let r = (|| -> Result<()> {
+            let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+            std::fs::create_dir_all(dir).map_err(|e| QueryError::Duck(format!("{}: {e}", dir.display())))?;
+            self.exec_spilling(&[cut(&ta, a, &ka), cut(&tb, b, &kb)], JOIN_MEMORY_MB)?;
+            let (select, _) = join_select_cols(&ta, b, &tb, keys, kind, &ka, &kb);
+            let (head, tail) = select.split_once(" FROM ").expect("select");
+            let on_start = tail.find(" ON ").expect("on");
+            let jk = match kind { JoinKind::Inner => "INNER", JoinKind::Left => "LEFT", JoinKind::Full => "FULL OUTER" };
+            let on = &tail[on_start..];
+            let mut header: Vec<String> = keys.iter().map(|s| s.to_string()).collect();
+            header.extend(ka.iter().cloned());
+            header.extend(kb.iter().map(|c| format!("{b}.{c}")));
+            let mut passes = vec![];
+            for n in 0..GRACE_PARTS {
+                let pf = PathBuf::from(format!("{}.p{n}", part.display()));
+                part_files.push(pf.clone());
+                passes.push(format!("COPY ({head} FROM (SELECT * FROM {} WHERE __p = {n}) x {jk} JOIN (SELECT * FROM {} WHERE __p = {n}) y{on}) TO {} (FORMAT CSV, HEADER false)", qi(&ta), qi(&tb), lit(&pf.to_string_lossy())));
+            }
+            self.exec_spilling(&passes, JOIN_MEMORY_MB)?;
+            use std::io::Write;
+            let mut out = std::io::BufWriter::new(std::fs::File::create(&part).map_err(|e| QueryError::Duck(format!("{}: {e}", part.display())))?);
+            let q = |c: &str| if c.contains([',', '"', '\n', '\r']) { format!("\"{}\"", c.replace('"', "\"\"")) } else { c.to_string() };
+            writeln!(out, "{}", header.iter().map(|c| q(c)).collect::<Vec<_>>().join(",")).map_err(|e| QueryError::Duck(e.to_string()))?;
+            for pf in &part_files {
+                if let Ok(mut f) = std::fs::File::open(pf) { std::io::copy(&mut f, &mut out).map_err(|e| QueryError::Duck(e.to_string()))?; }
+                let _ = std::fs::remove_file(pf);
+            }
+            out.flush().map_err(|e| QueryError::Duck(e.to_string()))?;
+            drop(out);
+            std::fs::rename(&part, path).map_err(|e| QueryError::Duck(format!("rename: {e}")))
+        })();
+        let _ = self.exec_spilling(&cleanup, JOIN_MEMORY_MB);
+        for pf in &part_files { let _ = std::fs::remove_file(pf); }
+        if r.is_err() { let _ = std::fs::remove_file(&part); }
+        r
+    }
+    /// `b_label` names the prefix of b's columns (`b.name`), `b` the table actually read.
+    fn join_select(&self, a: &str, b_label: &str, b: &str, keys: &[&str], kind: JoinKind, keep_a: Option<&[&str]>, keep_b: Option<&[&str]>) -> Result<(String, String)> {
+        let (ca, cb) = self.key_check(a, b, keys)?;
+        for (cols, keep) in [(&ca, keep_a), (&cb, keep_b)] { for k in keep.unwrap_or(&[]) { self.need(cols, k)? } }
+        let wanted = |cols: &Vec<String>, keep: Option<&[&str]>| -> Vec<String> { cols.iter().filter(|c| !keys.contains(&c.as_str()) && keep.is_none_or(|k| k.contains(&c.as_str()))).cloned().collect() };
+        Ok(join_select_cols(a, b_label, b, keys, kind, &wanted(&ca, keep_a), &wanted(&cb, keep_b)))
+    }
     /// Row diff of two tables with the same columns, matched by key: `removed` (only in a), `added` (only in b), `changed` (lists the columns that differ). Keys must be unique on both sides.
     pub fn diff(&self, a: &str, b: &str, keys: &[&str]) -> Result<ResultTable> {
         let (ca, cb) = self.key_check(a, b, keys)?;

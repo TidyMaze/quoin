@@ -429,6 +429,11 @@ impl Db {
     /// Stream a SELECT built by this crate straight to a file (nothing is materialised): `<path>.part` then rename, with a free-space check
     /// against `need` bytes (plus 64 MB). A failure leaves neither the target nor the `.part`.
     pub fn copy_select_to(&self, select: &str, path: &Path, options: &str, need: u64) -> Result<()> {
+        self.copy_select_with(select, path, options, need, EXPORT_MEMORY_MB, true)
+    }
+    /// `copy_select_to` with the memory it may use and whether the output must keep the scan order (a join does not need it: the setting
+    /// makes DuckDB hold less in flight).
+    pub(crate) fn copy_select_with(&self, select: &str, path: &Path, options: &str, need: u64, mem_mb: usize, ordered: bool) -> Result<()> {
         let dir = path.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
         if let Some(free) = free_space(dir) {
             let need = need.saturating_add(64 << 20);
@@ -442,8 +447,10 @@ impl Db {
         let run = {
             let conn = self.0.conn.lock().unwrap();
             let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
-            let _ = conn.execute_batch(&format!("SET memory_limit = '{}MB'", self.budget_mb(EXPORT_MEMORY_MB)));
+            let _ = conn.execute_batch(&format!("SET memory_limit = '{}MB'", self.budget_mb(mem_mb)));
+            if !ordered { let _ = conn.execute_batch("SET preserve_insertion_order = false"); }
             let r = self.run_growing(&conn, &sql);
+            if !ordered { let _ = conn.execute_batch("SET preserve_insertion_order = true"); }
             let _ = conn.execute_batch(&format!("SET memory_limit = '{normal}MB'"));
             r
         };
