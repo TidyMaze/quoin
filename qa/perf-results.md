@@ -187,3 +187,12 @@ Earlier 1196 MB on 200mb.csv was all operations in ONE process (RSS never shrink
 | SQL diff vs itself (key id) | 1.55 s / 717 MB | Out of Memory error at 572 MB engine limit / 854 MB |
 | SQL join vs itself | 3.63 s / 750 MB | error: spill hit max_temp_directory_size 3.8 GiB / 601 MB |
 Every operation alone stays under 1 GB RSS on both files (highest: diff on 10gb, 854 MB, headroom 146 MB, no app around it). The 10gb group-by-with-median, diff and join stop with an engine error that the panels now translate ("Mémoire insuffisante...", "Espace disque temporaire insuffisant..."); they do not complete on 142 M rows. Not measured: the app's own baseline added to these.
+
+## 2026-12-14 query 'T21 10gb.csv spilling plans' (system DuckDB 2.0.1, release, 1 run each, load1 4-5 = LOADED, one op per process, /usr/bin/time -l)
+| operation on 10gb.csv (142 460 000 rows) | before | after |
+|---|---|---|
+| group-by active, count + median(amount) | Out of Memory (572 MB) | 90 s / 597 MB RSS, exact: false 10665.6397, true 24589.6974, empty 14824.02235 |
+| same, approx_quantile (not shipped) | - | 24 s / 106 MB, 11123.7 / 24420.7 / 13951.8 = errors 4.3 % / 0.7 % / 5.9 % |
+| SQL diff vs itself, key id | Out of Memory | 686 s / 765 MB RSS, 0 differences (header only) |
+| SQL join vs itself, key id, all columns | spill cap 3.8 GiB | still fails: Out of Memory at 572 MB (hash join of two 10 GB tables with the long note column; result would be ~20 GB sorted) |
+Changes: exact median = sorted window plan, temp tables per step, memory 300 MB; diff = key + two 64-bit hashes per side in temp tables, 64-bucket grace join, full rows only for differing keys; spill cap = free disk - 10 GiB (was half of free/ 4 GiB; the `>> 21` unit bug fixed); `common_subexpressions` optimizer disabled (DuckDB 2.0.1 pushed a shared TRY_CAST into read_csv and failed on the first non-numeric cell when one column fed two aggregates); diff orders numeric keys numerically (T25 test). `QUOIN_SQL_TRACE=1` prints each spilling step with its time.
