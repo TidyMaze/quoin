@@ -10,7 +10,7 @@ fn show(collapsed: bool, name: &str) {
     doc.apply_view(Some(1), None, None, Some(vec![("Adresse".into(), vec!["city".into(), "zip".into()])])).unwrap();
     if collapsed { doc.toggle_group(0) }
     let pal = Palette::of(Theme::Dark);
-    let mut h = egui_kittest::Harness::builder().with_size(eframe::egui::vec2(720.0, 200.0)).build_ui(move |ui| {
+    let mut h = egui_kittest::Harness::builder().with_context_setup(|c| c.set_fonts(csvedit_gui::fonts::definitions(false))).with_size(eframe::egui::vec2(720.0, 200.0)).build_ui(move |ui| {
         let mut out = grid::GridOut::default();
         grid::show(ui, &mut doc, &pal, 8.0, &mut out);
     });

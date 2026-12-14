@@ -31,7 +31,7 @@ sys.exit(0 if w >= 1600 else 1)
 PY
 }
 click() { echo "click:$1,$2;wait:5;release:$1,$2;wait:20;sleep:400;wait:30"; }
-GROUP="panel:groupby;sleep:800;wait:60;$(click 85 457);$(click 61 532);$(click 110 481);$(click 127 508);sleep:1500;wait:200"
+GROUP="panel:groupby;sleep:800;wait:60;$(click 90 473);$(click 67 570);$(click 116 505);$(click 136 538);sleep:1500;wait:200"
 SQLQ="sql:SELECT city, count(*) AS orders, round(sum(CAST(quantity AS INT)*CAST(unit_price AS DOUBLE)),2) AS revenue FROM orders GROUP BY city ORDER BY revenue DESC;sleep:2500;wait:100"
 
 shot 01-grid            900x520 "down;down;right;right;right;sleep:300;wait:30"

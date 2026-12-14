@@ -20,7 +20,7 @@ csvedit-export = { path = "../csvedit-export" }
 egui_plot = "0.39"
 egui-phosphor = { version = "0.15", default-features = false, features = ["regular"] }
 egui_dock = { version = "0.23", default-features = false }
-eframe = { version = "0.38", default-features = false, features = ["wgpu", "default_fonts", "x11", "wayland"] }
+eframe = { version = "0.38", default-features = false, features = ["wgpu", "x11", "wayland"] }
 wgpu = { version = "30", default-features = false, features = ["metal", "wgsl"] }
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"

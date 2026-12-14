@@ -43,8 +43,11 @@ impl Dock {
     }
     /// After the dock was shown: a flag that is on but whose tab the user closed becomes off.
     pub fn sync_back(&self, t: &DockTab, flag: bool) -> bool { flag && self.contains(t) }
+    /// The dock's own tab bar only shows when something besides the grid is docked: the file name is already in the app's tab row (design/pass-1.md item 2).
+    pub fn shows_tab_bar(&self) -> bool { self.state.iter_all_tabs().any(|(_, t)| *t != DockTab::Grid) }
     pub fn show<V: TabViewer<Tab = DockTab>>(&mut self, ui: &mut egui::Ui, viewer: &mut V) {
-        let style = Style::from_egui(ui.style().as_ref());
+        let mut style = Style::from_egui(ui.style().as_ref());
+        if !self.shows_tab_bar() { style.tab_bar.height = 0.0; style.tab_bar.hline_color = egui::Color32::TRANSPARENT; style.tab_bar.inner_margin = egui::Margin::ZERO }
         DockArea::new(&mut self.state).style(style).show_close_buttons(true).show_inside(ui, viewer);
     }
 }

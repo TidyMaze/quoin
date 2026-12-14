@@ -114,7 +114,11 @@ impl App {
         cc.egui_ctx.set_visuals_of(if theme == Theme::Dark { egui::Theme::Dark } else { egui::Theme::Light }, Palette::visuals(theme));
         if std::env::var("CSVEDIT_NOFONTS").is_err() { install_fonts(&cc.egui_ctx); }
         let mut style = (*cc.egui_ctx.global_style()).clone();
-        style.spacing.item_spacing = egui::vec2(6.0, 4.0);
+        style.spacing.item_spacing = egui::vec2(8.0, 4.0);
+        style.spacing.button_padding = egui::vec2(10.0, 4.0);
+        style.spacing.interact_size.y = 28.0;
+        style.spacing.menu_margin = egui::Margin::same(4);
+        crate::theme::set_text_styles(&mut style);
         cc.egui_ctx.set_global_style(style);
         let ctx = cc.egui_ctx.clone();
         let wtx = watch_tx.clone();
@@ -374,8 +378,8 @@ impl App {
         let mut act: Option<Action> = None;
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button(t("menu.file"), |ui| {
-                if ui.button(format!("{}  {}", ph::FOLDER_OPEN, t("m.open"))).clicked() { act = Some(Action::Open); ui.close() }
-                if ui.button(format!("{}  {}", ph::FLOPPY_DISK, t("m.save"))).clicked() { act = Some(Action::Save); ui.close() }
+                if ui.button(crate::theme::icon_label(ph::FOLDER_OPEN, t("m.open"))).clicked() { act = Some(Action::Open); ui.close() }
+                if ui.button(crate::theme::icon_label(ph::FLOPPY_DISK, t("m.save"))).clicked() { act = Some(Action::Save); ui.close() }
                 if ui.button(t("m.saveas")).clicked() { act = Some(Action::SaveAs); ui.close() }
                 if ui.button(t("m.closetab")).clicked() { act = Some(Action::CloseTab); ui.close() }
                 if ui.button(t("m.quit")).clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); ui.close() }
@@ -385,7 +389,7 @@ impl App {
                     (t("m.rowbelow"), Action::InsertRowBelow), (t("m.rowabove"), Action::InsertRowAbove), (t("m.delrow"), Action::DeleteRow), (t("m.duprow"), Action::DuplicateRow),
                     (t("m.colright"), Action::InsertColRight), (t("m.delcol"), Action::DeleteCol), (t("m.sortasc"), Action::SortAsc), (t("m.sortdesc"), Action::SortDesc)] {
                     let icon = match a { Action::Undo => ph::ARROW_COUNTER_CLOCKWISE, Action::Redo => ph::ARROW_CLOCKWISE, Action::Find => ph::MAGNIFYING_GLASS, Action::Filter => ph::FUNNEL, _ => "" };
-                    if ui.button(if icon.is_empty() { l.to_string() } else { format!("{icon}  {l}") }).clicked() { act = Some(a); ui.close() }
+                    if ui.button(if icon.is_empty() { egui::WidgetText::from(l.to_string()) } else { crate::theme::icon_label(icon, l).into() }).clicked() { act = Some(a); ui.close() }
                 }
             });
             ui.menu_button(t("menu.format"), |ui| {
@@ -418,9 +422,9 @@ impl App {
             if self.control.is_some() { if let Some(d) = self.ws.cur() { crate::theme::check(ui, &mut d.agent_write, t("agent.allow_write")); } }
             for id in self.registry.ids() { let title = self.registry.title(id).unwrap_or_default(); if ui.selectable_label(self.registry.is_open(id), title).clicked() { self.registry.toggle(id); } }
             #[cfg(feature = "sql")]
-            if ui.selectable_label(self.sql.1, format!("{}  SQL", ph::DATABASE)).clicked() { self.sql.1 = !self.sql.1 }
+            if ui.selectable_label(self.sql.1, crate::theme::icon_label(ph::DATABASE, "SQL")).clicked() { self.sql.1 = !self.sql.1 }
             #[cfg(feature = "ai")]
-            if let Some((_, open)) = self.ai.as_mut() { if ui.selectable_label(*open, format!("{}  IA", ph::SPARKLE)).clicked() { *open = !*open } }
+            if let Some((_, open)) = self.ai.as_mut() { if ui.selectable_label(*open, crate::theme::icon_label(ph::SPARKLE, "IA")).clicked() { *open = !*open } }
             ui.menu_button(t("menu.help"), |ui| { if ui.button(t("m.help")).clicked() { act = Some(Action::Help); ui.close() } });
         });
         if let Some(a) = act { self.act(ctx, a) }
@@ -431,16 +435,32 @@ impl App {
         let mut select: Option<usize> = None;
         let mut swap: Option<(usize, usize)> = None;
         ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            let pal = self.pal;
             for (i, d) in self.ws.docs.iter().enumerate() {
                 let active = i == self.ws.active;
-                let txt = RichText::new(d.title()).color(if active { self.pal.header_text } else { self.pal.dim });
-                let r = ui.add(egui::Button::selectable(active, txt).sense(egui::Sense::click_and_drag()));
-                if r.clicked() { select = Some(i) }
+                let dirty = d.is_dirty();
+                let name = d.title(); let name = name.strip_suffix(" *").unwrap_or(&name).to_string();
+                let fg = if active { pal.text } else { pal.dim };
+                let galley = ui.painter().layout_no_wrap(name, egui::FontId::proportional(13.0), fg);
+                let mod_g = dirty.then(|| ui.painter().layout_no_wrap(t("tab.modified").to_string(), egui::FontId::proportional(11.0), pal.dim));
+                let w = 12.0 + galley.size().x + mod_g.as_ref().map_or(0.0, |g| 18.0 + g.size().x) + 8.0 + 16.0 + 8.0;
+                let (rect, r) = ui.allocate_exact_size(egui::vec2(w, 32.0), egui::Sense::click_and_drag());
+                let hover = r.hovered();
+                let p = ui.painter();
+                if active { p.rect_filled(rect, 0.0, pal.bg); p.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 2.0)), 0.0, pal.accent); }
+                else if hover { p.rect_filled(rect, 0.0, pal.bg_hover); }
+                let mut x = rect.left() + 12.0;
+                p.galley(egui::pos2(x, rect.center().y - galley.size().y / 2.0), galley.clone(), fg);
+                x += galley.size().x;
+                if let Some(g) = mod_g { x += 8.0; p.circle_filled(egui::pos2(x + 3.0, rect.center().y), 3.0, pal.warn); x += 10.0; p.galley(egui::pos2(x, rect.center().y - g.size().y / 2.0), g, pal.dim); }
+                let xr = egui::Rect::from_center_size(egui::pos2(rect.right() - 16.0, rect.center().y), egui::vec2(20.0, 20.0));
+                let xhov = ui.rect_contains_pointer(xr);
+                if active || hover { ui.painter().text(xr.center(), egui::Align2::CENTER_CENTER, ph::X, egui::FontId::proportional(16.0), if xhov { pal.text } else { pal.dim }); }
+                if r.clicked() { if (active || hover) && xhov { close = Some(i) } else { select = Some(i) } }
                 if r.middle_clicked() { close = Some(i) }
                 if r.drag_started() { self.drag_tab = Some(i) }
                 if r.hovered() && ui.input(|x| x.pointer.any_released()) { if let Some(from) = self.drag_tab { if from != i { swap = Some((from, i)) } } }
-                if ui.small_button("x").on_hover_text("Close").clicked() { close = Some(i) }
-                ui.add_space(4.0);
             }
             for l in &self.loading { ui.spinner(); ui.label(format!("opening {}", l.path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()))); }
         });
@@ -484,15 +504,19 @@ impl App {
         if d.is_sorting() { ui.horizontal(|ui| { ui.spinner(); ui.label(t("job.sort")); }); return }
         #[cfg(feature = "control")]
         let mut agent_cancel = false;
+        ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(12.0));
+        ui.style_mut().visuals.override_text_color = Some(pal.dim);
         ui.horizontal(|ui| {
-            // badge: colour + icon + word, never colour alone
+            // badge: a pill with colour + phosphor icon + words, never colour alone (design/pass-1.md item 4)
             let (icon, label, fg, bg, tip) = match d.badge() {
-                Badge::Strict => ("\u{25cf}", t("status.strict").to_string(), pal.ok, pal.ok_bg, "Mode strict : aucune erreur".to_string()),
-                Badge::StrictErrors(n) => ("\u{2715}", format!("{} \u{b7} {n} {} \u{b7} {}", t("status.strict"), t("status.errors"), t("status.readonly")), pal.error, pal.error_bg, "Mode strict : lecture seule tant qu'une erreur reste".to_string()),
-                Badge::Indexing(p) => ("\u{25d4}", format!("{} \u{b7} {} {p} %", t("status.strict"), t("status.indexing")), pal.info, pal.info_bg, t("load.readonly").to_string()),
-                Badge::Lenient(f) => ("\u{25b2}", format!("{} ({f})", t("status.lenient")), pal.warn, pal.warn_bg, format!("LENIENT({f})")),
+                Badge::Strict => (ph::SHIELD_CHECK, format!("{} \u{b7} 0 {}", t("status.strict"), t("status.error1")), pal.ok, pal.ok_bg, "Mode strict : aucune erreur".to_string()),
+                Badge::StrictErrors(n) => (ph::X_CIRCLE, format!("{} \u{b7} {n} {} \u{b7} {}", t("status.strict"), t("status.errors"), t("status.readonly")), pal.error, pal.error_bg, "Mode strict : lecture seule tant qu'une erreur reste".to_string()),
+                Badge::Indexing(p) => (ph::CIRCLE_NOTCH, format!("{} \u{b7} {} {p} %", t("status.strict"), t("status.indexing")), pal.info, pal.info_bg, t("load.readonly").to_string()),
+                Badge::Lenient(f) => (ph::WARNING, format!("{} ({f})", t("status.lenient")), pal.warn, pal.warn_bg, format!("LENIENT({f})")),
             };
-            ui.label(RichText::new(format!(" {icon} {label} ")).color(fg).background_color(bg).strong()).on_hover_text(tip);
+            egui::Frame::new().fill(bg).corner_radius(12.0).inner_margin(egui::Margin::symmetric(8, 1)).show(ui, |ui| {
+                ui.label(RichText::new(format!("{icon} {label}")).color(fg).strong());
+            }).response.on_hover_text(tip);
             let t_ = d.table();
             let n = d.nrows();
             ui.label(format!("{} {} \u{d7} {}{}", fmt_n(n), t("status.rows"), d.ncols(), if d.hidden_count() > 0 { format!(" ({} masquées)", d.hidden_count()) } else { String::new() }));
@@ -505,7 +529,7 @@ impl App {
             #[cfg(feature = "control")]
             if let Some(h) = self.control.as_ref().filter(|h| h.agent_connected()) {
                 ui.separator();
-                ui.label(RichText::new(format!(" \u{2699} {} ", t("agent.connected"))).color(pal.info).background_color(pal.info_bg).strong()).on_hover_text(h.agent_name().unwrap_or_default());
+                ui.label(RichText::new(format!(" {} ", t("agent.connected"))).color(pal.info).background_color(pal.info_bg).strong()).on_hover_text(h.agent_name().unwrap_or_default());
             }
             #[cfg(feature = "control")]
             if let Some(name) = self.control.as_ref().and_then(|h| h.running()) {
@@ -531,6 +555,8 @@ impl App {
             }
             if !d.status().is_empty() { ui.separator(); ui.label(RichText::new(d.status()).color(pal.dim)); }
             if let Some(e) = &self.cfg_error { ui.separator(); ui.label(RichText::new(e).color(pal.error)); }
+            let edits = d.table().undo_depth();
+            if edits > 0 { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(format!("{} : {edits} {}", t("tab.modified"), if edits == 1 { "modification" } else { "modifications" })); }); }
         });
         #[cfg(feature = "control")]
         if agent_cancel { if let Some(h) = self.control.as_mut() { h.cancel_running() } }
@@ -544,7 +570,7 @@ impl App {
             let mut reload = false;
             egui::Panel::top("banner_disk").frame(egui::Frame::NONE.fill(pal.error_bg).inner_margin(egui::Margin::symmetric(10, 6))).show(root, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("\u{2715}").color(pal.error).strong());
+                    ui.label(RichText::new("\u{d7}").color(pal.error).strong());
                     ui.label(RichText::new(t("banner.disk")).color(pal.error).strong());
                     if ui.button(t("banner.reopen")).clicked() { reload = true }
                 });
@@ -556,7 +582,7 @@ impl App {
         let (mut see, mut rep) = (false, false);
         egui::Panel::top("banner").frame(egui::Frame::NONE.fill(pal.error_bg).inner_margin(egui::Margin::symmetric(10, 6))).show(root, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("\u{2715}").color(pal.error).strong());
+                ui.label(RichText::new("\u{d7}").color(pal.error).strong());
                 ui.label(RichText::new(tf("banner.readonly", &[("n", n.to_string())])).color(pal.error).strong());
                 ui.label(RichText::new(t("banner.save")).color(pal.error));
                 if ui.button(t("banner.see")).clicked() { see = true }
@@ -569,7 +595,7 @@ impl App {
 
     fn dock_title(&self, tab: DockTab) -> String {
         match tab {
-            DockTab::Grid => self.ws.docs.get(self.ws.active).map(|d| d.title()).unwrap_or_else(|| "quoin".into()),
+            DockTab::Grid => "Grille".to_string(), // the file name is in the app tab row (design/pass-1.md item 2)
             DockTab::Errors => t("errors.title").to_string(),
             DockTab::Sql => "SQL".into(),
             DockTab::Ai => format!("{}  IA", ph::SPARKLE),
@@ -631,7 +657,7 @@ impl App {
         let mut jump: Option<usize> = None; let mut repair: Option<String> = None; let mut close = false;
         {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("\u{2715} {} {total}", t("errors.title"))).color(pal.error).strong());
+                ui.label(RichText::new(format!("\u{d7} {} {total}", t("errors.title"))).color(pal.error).strong());
                 if total > errs.len() { ui.label(RichText::new(format!("{} {} {total}", errs.len(), t("errors.truncated"))).color(pal.dim)); }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if ui.small_button("x").clicked() { close = true } });
             });
@@ -928,7 +954,7 @@ impl eframe::App for App {
         egui::Panel::top("tabs").show(root, |ui| self.ui_tabs(ui));
         if self.bar.is_some() { egui::Panel::top("bar").show(root, |ui| self.ui_bar(ctx, ui)); }
         self.ui_banner(root);
-        egui::Panel::bottom("status").show(root, |ui| self.ui_status(ui));
+        egui::Panel::bottom("status").frame(egui::Frame::new().fill(self.pal.bg_panel).inner_margin(egui::Margin::symmetric(8, 3)).stroke(egui::Stroke::new(1.0, self.pal.grid))).show(root, |ui| self.ui_status(ui));
         // lazily built panels, then the dock: flags (menu, banner, shortcuts) -> dock tabs, and back when the user closes a tab
         #[cfg(feature = "sql")]
         if self.sql.1 && self.sql.0.is_none() { match crate::sql_panel::SqlPanel::new() { Ok(p) => self.sql.0 = Some(p), Err(e) => { self.sql.1 = false; if let Some(d) = self.ws.cur() { d.set_status(format!("SQL : {e}")) } } } }

@@ -332,7 +332,7 @@ impl Panel for TypesPanel {
             let ok = d.to_override().is_ok();
             let (mut apply, mut revert) = (false, false);
             ui.horizontal(|ui| {
-                apply = ui.add_enabled(ok, egui::Button::new(tp("types.apply"))).clicked();
+                apply = ui.add_enabled(ok, crate::theme::primary(tp("types.apply"), p)).clicked();
                 revert = ui.button(tp("types.revert")).clicked();
             });
             if apply { do_apply = Some((d.to_override().ok().flatten(), d.remember)) }

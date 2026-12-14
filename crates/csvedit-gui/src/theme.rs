@@ -56,3 +56,26 @@ pub fn check(ui: &mut egui::Ui, on: &mut bool, label: impl Into<egui::WidgetText
         ui.checkbox(on, label)
     }).inner
 }
+
+/// An icon followed by a label. The icon is drawn from the icons-only family: Inter and Plex Mono also have glyphs at some of its private-use
+/// codepoints, and the text fonts come first (the SQL menu icon turned into a double arrow).
+pub fn icon_label(icon: &str, text: &str) -> egui::text::LayoutJob {
+    use egui::{text::{LayoutJob, TextFormat}, Color32, FontFamily, FontId};
+    let mut j = LayoutJob::default();
+    j.append(icon, 0.0, TextFormat { font_id: FontId::new(13.0, FontFamily::Name("icons".into())), color: Color32::PLACEHOLDER, ..Default::default() });
+    j.append(&format!("  {text}"), 0.0, TextFormat { font_id: FontId::proportional(13.0), color: Color32::PLACEHOLDER, ..Default::default() });
+    j
+}
+
+/// The one primary action of a dialog or panel (design/pass-1.md item 5): accent fill, no stroke, strong text. Everything else stays the secondary style.
+pub fn primary<'a>(label: impl Into<String>, p: &Palette) -> egui::Button<'a> {
+    egui::Button::new(egui::RichText::new(label.into()).color(p.on_accent).strong()).fill(p.accent).stroke(egui::Stroke::NONE).corner_radius(6.0).min_size(egui::vec2(0.0, 28.0))
+}
+
+/// Type scale of design/pass-1.md: Small 11, Body 13, Button 13, Heading 16, Monospace 13.
+pub fn set_text_styles(style: &mut egui::Style) {
+    use egui::{FontFamily as F, FontId, TextStyle as T};
+    for (t, size, f) in [(T::Small, 11.0, F::Proportional), (T::Body, 13.0, F::Proportional), (T::Button, 13.0, F::Proportional), (T::Heading, 16.0, F::Proportional), (T::Monospace, 13.0, F::Monospace)] {
+        style.text_styles.insert(t, FontId::new(size, f));
+    }
+}

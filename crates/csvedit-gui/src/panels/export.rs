@@ -489,7 +489,7 @@ impl Panel for ExportPanel {
         ui.label(RichText::new(tf("export.estimate", &[("mb", format!("{:.1}", estimate_for_rows(file_len, scoped, data_rows) as f64 / 1_048_576.0))])).small().color(p.dim));
         let reason = if doc.is_read_only() { Some(tf("export.readonly", &[("n", crate::i18n::fr_int(doc.error_count() as u64))])) } else if self.spec.path.as_os_str().is_empty() { Some(tp("export.no_path").to_string()) } else { None };
         ui.horizontal(|ui| {
-            let mut b = ui.add_enabled(self.job.is_none() && reason.is_none(), egui::Button::new(tp("export.go")));
+            let mut b = ui.add_enabled(self.job.is_none() && reason.is_none(), crate::theme::primary(tp("export.go"), p));
             if let Some(r) = &reason { b = b.on_disabled_hover_text(r.as_str()) }
             if b.clicked() {
                 self.msg = None;

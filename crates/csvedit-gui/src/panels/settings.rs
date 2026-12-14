@@ -250,7 +250,7 @@ impl Panel for SettingsPanel {
         ui.separator();
         ui.horizontal(|ui| {
             crate::theme::check(ui, &mut self.toml_mode, tp("settings.toml"));
-            if ui.add_enabled(self.dirty(), egui::Button::new(tp("settings.apply"))).clicked() {
+            if ui.add_enabled(self.dirty(), crate::theme::primary(tp("settings.apply"), p)).clicked() {
                 self.applied = self.st.config().clone();
                 ev.push(PanelEvent::ApplyConfig(self.applied.clone()));
                 ev.push(PanelEvent::Status(tp("settings.applied").to_string()));

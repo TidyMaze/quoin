@@ -309,7 +309,7 @@ impl Panel for DiffPanel {
         let keys: Vec<String> = common.iter().enumerate().filter(|(i, _)| self.key_pick[*i]).map(|(_, n)| n.clone()).collect();
         ui.horizontal(|ui| {
             let ok = !keys.is_empty() && self.run.is_none() && !doc.is_read_only() && !indexing;
-            if ui.add_enabled(ok, egui::Button::new(tp("diff.run"))).clicked() {
+            if ui.add_enabled(ok, crate::theme::primary(tp("diff.run"), p)).clicked() {
                 let (a, b2, k) = (doc.table_arc(), b.clone(), keys.clone());
                 self.version = Some(doc.data_version);
                 self.view = None;

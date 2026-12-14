@@ -16,7 +16,7 @@ fn every_special_character_in_the_panels_has_a_glyph() {
     let mut bad = vec![];
     for c in chars {
         let r = std::panic::catch_unwind(|| {
-            let mut h = egui_kittest::Harness::builder().with_accessibility_check(false).build_ui(move |ui| { ui.label(format!("a{c}b")); ui.label(egui::RichText::new(format!("a{c}b")).monospace()); ui.label(egui::RichText::new(format!("a{c}b")).strong()); });
+            let mut h = egui_kittest::Harness::builder().with_context_setup(|c| c.set_fonts(csvedit_gui::fonts::definitions(false))).with_accessibility_check(false).build_ui(move |ui| { ui.label(format!("a{c}b")); ui.label(egui::RichText::new(format!("a{c}b")).monospace()); ui.label(egui::RichText::new(format!("a{c}b")).strong()); });
             h.run();
         });
         if r.is_err() { bad.push(c) }
@@ -33,7 +33,7 @@ fn french_thousands_separator_has_a_glyph_and_groups_by_three() {
     assert_eq!(fr_int(142_460_000), "142\u{202f}460\u{202f}000");
     let s = fr_int(1_234_567);
     let r = std::panic::catch_unwind(|| {
-        let mut h = egui_kittest::Harness::builder().with_accessibility_check(false).build_ui(move |ui| { ui.label(s.clone()); ui.label(egui::RichText::new(s.clone()).monospace()); ui.label(egui::RichText::new(s.clone()).strong()); });
+        let mut h = egui_kittest::Harness::builder().with_context_setup(|c| c.set_fonts(csvedit_gui::fonts::definitions(false))).with_accessibility_check(false).build_ui(move |ui| { ui.label(s.clone()); ui.label(egui::RichText::new(s.clone()).monospace()); ui.label(egui::RichText::new(s.clone()).strong()); });
         h.run();
     });
     assert!(r.is_ok(), "U+202F has no glyph in the fonts: use U+00A0");

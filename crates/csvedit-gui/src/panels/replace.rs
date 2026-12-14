@@ -285,7 +285,7 @@ impl Panel for ReplacePanel {
                 let reason = block.clone().or_else(|| self.st.block_reason(&doc.table()));
                 let nothing_excluded = self.st.included_count() == self.st.entries().len();
                 let label = tf(apply_label_key(self.st.truncated(), nothing_excluded), &[("n", crate::i18n::fr_int(self.st.included_count() as u64))]);
-                let mut b = ui.add_enabled(reason.is_none() && self.ap.is_none() && self.st.included_count() > 0, egui::Button::new(label));
+                let mut b = ui.add_enabled(reason.is_none() && self.ap.is_none() && self.st.included_count() > 0, crate::theme::primary(label, p));
                 if let Some(r) = &reason { b = b.on_disabled_hover_text(r.as_str()) }
                 if b.clicked() { let params = self.st.params.clone(); let st = std::mem::replace(&mut self.st, ReplaceState::new(params)); self.ap = Some(spawn_apply(doc.table_arc(), st)) }
                 if ui.button(tp("replace.cancel")).clicked() { self.st.clear_preview() }

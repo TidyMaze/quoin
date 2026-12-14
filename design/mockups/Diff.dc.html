@@ -67,6 +67,12 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:roun
       <span class="lbl" style="width:70px;padding-top:2px">Jointure</span>
       <sc-for list="{{joins}}" as="j" hint-placeholder-count="6"><label style="width:{{j.w}}px;display:flex;gap:6px;align-items:flex-start"><input type="radio" name="jt" {{j.chk}} style="margin:2px 0 0"><span><span class="b">{{j.n}}</span><br><span class="xs mu">{{j.d}}</span></span></label></sc-for>
     </div>
+    <div style="display:flex;align-items:flex-start;gap:8px;min-height:52px">
+      <span class="lbl" style="width:70px">Colonnes</span>
+      <span class="sm mu" style="width:230px">Fichier volumineux : choisissez les colonnes à garder. La clé est toujours gardée ; rien n'est coché au départ.</span>
+      <span style="width:200px"><span class="b sm">Colonnes de A</span><br><label class="sm"><input type="checkbox" checked disabled> id <span class="xs mu">(clé)</span></label><br><label class="sm"><input type="checkbox"> amount</label></span>
+      <span style="width:200px"><span class="b sm">Colonnes de B</span><br><label class="sm"><input type="checkbox" checked disabled> id <span class="xs mu">(clé)</span></label><br><label class="sm"><input type="checkbox"> status</label></span>
+    </div>
     <div style="display:flex;align-items:center;gap:8px;height:28px">
       <button class="btn pri">Comparer</button><span class="sm mu">Prêt : clé id, doublons de B résolus (Garder la première). Sans choix, Comparer reste désactivé.</span>
       <div style="flex:1"></div><button class="btn">Exporter le diff ▾ Ctrl+E</button>

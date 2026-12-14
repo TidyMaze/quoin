@@ -32,3 +32,13 @@ fn sync_follows_a_flag_in_both_directions_and_reports_a_user_close() {
     assert!(!d.sync_back(&DockTab::Sql, true)); // the flag must follow: now false
     assert!(d.sync_back(&DockTab::Grid, true));  // grid always there
 }
+
+#[test]
+fn the_docks_own_tab_bar_shows_only_when_something_besides_the_grid_is_docked() {
+    let mut d = Dock::new();
+    assert!(!d.shows_tab_bar(), "grid alone: the file name is in the app's tab row");
+    d.open(DockTab::Sql);
+    assert!(d.shows_tab_bar());
+    d.close(&DockTab::Sql);
+    assert!(!d.shows_tab_bar());
+}

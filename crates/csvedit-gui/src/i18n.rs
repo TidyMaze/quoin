@@ -5,6 +5,8 @@ pub fn t(key: &str) -> &str {
         "status.lenient" => "TOLÉRANT",
         "status.readonly" => "LECTURE SEULE",
         "status.errors" => "erreurs",
+        "status.error1" => "erreur",
+        "tab.modified" => "modifié",
         "status.indexing" => "analyse",
         "status.rows" => "lignes",
         "banner.readonly" => "Lecture seule : {n} erreurs strictes dans ce fichier. Rien n'a été corrigé en silence.",

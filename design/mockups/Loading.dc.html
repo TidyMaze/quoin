@@ -75,7 +75,7 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:roun
       <div class="tool"><button class="btn" disabled>Enregistrer</button><button class="btn" disabled>Trier</button><button class="btn" disabled>Filtrer</button><button class="btn" disabled>SQL</button><button class="btn" disabled>Exporter</button><div style="flex:1"></div><span class="mu sm">Cmd-K</span></div>
       <div style="height:36px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--infb);color:var(--inf);border-bottom:1px solid var(--sub)">
         <svg width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2"/><path d="M8 7.2v4M8 4.8v.1"/></svg>
-        <span class="sm" style="flex:1">Index en cours : lecture seule. Tri, filtre, SQL, export et enregistrement attendent la fin.</span>
+        <span class="sm" style="flex:1"><b>Indexation en cours 38 %</b> · Index en cours : lecture seule. Tri, filtre, SQL, export et enregistrement attendent la fin.</span>
       </div>
       <div style="flex:1;min-height:0;position:relative;overflow:hidden">
         <div class="row"><sc-for list="{{head}}" as="h" hint-placeholder-count="5"><div class="cell hd" style="width:{{h.w}}px;{{h.sty}}">{{h.n}}</div></sc-for></div>
@@ -84,11 +84,11 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:roun
           <div style="margin-top:2px;height:60px;background:repeating-linear-gradient(135deg,var(--bd) 0 3px,var(--pn) 3px 6px);border:1px solid var(--bd)"></div></div>
       </div>
       <div style="height:30px;flex:none;display:flex;align-items:center;gap:10px;padding:0 10px;border-top:1px solid var(--sub);background:var(--alt)">
-        <span class="sm">~1,6 M lignes (estimation)</span><span class="mu sm">0 erreur pour l'instant</span><div style="flex:1"></div><span class="pill inf"><svg width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>Lecture seule</span>
+        <span class="sm">~1,6 M lignes (estimation)</span><span class="pill wn" title="Résultat partiel">Partiel</span><span class="mu sm">0 erreur pour l'instant</span><div style="flex:1"></div><span class="pill inf"><svg width="14" height="14" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>Lecture seule</span>
       </div>
       <div class="stat" style="gap:8px"><span class="b">Indexation 38 %</span>
         <div role="progressbar" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100" style="width:150px;height:10px;border:1px solid var(--bd);border-radius:5px;overflow:hidden"><div style="width:38%;height:100%;background:var(--ac)"></div></div>
-        <span class="mu mono">0,4 Go / 1,0 Go</span><div style="flex:1"></div><button class="btn" style="height:20px;padding:0 8px">Annuler <span class="mono xs">Échap</span></button></div>
+        <span class="mu mono">0,4 Go / 1,0 Go</span><span class="mu sm">Préparation de la copie rapide… 62 %</span><div style="flex:1"></div><button class="btn" style="height:20px;padding:0 8px">Annuler <span class="mono xs">Échap</span></button></div>
     </div>
   </div>
 </div>

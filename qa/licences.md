@@ -28,3 +28,5 @@ No package has an empty licence field. No GPL-2.0-only, AGPL, SSPL, BUSL, "non-c
 - Assets (icons, fonts) the GUI ships outside crates, if any.
 - Transitive crates behind features not in the lockfile.
 - Exact licence texts: SPDX strings from manifests only.
+
+Update (T-fonts): point 1 is closed for the GUI binary. `eframe` is built without `default_fonts`, so `epaint_default_fonts` (Ubuntu-Light, Hack) is no longer in the dependency tree; the app bundles Inter, IBM Plex Mono and Noto Emoji (all OFL-1.1) and Phosphor. Checked with `cargo tree -i epaint_default_fonts` (no match). Dev builds of the tests may still pull egui's default fonts through egui_kittest; they are not shipped.

@@ -10,6 +10,10 @@ use std::time::SystemTime;
 
 pub const MIN_COL_W: f32 = 30.0;
 pub const DEFAULT_COL_W: f32 = 140.0;
+/// Width of a column from the width of its name, of its type line and the number of characters of its widest visible cell.
+pub fn fit_width(name_w: f32, type_w: f32, max_chars: usize, char_w: f32) -> f32 {
+    (name_w.max(type_w + 8.0).max(max_chars as f32 * char_w) + 16.0).clamp(64.0, 320.0).round()
+}
 
 #[derive(Debug)]
 pub enum GuiError {
@@ -114,6 +118,11 @@ pub struct Doc {
     table: Arc<RwLock<Table>>,
     /// Owner's column types of this file (undo / redo in step with the table's history).
     pub types: crate::panels::typing::TypeStore,
+    /// Type of each column detected on the first rows (cached; see `type_label`).
+    col_types: Option<Vec<csvedit_core::ColType>>,
+    /// Column widths set by `fit_columns` (0 = none): a width the user changed since is never overwritten.
+    fit_w: Vec<f32>,
+    fitted: bool,
     job: Option<Job>,
     pending_key: Option<Vec<String>>,
     view_dirty: bool,
@@ -158,7 +167,7 @@ impl Doc {
         let n = table.ncols();
         let stamp = path.as_deref().and_then(stamp_of);
         let types = path.as_deref().and_then(|x| crate::panels::typing::TypeStore::load_sidecar(x).ok()).unwrap_or_default();
-        let mut d = Doc { table: Arc::new(RwLock::new(table)), types, job: None, pending_key: None, view_dirty: false, view_cache: (), path, opts: OpenOptions::default(), cur: (0, 0), anchor: (0, 0), edit: None, filter: None, view: None,
+        let mut d = Doc { table: Arc::new(RwLock::new(table)), types, col_types: None, fit_w: vec![], fitted: false, job: None, pending_key: None, view_dirty: false, view_cache: (), path, opts: OpenOptions::default(), cur: (0, 0), anchor: (0, 0), edit: None, filter: None, view: None,
             cols: ColView::new(n), status: String::new(), stamp, last_search: None, version: 0, data_version: 0, scroll_y: 0.0, scroll_x: 0.0, reveal: false, cmp: None, cmp_nav: false, cmp_last: String::new(), agent_write: false, agent_busy: false };
         d.apply_sidecar();
         d
@@ -202,6 +211,40 @@ impl Doc {
     pub fn trow(&self, i: usize) -> usize { match &self.view { Some(v) => v.get(i).unwrap_or(usize::MAX), None => self.h() + i } }
     pub fn tcol(&self, j: usize) -> usize { self.cols.order.get(j).copied().unwrap_or(usize::MAX) }
     pub fn value(&self, i: usize, j: usize) -> String { self.tr().get(self.trow(i), self.tcol(j)).into_owned() }
+    /// Type shown under a column name: the user's override, else the type detected on the first 2000 rows, in French lower case.
+    pub fn type_label(&mut self, j: usize) -> String {
+        let ty = self.col_type(j);
+        let key = crate::panels::typing::Choice::of(ty).key();
+        crate::panels::i18n_panels::tp(key).to_lowercase()
+    }
+    pub fn is_numeric_col(&mut self, j: usize) -> bool { matches!(self.col_type(j), csvedit_core::ColType::Int | csvedit_core::ColType::Float) }
+    fn col_type(&mut self, j: usize) -> csvedit_core::ColType {
+        let c = self.tcol(j);
+        if self.col_types.as_ref().is_none_or(|v| v.len() != self.tr().ncols()) {
+            let (stats, _) = self.tr().column_stats_limit(2000);
+            self.col_types = Some(stats.into_iter().map(|s| s.ty).collect());
+        }
+        let det = self.col_types.as_ref().and_then(|v| v.get(c)).copied().unwrap_or(csvedit_core::ColType::Text);
+        let name = self.header(j);
+        self.types.effective(&name, det).ty
+    }
+    /// Fit the width of every column that still has its default (or its last fitted) width to its content (design/pass-1.md item 6):
+    /// the header name, the type line + 8, and the widest of the cells in `rows` (monospace: chars x `char_w`), plus 2 x 8, within 64..=320.
+    /// Runs once per open and per type change (`fitted`), never while scrolling. `text_w(text, size)` measures proportional text.
+    pub fn fit_columns(&mut self, rows: std::ops::Range<usize>, char_w: f32, text_w: &dyn Fn(&str, f32) -> f32) {
+        if self.fitted && self.fit_w.len() == self.cols.widths.len() { return }
+        if self.fit_w.len() != self.cols.widths.len() { self.fit_w = vec![0.0; self.cols.widths.len()] }
+        for j in 0..self.ncols() {
+            let c = self.tcol(j);
+            let cur = self.cols.widths.get(c).copied().unwrap_or(DEFAULT_COL_W);
+            if !(cur == DEFAULT_COL_W || cur == self.fit_w[c]) { continue }
+            let (name, ty) = (self.header(j), self.type_label(j));
+            let chars = rows.clone().map(|i| self.cell_preview(i, j, 60).chars().count()).max().unwrap_or(0);
+            let w = fit_width(text_w(&name, 13.0), text_w(&ty, 11.0), chars, char_w);
+            self.cols.widths[c] = w; self.fit_w[c] = w;
+        }
+        self.fitted = true;
+    }
     pub fn header(&self, j: usize) -> String {
         let c = self.tcol(j);
         if self.h() == 1 { self.tr().get(0, c).into_owned() } else { format!("col{}", c + 1) }
@@ -780,6 +823,7 @@ impl Doc {
     pub fn can_redo(&self) -> bool { self.tr().can_redo() || self.types.can_redo() }
     fn after_type_move(&mut self) {
         self.version += 1;
+        self.fitted = false;
         let Some(m) = self.types.last.clone() else { return };
         let label = |x: &(Option<csvedit_core::TypeSpec>, bool)| x.0.as_ref().map_or("Auto".to_string(), |s| s.ty.name().to_string());
         self.status = format!("{} : {} -> {} (colonne « {} »)", if m.redo { "Type rétabli" } else { "Type annulé" }, label(&m.from), label(&m.to), m.name);
@@ -789,6 +833,7 @@ impl Doc {
     pub fn apply_type(&mut self, name: &str, spec: Option<csvedit_core::TypeSpec>, remember: bool) -> Result<(), String> {
         let stamp = self.tr().undo_depth();
         self.types.apply_at(name, spec, remember, stamp);
+        self.fitted = false;
         self.version += 1;
         if remember { if let Some(p) = self.path.clone() { return self.types.save_sidecar(&p).map_err(|e| e.to_string()) } }
         Ok(())
@@ -1032,7 +1077,7 @@ pub fn preview(t: &Table, tr: usize, tc: usize, max_chars: usize) -> String {
             if t.dialect().quote.is_some_and(|q| sl.as_bytes().first() == Some(&q)) { sl[1..].replace("\"\"", "\"") } else { sl.to_string() }
         } else { t.get(tr, tc).into_owned() }
     } else { t.get(tr, tc).into_owned() };
-    if s.contains(['\n', '\r', '\t']) { s = s.replace("\r\n", "\u{21b5}").replace(['\n', '\r'], "\u{21b5}").replace('\t', " ") }
+    if s.contains(['\n', '\r', '\t']) { s = s.replace("\r\n", "\u{b6}").replace(['\n', '\r'], "\u{b6}").replace('\t', " ") }
     let mut w = 0usize; let mut end = s.len();
     for (i, ch) in s.char_indices() {
         w += if (ch as u32) >= 0x2E80 { 2 } else { 1 };

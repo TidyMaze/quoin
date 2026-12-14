@@ -84,7 +84,7 @@ impl AiPanel {
         if matches!(self.flow.phase(), Phase::Sending) { ctx.request_repaint_after(std::time::Duration::from_millis(100)) }
         let mut action = None;
         (|ui: &mut egui::Ui| {
-            ui.horizontal(|ui| { ui.label(RichText::new("✦ IA").strong().color(pal.cursor)); ui.label(RichText::new(self.flow.label()).small().color(pal.dim)); });
+            ui.horizontal(|ui| { ui.label(RichText::new("IA").strong().color(pal.cursor)); ui.label(RichText::new(self.flow.label()).small().color(pal.dim)); });
             ui.separator();
             if !self.consented { self.ui_consent(ui, &mut action); return }
             if !self.has_key { self.ui_key(ui); return }
@@ -163,7 +163,7 @@ impl AiPanel {
                 if ui.button("Fermer").clicked() { self.flow.discard() }
             }
             Phase::Proposal(p) => {
-                ui.label(RichText::new("✦ Proposition de l'IA — à vérifier avant usage").color(pal.cursor));
+                ui.label(RichText::new("Proposition de l'IA — à vérifier avant usage").color(pal.cursor));
                 let mut take = false; let mut use_filter: Option<String> = None;
                 match p {
                     Proposal::Regex(r) => {

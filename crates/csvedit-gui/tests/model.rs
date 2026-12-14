@@ -244,3 +244,35 @@ fn data_version_moves_on_edits_only() {
     d.set_cell(0, 1, "zed");
     assert!(d.data_version > v0 && d.version > g0);
 }
+
+#[test]
+fn a_column_header_names_its_type_in_french_from_a_sample_and_follows_an_override() {
+    let mut d = doc();
+    assert_eq!(d.type_label(0), "entier");
+    assert_eq!(d.type_label(1), "texte");
+    assert_eq!(d.type_label(2), "entier");
+    d.apply_type("n", Some(csvedit_core::TypeSpec::auto(csvedit_core::ColType::Text)), false).unwrap();
+    assert_eq!(d.type_label(2), "texte", "a type chosen by the user wins over the detected one");
+    assert!(d.is_numeric_col(0) && !d.is_numeric_col(1));
+}
+
+#[test]
+fn column_widths_fit_the_content_within_64_and_320_and_a_user_resize_wins() {
+    assert_eq!(fit_width(40.0, 30.0, 4, 8.0), 64.0, "short content: the floor");
+    assert_eq!(fit_width(40.0, 30.0, 10, 8.0), 96.0, "10 chars x 8 + 16");
+    assert_eq!(fit_width(100.0, 30.0, 2, 8.0), 116.0, "the header name decides");
+    assert_eq!(fit_width(40.0, 100.0, 2, 8.0), 124.0, "the type line + 8 decides");
+    assert_eq!(fit_width(40.0, 30.0, 500, 8.0), 320.0, "the ceiling");
+    let mut d = doc();
+    let tw = |s: &str, size: f32| s.chars().count() as f32 * size * 0.5;
+    d.set_col_width(1, 200.0); // the user resized "name"
+    d.fit_columns(0..3, 8.0, &tw);
+    assert_ne!(d.col_width(0), DEFAULT_COL_W, "a default width is fitted");
+    assert_eq!(d.col_width(1), 200.0, "a user width stays");
+    let w = d.col_width(2);
+    d.fit_columns(0..3, 8.0, &|_, _| 500.0);
+    assert_eq!(d.col_width(2), w, "no recompute until a type changes");
+    d.apply_type("n", Some(csvedit_core::TypeSpec::auto(csvedit_core::ColType::Text)), false).unwrap();
+    d.fit_columns(0..3, 8.0, &|_, _| 500.0);
+    assert_eq!(d.col_width(2), 320.0, "refitted after the type change, from its previous fitted width");
+}

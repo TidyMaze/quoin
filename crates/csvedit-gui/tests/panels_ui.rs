@@ -17,7 +17,7 @@ fn doc(tag: &str) -> Doc {
 }
 fn shot(name: &str, size: egui::Vec2, mut panel: Box<dyn Panel>, mut d: Doc, steps: usize) {
     let pal = Palette::of(Theme::Dark);
-    let mut h = egui_kittest::Harness::builder().with_size(size).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
+    let mut h = egui_kittest::Harness::builder().with_context_setup(|c| c.set_fonts(csvedit_gui::fonts::definitions(false))).with_size(size).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
     for _ in 0..steps { h.run_steps(4); std::thread::sleep(std::time::Duration::from_millis(15)) }
     h.snapshot(name);
 }
@@ -49,7 +49,7 @@ fn a_key_pressed_to_bind_an_action_does_not_reach_the_grid() {
     let leaked = Rc::new(Cell::new(false));
     let l = leaked.clone();
     let mut d = doc("capture");
-    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(560.0, 620.0)).build_ui(move |ui| {
+    let mut h = egui_kittest::Harness::builder().with_context_setup(|c| c.set_fonts(csvedit_gui::fonts::definitions(false))).with_size(egui::vec2(560.0, 620.0)).build_ui(move |ui| {
         panel.ui(ui, &pal, Some(&mut d));
         if ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))) { l.set(true) }
     });
@@ -66,7 +66,7 @@ fn the_settings_buttons_stay_in_view_in_a_short_panel() {
     let mut panel = SettingsPanel::new(Config::default());
     panel.state_mut().set_theme(Theme::Light); // dirty: both buttons are enabled
     let mut d = doc("settings_short");
-    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(560.0, 360.0)).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
+    let mut h = egui_kittest::Harness::builder().with_context_setup(|c| c.set_fonts(csvedit_gui::fonts::definitions(false))).with_size(egui::vec2(560.0, 360.0)).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
     h.run_steps(4);
     for label in ["Enregistrer les réglages", "Annuler les changements"] {
         let r = h.get_by_label(label).rect();
@@ -80,7 +80,7 @@ fn the_key_table_shows_at_least_eight_rows_in_a_short_panel() {
     let pal = Palette::of(Theme::Dark);
     let mut panel = SettingsPanel::new(Config::default());
     let mut d = doc("settings_rows");
-    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(900.0, 312.0)).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
+    let mut h = egui_kittest::Harness::builder().with_context_setup(|c| c.set_fonts(csvedit_gui::fonts::definitions(false))).with_size(egui::vec2(900.0, 312.0)).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
     h.run_steps(4);
     // the 8th row of the global context
     let r = h.get_by_label("shift+right").rect();

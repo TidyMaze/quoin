@@ -18,7 +18,7 @@ fn doc(tag: &str) -> Doc {
 fn frames<P: Panel + 'static>(p: &Rc<RefCell<P>>, d: &Rc<RefCell<Doc>>, n: usize) {
     let (p, d) = (p.clone(), d.clone());
     let pal = Palette::of(Theme::Dark);
-    let mut h = egui_kittest::Harness::builder().with_size(eframe::egui::vec2(500.0, 500.0)).with_accessibility_check(false).build_ui(move |ui| { p.borrow_mut().ui(ui, &pal, Some(&mut d.borrow_mut())); });
+    let mut h = egui_kittest::Harness::builder().with_context_setup(|c| c.set_fonts(csvedit_gui::fonts::definitions(false))).with_size(eframe::egui::vec2(500.0, 500.0)).with_accessibility_check(false).build_ui(move |ui| { p.borrow_mut().ui(ui, &pal, Some(&mut d.borrow_mut())); });
     for _ in 0..n { h.run_steps(3); std::thread::sleep(std::time::Duration::from_millis(15)) }
 }
 

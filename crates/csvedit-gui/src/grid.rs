@@ -6,7 +6,7 @@ use csvedit_core::SortKind;
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Key, Modifiers, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
 
 pub const ROW_H: f32 = 24.0;
-pub const HEADER_H: f32 = 28.0;
+pub const HEADER_H: f32 = 36.0;
 pub const GROUP_H: f32 = 20.0;
 pub const BAR: f32 = 14.0;
 pub const FONT: f32 = 13.0;
@@ -34,6 +34,11 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
     let gband = if doc.has_groups() { GROUP_H } else { 0.0 };
     let htop = rect.top() + gband;
     let body = Rect::from_min_max(Pos2::new(rect.left() + gutter_w, htop + HEADER_H), Pos2::new(rect.right() - BAR, rect.bottom() - BAR));
+    if nrows > 0 {
+        let f0 = (doc.scroll_y / ROW_H as f64) as usize;
+        let ctx = ui.ctx().clone();
+        doc.fit_columns(f0..(f0 + 60).min(nrows), char_w, &|s, size| ctx.fonts_mut(|f| f.layout_no_wrap(s.to_string(), FontId::proportional(size), Color32::WHITE).size().x));
+    }
     let mut offs: Vec<f32> = Vec::with_capacity(ncols + 1);
     let mut acc = 0.0f32; offs.push(0.0);
     for j in 0..ncols { acc += doc.col_width(j); offs.push(acc) }
@@ -88,6 +93,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
     let (cur, sel) = (doc.cursor(), doc.selection());
     let mut cells = 0usize;
     let hdr_painter = ui.painter_at(Rect::from_min_max(Pos2::new(body.left(), rect.top()), Pos2::new(body.right(), body.top())));
+    let numeric: std::collections::HashMap<usize, bool> = vis.iter().map(|&j| (j, doc.is_numeric_col(j))).collect();
     let mut pass = |painter: &egui::Painter, frozen_pass: bool, doc: &Doc| {
         for &j in vis.iter().filter(|&&j| (j < fz) == frozen_pass) {
             let x = col_x(doc, &lay, j, &offs);
@@ -101,7 +107,11 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
                 if i >= sel.0.0 && i <= sel.1.0 && j >= sel.0.1 && j <= sel.1.1 { painter.rect_filled(cell, 0.0, p.sel_fill); }
                 let t = doc.cell_preview(i, j, maxc);
                 cells += 1;
-                if !t.is_empty() { painter.text(Pos2::new(x + 5.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::LEFT_TOP, t, font.clone(), p.text); }
+                if !t.is_empty() {
+                    // numbers line up on the right (design/pass-1.md item 3)
+                    if numeric.get(&j).copied().unwrap_or(false) { painter.text(Pos2::new(x + w - 8.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::RIGHT_TOP, t, font.clone(), p.text); }
+                    else { painter.text(Pos2::new(x + 5.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::LEFT_TOP, t, font.clone(), p.text); }
+                }
             }
             painter.line_segment([Pos2::new(x + w, body.top()), Pos2::new(x + w, body.bottom())], Stroke::new(1.0, p.grid));
         }
@@ -154,8 +164,15 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
             pp.rect_filled(cell, 0.0, p.header_bg);
             let active = j >= sel.0.1 && j <= sel.1.1;
             let maxc = (((w - 22.0) / char_w) as usize).max(1);
-            let name = preview_str(&doc.header(j), maxc);
-            pp.text(Pos2::new(x + 6.0, htop + (HEADER_H - FONT) / 2.0 - 1.0), Align2::LEFT_TOP, name, FontId::monospace(FONT), if active { p.accent } else { p.header_text });
+            let _ = maxc;
+            let name = ellipsize(ui.ctx(), &doc.header(j), 13.0, w - 14.0);
+            // two lines (design/pass-1.md item 3): the name, then its type in small dim text; a numeric column is right-aligned like its cells
+            let right = doc.is_numeric_col(j);
+            let ax = if right { x + w - 8.0 } else { x + 6.0 };
+            let anchor = if right { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
+            pp.text(Pos2::new(ax, htop + 4.0), anchor, name, FontId::proportional(13.0), if active { p.accent } else { p.header_text });
+            let ty = if doc.is_indexing() { format!("{}?", doc.type_label(j)) } else { doc.type_label(j) };
+            if w >= 48.0 { pp.text(Pos2::new(ax, htop + 21.0), anchor, ty, FontId::proportional(11.0), p.dim); }
             pp.line_segment([Pos2::new(x + w, htop), Pos2::new(x + w, hr.bottom())], Stroke::new(1.0, p.grid));
             let clip = if frozen_pass { hr } else { Rect::from_min_max(Pos2::new(body.left() + frozen_w, hr.top()), hr.max) };
             let vis_cell = cell.intersect(clip);
@@ -184,7 +201,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
                 if cell.width() < 2.0 { continue }
                 let pp = hp.with_clip_rect(clip.intersect(hp.clip_rect()));
                 pp.rect_filled(cell.shrink2(Vec2::new(1.0, 1.0)), 3.0, p.bg_raised);
-                let label = format!("{} {}", if s.collapsed { "\u{25b8}" } else { "\u{25be}" }, if s.collapsed { String::new() } else { s.name.clone() });
+                let label = format!("{} {}", if s.collapsed { ">" } else { "v" }, if s.collapsed { String::new() } else { s.name.clone() });
                 pp.text(Pos2::new(cell.left() + 6.0, rect.top() + (GROUP_H - FONT) / 2.0 - 1.0), Align2::LEFT_TOP, label, FontId::monospace(FONT - 2.0), p.accent);
                 let id = ui.id().with(("grp", s.group, j0));
                 let r = ui.interact(cell, id, Sense::click());
@@ -418,3 +435,12 @@ pub fn auto_scroll() -> Option<f64> {
 }
 #[allow(dead_code)]
 fn _unused(_: Color32) {}
+
+/// `text` cut with an ellipsis so that it is at most `max_w` wide in the proportional font of `size` (header names are not monospace).
+fn ellipsize(ctx: &egui::Context, text: &str, size: f32, max_w: f32) -> String {
+    let width = |s: &str| ctx.fonts_mut(|f| f.layout_no_wrap(s.to_string(), FontId::proportional(size), Color32::WHITE).size().x);
+    if width(text) <= max_w { return text.to_string() }
+    let chars: Vec<char> = text.chars().collect();
+    for n in (1..chars.len()).rev() { let s: String = chars[..n].iter().collect::<String>() + "\u{2026}"; if width(&s) <= max_w { return s } }
+    "\u{2026}".to_string()
+}

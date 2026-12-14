@@ -110,7 +110,7 @@ impl SqlPanel {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("SQL").strong().color(pal.cursor));
                 if self.session.is_running() { if ui.button("Annuler").clicked() { self.session.cancel() } ui.spinner(); }
-                else if ui.button("Exécuter  ⌘↵").clicked() { if let Err(e) = self.session.run(&self.text, Self::tables(docs)) { self.note = e } else { self.page = (0, vec![]) } }
+                else if ui.add(crate::theme::primary("Exécuter  Cmd+Entrée", pal)).clicked() { if let Err(e) = self.session.run(&self.text, Self::tables(docs)) { self.note = e } else { self.page = (0, vec![]) } }
                 ui.label(RichText::new(docs.is_empty().then(|| "ouvrez un fichier".to_string()).unwrap_or_else(|| Self::tables(docs).iter().map(|t| t.name.clone()).collect::<Vec<_>>().join(", "))).small().color(pal.dim));
             });
             let te = egui::TextEdit::multiline(&mut self.text).id(eid).code_editor().desired_rows(4).desired_width(f32::INFINITY);
@@ -142,7 +142,7 @@ impl SqlPanel {
     }
     fn ui_results(&mut self, ui: &mut egui::Ui, pal: &Palette) {
         match self.session.state() {
-            SqlState::Idle => { ui.label(RichText::new("Écrivez une requête SELECT puis ⌘↵. Rien ne s'exécute tout seul.").color(pal.dim)); }
+            SqlState::Idle => { ui.label(RichText::new("Écrivez une requête SELECT puis Cmd+Entrée. Rien ne s'exécute tout seul.").color(pal.dim)); }
             SqlState::Running => { ui.label("Requête en cours…"); }
             SqlState::Cancelled => { ui.label("Requête annulée."); }
             SqlState::Failed(m) => { ui.colored_label(egui::Color32::LIGHT_RED, m.as_str()); }
@@ -162,7 +162,7 @@ impl SqlPanel {
                             let row = i.checked_sub(self.page.0).and_then(|k| self.page.1.get(k));
                             for j in 0..columns.len() {
                                 let v = row.and_then(|r| r.get(j));
-                                let txt = match v { Some(Some(s)) => RichText::new(s.replace('\n', "↵")).monospace(), Some(None) => RichText::new("NULL").weak().italics(), None => RichText::new("…").weak() };
+                                let txt = match v { Some(Some(s)) => RichText::new(s.replace('\n', "\u{b6}")).monospace(), Some(None) => RichText::new("NULL").weak().italics(), None => RichText::new("…").weak() };
                                 cell(ui, num[j], egui::Label::new(txt));
                             }
                         });

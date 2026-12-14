@@ -36,3 +36,30 @@ fn demo_corpus_has_no_tofu() {
     let bad: std::collections::BTreeSet<char> = missing(true, &text).into_iter().collect();
     assert!(bad.is_empty(), "tofu for {bad:?}");
 }
+
+#[test]
+fn inter_and_plex_mono_come_first_and_the_type_scale_is_11_13_13_16_13() {
+    let d = csvedit_gui::fonts::definitions(false);
+    assert_eq!(d.families[&egui::FontFamily::Proportional][0], "inter");
+    assert_eq!(d.families[&egui::FontFamily::Monospace][0], "plex-mono");
+    assert!(d.families[&egui::FontFamily::Monospace].iter().any(|f| f == "noto-emoji"), "the emoji fallback stays");
+    let mut st = egui::Style::default();
+    csvedit_gui::theme::set_text_styles(&mut st);
+    let sz = |t: egui::TextStyle| st.text_styles[&t].size;
+    assert_eq!([sz(egui::TextStyle::Small), sz(egui::TextStyle::Body), sz(egui::TextStyle::Button), sz(egui::TextStyle::Heading), sz(egui::TextStyle::Monospace)], [11.0, 13.0, 13.0, 16.0, 13.0]);
+}
+
+/// Inter or Plex Mono also have glyphs at some Phosphor codepoints (the SQL menu icon turned into a double arrow): such icons are drawn from the
+/// named family "icons", which must hold every icon the app uses.
+#[test]
+fn every_icon_the_app_uses_is_in_the_icons_family() {
+    use egui_phosphor::regular as ph;
+    let ctx = egui::Context::default();
+    ctx.set_fonts(csvedit_gui::fonts::definitions(false));
+    let mut out = ctx.run_ui(Default::default(), |_| {});
+    out.textures_delta.clear();
+    let id = egui::FontId::new(13.0, egui::FontFamily::Name("icons".into()));
+    for (n, g) in [("DATABASE", ph::DATABASE), ("FUNNEL", ph::FUNNEL), ("ARROW_COUNTER_CLOCKWISE", ph::ARROW_COUNTER_CLOCKWISE), ("ARROW_CLOCKWISE", ph::ARROW_CLOCKWISE), ("FLOPPY_DISK", ph::FLOPPY_DISK), ("FOLDER_OPEN", ph::FOLDER_OPEN), ("MAGNIFYING_GLASS", ph::MAGNIFYING_GLASS), ("SPARKLE", ph::SPARKLE)] {
+        assert!(ctx.fonts_mut(|f| f.has_glyph(&id, g.chars().next().unwrap())), "{n} missing in the icons family");
+    }
+}
