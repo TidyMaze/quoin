@@ -14,6 +14,8 @@ pub mod ai_flow;
 #[cfg(feature = "ai")]
 pub mod ai_panel;
 #[cfg(feature = "sql")]
+pub mod cache_status;
+#[cfg(feature = "sql")]
 pub mod sql_session;
 #[cfg(feature = "sql")]
 pub mod sql_panel;

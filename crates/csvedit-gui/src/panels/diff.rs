@@ -162,6 +162,13 @@ impl JoinSpec {
     }
 }
 
+/// The text shown when a join fails: memory and disk limits in French with the way out (fewer columns, filter first).
+pub fn join_error_fr(e: &str) -> String {
+    if e.contains("Out of Memory") { "Mémoire insuffisante pour cette jointure : cochez moins de colonnes (la clé est toujours gardée) ou filtrez d'abord les fichiers.".into() }
+    else if e.contains("max_temp_directory_size") || e.contains("No space left") { "Espace disque insuffisant pour cette jointure (elle déborde sur disque) : cochez moins de colonnes ou libérez de la place.".into() }
+    else { e.to_string() }
+}
+
 /// DuckDB path for pairs above the in-memory limit (feature `sql`; not compiled by this agent: the query agent build-checks it).
 #[cfg(feature = "sql")]
 pub fn run_sql_diff(db: &csvedit_query::Db, a: &str, b: &str, keys: &[String]) -> Result<csvedit_query::ResultTable, String> {
@@ -348,7 +355,7 @@ impl Panel for DiffPanel {
                     if ui.add_enabled(self.sql_job.is_none() && !doc.is_read_only() && !indexing, egui::Button::new(tp("diff.join.run"))).clicked() {
                         let (a, ap, b2, bp, spec) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.clone(), self.second.as_ref().map(|s| s.0.clone()), j.clone());
                         let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join("join.csv");
-                        self.sql_job = Some(Job::spawn(move |_, _| sql_join_to_csv(a, ap, b2, bp, &spec, out)));
+                        self.sql_job = Some(Job::spawn(move |_, _| sql_join_to_csv(a, ap, b2, bp, &spec, out).map_err(|e| join_error_fr(&e))));
                     }
                 }); ui.label(RichText::new(tp("diff.join.note")).small().color(p.dim)); }
                 Err(e) => { ui.colored_label(p.warn, e); }

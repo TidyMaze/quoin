@@ -247,6 +247,7 @@ fn the_grace_join_of_a_big_table_gives_the_same_rows_as_the_plain_join() {
         let plain = d.join("plain.csv");
         db.join_to_csv("a", "b", &["id"], kind, Some(&["city"]), Some(&["name"]), &plain).unwrap();
         let big = d.join("big.csv");
+        unsafe { std::env::set_var("QUOIN_PARQUET_CACHE", "off") } // these tests make no cache files
         db.set_big_table_bytes(0); // forces the grace plan only for file-backed tables: write real files
         let (fa, fb) = (d.join("a.csv"), d.join("b.csv"));
         std::fs::write(&fa, "id,name,city\n1,Ann,Paris\n2,Bob,Rome\n3,Cy,Oslo\n").unwrap();

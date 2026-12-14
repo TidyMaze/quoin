@@ -152,3 +152,13 @@ fn above_256_mib_the_join_asks_for_columns_and_the_sql_keeps_only_the_chosen_one
     let all = JoinSpec { keep_a: None, keep_b: None, ..j };
     assert!(all.sql(&ca, &cb).contains("y.\"city\" AS \"b.city\""));
 }
+
+#[test]
+fn a_join_that_runs_out_of_memory_says_so_in_french_and_names_the_way_out() {
+    let m = join_error_fr("Out of Memory Error: failed to pin block of size 256.0 KiB (572.0 MiB/572.2 MiB used)");
+    assert!(m.contains("Mémoire insuffisante") && m.contains("colonnes"), "{m}");
+    assert!(!m.contains("Out of Memory") && !m.contains("pin block"), "{m}");
+    let d = join_error_fr("No space left on device (max_temp_directory_size exceeded)");
+    assert!(d.contains("disque"), "{d}");
+    assert_eq!(join_error_fr("pick at least one key column"), "pick at least one key column", "other errors pass through");
+}

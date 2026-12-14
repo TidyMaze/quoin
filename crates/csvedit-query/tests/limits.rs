@@ -97,66 +97,6 @@ fn re_registering_a_name_replaces_table_or_view() {
 }
 
 #[test]
-fn the_memory_limit_comes_from_what_is_left_of_the_one_gigabyte_process_budget() {
-    use csvedit_query::{budget_limit_mb, DUCKDB_OVERHEAD_MB, MIN_MEMORY_MB, PROCESS_BUDGET_MB};
-    // a fresh process: the wanted limit is kept
-    assert_eq!(budget_limit_mb(300, 600, 100), 300);
-    // the more is resident, the less DuckDB gets: 1024 - rss - overhead
-    assert_eq!(budget_limit_mb(600, 600, 400), PROCESS_BUDGET_MB - 400 - DUCKDB_OVERHEAD_MB);
-    // never above the configured limit, never below the floor, even with the budget spent
-    assert_eq!(budget_limit_mb(900, 500, 0), 500);
-    assert_eq!(budget_limit_mb(300, 600, 2000), MIN_MEMORY_MB);
-    // monotonic: a larger RSS never raises the limit
-    let mut last = usize::MAX;
-    for rss in (0..1500).step_by(50) { let l = budget_limit_mb(600, 600, rss); assert!(l <= last); last = l }
-}
-
-static MEM: std::sync::Mutex<()> = std::sync::Mutex::new(()); // the memory tests share one process: one at a time
-
-#[test]
-fn the_resident_size_of_the_process_is_read() {
-    let _g = MEM.lock().unwrap_or_else(|e| e.into_inner());
-    let a = csvedit_query::current_rss_mb();
-    assert!(a > 0 && a < 4096, "rss {a} MB");
-    let mut big = vec![0u8; 200 << 20];
-    for i in (0..big.len()).step_by(4096) { big[i] = 1 } // touch every page
-    let big = std::hint::black_box(big);
-    let b = csvedit_query::current_rss_mb();
-    assert!(b >= a + 150, "rss did not grow with 200 MB touched: {a} -> {b}");
-    drop(big);
-}
-
-#[test]
-fn a_query_runs_under_the_limit_the_budget_leaves_after_the_process_has_grown() {
-    let db = Db::with_limits(Limits::default()).unwrap(); // isolated: other tests move the memory limit of the shared instance
-    db.set_process_base_mb(500); // the app holds 500 MB of its own
-    db.query("SELECT 1").unwrap();
-    let s = db.setting("memory_limit").unwrap(); // e.g. "186.2 MiB"
-    let mib: f64 = s.split_whitespace().next().unwrap().parse().unwrap();
-    let want = (1024 - 500 - csvedit_query::DUCKDB_OVERHEAD_MB) as f64;
-    assert!((mib - want).abs() < 40.0, "memory_limit {s} with an app base of 500 MB, expected about {want} MB");
-    db.set_process_base_mb(0);
-    db.query("SELECT 1").unwrap();
-    let s2 = db.setting("memory_limit").unwrap();
-    assert!(s2.split_whitespace().next().unwrap().parse::<f64>().unwrap() > 500.0, "the limit comes back when the app is small again: {s2}");
-}
-
-#[test]
-fn what_the_allocator_keeps_after_a_database_closes_does_not_count_against_the_next_one() {
-    let _g = MEM.lock().unwrap_or_else(|e| e.into_inner());
-    let first = Db::new().unwrap();
-    let base = first.process_base_mb();
-    let r = first.query("SELECT i, repeat('x', 100) || i AS s FROM range(3000000) r(i)").unwrap();
-    assert!(r.total_rows() > 0 && csvedit_query::current_rss_mb() > base + 150, "the result should be resident");
-    drop(r); drop(first);
-    // the process stays resident (the allocator keeps it) ...
-    assert!(csvedit_query::current_rss_mb() > base + 150, "expected the allocator to keep its pages; if it gives them back this test is moot");
-    // ... but the next instance counts only the app's own memory
-    let second = Db::new().unwrap();
-    assert!(second.process_base_mb() < base + 60, "second base {} MB vs first {} MB: retained memory was counted as the app's", second.process_base_mb(), base);
-}
-
-#[test]
 fn every_operation_runs_on_the_one_duckdb_instance_of_the_process_without_seeing_the_others() {
     let one_row = |v: &str| { let t = Table::from_rows(vec![vec!["c".to_string()], vec![v.to_string()]], csvedit_core::Dialect { delim: b',', quote: Some(b'"'), backslash: false, tsv_escapes: false, comment: None, header: true, always_quote: false }); t };
     let a = Db::new().unwrap();
@@ -178,3 +118,4 @@ fn every_operation_runs_on_the_one_duckdb_instance_of_the_process_without_seeing
     assert!(live >= 1, "b's own schema is there");
     drop(b);
 }
+

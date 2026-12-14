@@ -310,9 +310,9 @@ fn the_panel_runs_a_median_on_a_big_file_through_the_spilling_plan_and_gets_the_
     let plain = run_preview_spec(table(&path), Some(path.clone()), "t".into(), sql.clone(), Some(spec.clone())).unwrap();
     assert_eq!(csvedit_query::SPILLING_MEDIAN_RUNS.load(Ordering::Relaxed), before, "a small file does not need the spilling plan");
     // the threshold forced to 1 byte: the same spec takes the spilling plan, same rows
-    unsafe { std::env::set_var("QUOIN_SQL_BIG_BYTES", "1") }
+    unsafe { std::env::set_var("QUOIN_SQL_BIG_BYTES", "1"); std::env::set_var("QUOIN_PARQUET_CACHE", "off") } // no cache file for a test
     let big = run_preview_spec(table(&path), Some(path.clone()), "t".into(), sql, Some(spec)).unwrap();
-    unsafe { std::env::remove_var("QUOIN_SQL_BIG_BYTES") }
+    unsafe { std::env::remove_var("QUOIN_SQL_BIG_BYTES"); std::env::remove_var("QUOIN_PARQUET_CACHE") }
     assert_eq!(csvedit_query::SPILLING_MEDIAN_RUNS.load(Ordering::Relaxed), before + 1, "the panel reached the spilling plan");
     assert_eq!(big.columns, plain.columns);
     assert_eq!(big.rows, plain.rows, "same medians either way");

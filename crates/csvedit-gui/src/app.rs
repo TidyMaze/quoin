@@ -520,6 +520,15 @@ impl App {
                 ui.add(egui::ProgressBar::new(frac).desired_width(220.0).text(match k { JobKind::Filter => t("job.filter"), JobKind::Find => t("job.find"), JobKind::Sort => t("job.sort"), JobKind::Save => t("job.save"), JobKind::Key => t("job.key") }));
                 if ui.small_button(t("job.cancel")).clicked() { self.cancel_job = true }
             }
+            #[cfg(feature = "sql")]
+            {
+                let prog = csvedit_query::cache::cache_progress();
+                if let Some(msg) = crate::cache_status::cache_status(prog, csvedit_query::cache::last_cache_event()) {
+                    ui.separator();
+                    if let Some((done, total)) = prog { ui.add(egui::ProgressBar::new((done as f32 / total.max(1) as f32).min(0.99)).desired_width(300.0).text(msg)); ui.ctx().request_repaint_after(std::time::Duration::from_millis(250)); }
+                    else { ui.label(RichText::new(msg).color(pal.warn)); }
+                }
+            }
             if !d.status().is_empty() { ui.separator(); ui.label(RichText::new(d.status()).color(pal.dim)); }
             if let Some(e) = &self.cfg_error { ui.separator(); ui.label(RichText::new(e).color(pal.error)); }
         });
