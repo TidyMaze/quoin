@@ -9,7 +9,10 @@ macro_rules! actions {
         impl Action {
             pub const ALL: &'static [Action] = &[$(Action::$v),*];
             pub fn name(self) -> &'static str { match self { Action::None => "none", $(Action::$v => $n),* } }
-            pub fn label(self) -> &'static str { match self { Action::None => "None", $(Action::$v => $l),* } }
+            /// English label (the id of the French text, see `label`).
+            pub fn label_en(self) -> &'static str { match self { Action::None => "None", $(Action::$v => $l),* } }
+            /// Label shown to the user: French text of `panels::i18n_panels::action_fr`, the English one if a text is missing.
+            pub fn label(self) -> &'static str { crate::panels::i18n_panels::action_fr(self.name()).unwrap_or_else(|| self.label_en()) }
             pub fn from_name(s: &str) -> Option<Action> { match s { "none" => Some(Action::None), $($n => Some(Action::$v),)* _ => None } }
         }
     };
@@ -214,6 +217,15 @@ impl Resolver {
     pub fn resolve_in(&self, ev: &KeyEv, ctx: Context) -> Option<Action> {
         let key = ev.canon();
         for c in ctx.chain() {
+            if let Some(a) = self.maps.get(c).and_then(|m| m.get(&key)) { return if *a == Action::None { None } else { Some(*a) } }
+        }
+        None
+    }
+    /// Like `resolve_in` but ignoring `Global`: used while a text widget (cell editor, SQL editor, panel field) has the keyboard, where the default
+    /// bindings (Enter, arrows, Cmd+keys) must not fire and only what the user set for that context (or inherited from `Grid`) applies.
+    pub fn resolve_specific(&self, ev: &KeyEv, ctx: Context) -> Option<Action> {
+        let key = ev.canon();
+        for c in ctx.chain().iter().filter(|c| **c != Context::Global) {
             if let Some(a) = self.maps.get(c).and_then(|m| m.get(&key)) { return if *a == Action::None { None } else { Some(*a) } }
         }
         None

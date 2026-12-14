@@ -131,3 +131,4 @@
 23:41 gui T09 settings contexts: 5 tests in panels_settings red (compile) then green; selector UI by screenshot only, shadow/keep-both buttons not exercised in the app (no key injection hook)
 23:44 gui T24: histogram partial label (stats.sampled_partial) and indexing click-tests on 10gb by screenshot only, no automated test for the label
 23:53 gui T07: README shots by qa/readme-shots.sh (script hooks sql:/sqledit:/focus:, CSVEDIT_SIZE); screenshot-only, no unit test, checked by eye + width>=1600 check in the script
+00:00 gui labels: action labels French via i18n_panels::action_fr, test every_action_has_a_french_label (seen red with the lookup disabled); resolve_specific test (compile-red then green); key-context wiring proven in the real app with CSVEDIT_KEYLOG + screenshots (found: handle_input was skipped whenever a text widget had focus, so editor contexts were dead; fixed)

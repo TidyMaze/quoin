@@ -34,7 +34,7 @@ fn bad_toml_and_unknown_action_are_errors() {
 fn help_text_lists_bindings() {
     let r = Resolver::new(Config::default());
     let h = r.help_lines();
-    assert!(h.iter().any(|(k, a)| k == "mod+s" && a == "Save"));
+    assert!(h.iter().any(|(k, a)| k == "mod+s" && a == "Enregistrer"));
 }
 
 #[test]
@@ -165,4 +165,20 @@ fn a_clash_is_per_context_a_binding_in_a_sibling_or_parent_is_not_one() {
     assert_eq!(r.binding_in(&k("j", ""), Context::Grid), None);
     assert_eq!(r.binding_in(&k("s", "mod"), Context::Global), Some(Action::Save));
     assert_eq!(r.binding_in(&k("s", "mod"), Context::Panel), None, "binding_in looks at one context only: overriding a global key there is not a clash");
+}
+
+#[test]
+fn in_a_text_editor_only_the_context_specific_bindings_apply() {
+    use csvedit_gui::keymap::{Action, Config, Context, KeyEv, Mods, Resolver};
+    let ev = |k: &str| KeyEv { key: k.into(), mods: Mods::default() };
+    let cfg = Config::from_toml("[keys.grid]\nj = \"toggle_theme\"\nk = \"toggle_theme\"\n[keys.cell_editor]\nk = \"none\"\n[keys.sql_editor]\nf1 = \"help\"\n").unwrap();
+    let r = Resolver::new(cfg);
+    // a default (global) binding never fires while typing: Enter commits the edit, it is not "Edit cell"
+    assert_eq!(r.resolve_in(&ev("enter"), Context::CellEditor), Some(Action::Edit));
+    assert_eq!(r.resolve_specific(&ev("enter"), Context::CellEditor), None);
+    // a grid binding is inherited by the cell editor, `none` masks it there, the SQL editor never sees grid bindings
+    assert_eq!(r.resolve_specific(&ev("j"), Context::CellEditor), Some(Action::ToggleTheme));
+    assert_eq!(r.resolve_specific(&ev("k"), Context::CellEditor), None);
+    assert_eq!(r.resolve_specific(&ev("j"), Context::SqlEditor), None);
+    assert_eq!(r.resolve_specific(&ev("f1"), Context::SqlEditor), Some(Action::Help));
 }

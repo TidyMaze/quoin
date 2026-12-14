@@ -44,3 +44,10 @@ fn no_panel_display_writes_a_literal_sentence() {
     }
     assert!(bad.is_empty(), "untranslated Display texts: {bad:#?}");
 }
+
+#[test]
+fn every_action_has_a_french_label_that_differs_from_the_english_one() {
+    use csvedit_gui::keymap::Action;
+    let bad: Vec<_> = Action::ALL.iter().chain([&Action::None]).filter(|a| a.label() == a.label_en() || a.label().is_empty()).map(|a| a.name()).collect();
+    assert!(bad.is_empty(), "actions still labelled in English: {bad:?}");
+}

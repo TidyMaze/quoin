@@ -233,7 +233,8 @@ impl App {
         match focused { Some(DockTab::Panel(_)) | Some(DockTab::Errors) | Some(DockTab::Ai) => C::Panel, Some(DockTab::Sql) => C::SqlEditor, _ => C::Grid }
     }
 
-    fn handle_input(&mut self, ctx: &egui::Context) {
+    /// `busy`: a text widget or a dialog has the keyboard. Then only key events run, and only through the bindings set for that context (`resolve_specific`).
+    fn handle_input(&mut self, ctx: &egui::Context, busy: bool) {
         let kctx = self.key_context(ctx);
         let events = ctx.input(|i| i.events.clone());
         let mut skip_text = false;
@@ -241,8 +242,11 @@ impl App {
             match ev {
                 egui::Event::Key { key, pressed: true, modifiers, .. } => {
                     let k = Self::key_ev(key, modifiers);
-                    if let Some(a) = self.res.resolve_in(&k, kctx) { skip_text = true; self.act(ctx, a) }
+                    if std::env::var("CSVEDIT_KEYLOG").is_ok() { eprintln!("keylog ctx={} busy={busy} key={} -> {:?}", kctx.name(), k.canon(), if busy { self.res.resolve_specific(&k, kctx) } else { self.res.resolve_in(&k, kctx) }) }
+                    let a = if busy { self.res.resolve_specific(&k, kctx) } else { self.res.resolve_in(&k, kctx) };
+                    if let Some(a) = a { skip_text = true; self.act(ctx, a) }
                 }
+                _ if busy => {}
                 egui::Event::Copy => self.act(ctx, Action::Copy),
                 egui::Event::Cut => self.act(ctx, Action::Cut),
                 egui::Event::Paste(s) => { if let Some(d) = self.ws.cur() { if let Err(e) = d.paste(&s) { d.set_status(e.to_string()) } d.reveal = true } }
@@ -950,7 +954,7 @@ impl eframe::App for App {
         let active = self.ws.active;
         if let Some((j, desc)) = out.header_menu_sort { if let Some(d) = self.ws.cur() { if let Err(e) = d.start_sort(j, SortKind::Text, desc) { d.set_status(e.to_string()) } } }
         if let Some(a) = out.cell_menu { self.act(ctx, a) }
-        if !kb_busy { self.handle_input(ctx) }
+        self.handle_input(ctx, kb_busy);
         self.ui_dialog(ctx);
 
         // the view (frozen, hidden, order, groups) goes to the sidecar once the mouse is up
