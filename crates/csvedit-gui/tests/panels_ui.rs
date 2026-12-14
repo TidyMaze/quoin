@@ -58,3 +58,18 @@ fn a_key_pressed_to_bind_an_action_does_not_reach_the_grid() {
     h.run_steps(2);
     assert!(!leaked.get(), "the captured key was left in the input for the grid");
 }
+
+#[test]
+fn the_settings_buttons_stay_in_view_in_a_short_panel() {
+    use egui_kittest::kittest::Queryable;
+    let pal = Palette::of(Theme::Dark);
+    let mut panel = SettingsPanel::new(Config::default());
+    panel.state_mut().set_theme(Theme::Light); // dirty: both buttons are enabled
+    let mut d = doc("settings_short");
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(560.0, 360.0)).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
+    h.run_steps(4);
+    for label in ["Enregistrer les réglages", "Annuler les changements"] {
+        let r = h.get_by_label(label).rect();
+        assert!(r.max.y <= 360.0 && r.min.y >= 0.0, "{label} is out of the panel: {r:?}");
+    }
+}

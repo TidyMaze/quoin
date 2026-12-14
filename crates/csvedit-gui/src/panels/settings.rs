@@ -192,6 +192,10 @@ impl Panel for SettingsPanel {
             ui.ctx().input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { .. })));
             ui.ctx().request_repaint();
         }
+        // the buttons stay in a bar under the scroll area: they are always in view
+        let bar_h = 44.0;
+        let body_h = (ui.available_height() - bar_h).max(120.0);
+        egui::ScrollArea::vertical().id_salt("settings_body").max_height(body_h).auto_shrink([false, false]).show(ui, |ui| {
         let mut cfg = self.st.config().clone();
         ui.heading(tp("settings.appearance"));
         ui.horizontal(|ui| { ui.selectable_value(&mut cfg.theme, Theme::Dark, tp("settings.dark")); ui.selectable_value(&mut cfg.theme, Theme::Light, tp("settings.light")); });
@@ -244,11 +248,16 @@ impl Panel for SettingsPanel {
             ui.add(egui::TextEdit::multiline(&mut self.toml).code_editor().desired_rows(6).desired_width(f32::INFINITY));
             if ui.button(tp("settings.toml.apply")).clicked() { match self.st.apply_toml(&self.toml) { Ok(()) => self.msg = Some((true, tp("settings.toml.ok").to_string())), Err(e) => self.msg = Some((false, e)) } }
         } else { self.toml.clear() }
+        });
+        ui.separator();
         ui.horizontal(|ui| {
             if ui.add_enabled(self.dirty(), egui::Button::new(tp("settings.apply"))).clicked() {
                 self.applied = self.st.config().clone();
                 ev.push(PanelEvent::ApplyConfig(self.applied.clone()));
                 ev.push(PanelEvent::Status(tp("settings.applied").to_string()));
+            }
+            if ui.add_enabled(self.dirty(), egui::Button::new(tp("settings.cancel"))).clicked() {
+                self.st = SettingsState::new(self.applied.clone()); self.toml.clear(); self.msg = None;
             }
         });
         ev

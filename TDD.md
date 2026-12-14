@@ -140,3 +140,4 @@
 00:18 T26 docs only, no tests; README claims checked against csvedit --help, export.rs formats, diff.rs 2M cap, perf-results.md
 00:21 T-status-fr: status_bar_messages_are_french compile-red (GuiError::fr missing); the English-literal scan part was not seen red separately (old literals matched by construction); then green, full gui suite no failure
 00:24 settings capture leak: a_key_pressed_to_bind_an_action_does_not_reach_the_grid seen red (compile-red state_mut, then behaviour red), green after retain; full gui suite no failure
+00:26 settings bottom bar: the_settings_buttons_stay_in_view_in_a_short_panel written after the change (not seen red); snapshot panel_settings re-recorded after viewing; full suite green

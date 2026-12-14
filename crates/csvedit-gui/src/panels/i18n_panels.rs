@@ -290,6 +290,7 @@ pub fn tp(key: &str) -> &str {
         "settings.press" => "Appuyez sur la combinaison… (Échap annule, Retour arrière efface)",
         "settings.conflict" => "{key} est déjà pris par « {with} ».",
         "settings.replace" => "Remplacer",
+        "settings.cancel" => "Annuler les changements",
         "settings.keep" => "Garder l'existant",
         "settings.context" => "Contexte",
         "settings.keep_both" => "Garder les deux",
