@@ -137,3 +137,4 @@
 00:06 gui fr_int: counts in French use U+202F groups (status bar, panels, sql result count, partial label, xlsx message); tests: fr_int + glyph (compile-red then green), scanner no_panel_passes_a_raw_count (green on arrival, code already converted), two old tests updated to the new separator
 00:09 gui popup width (grid::popup_width) + shared panels::column_is_numeric for group-by preview: both tests compile-red then green; shots 02,05,07 seen
 00:16 gui T11: bundled release build checked (no test code; evidence: otool -L + SELECT version()); K13 acceptance row added
+00:18 T26 docs only, no tests; README claims checked against csvedit --help, export.rs formats, diff.rs 2M cap, perf-results.md
