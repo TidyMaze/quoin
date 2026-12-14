@@ -522,9 +522,11 @@ impl Panel for GroupByPanel {
             Some(Ok(r)) => {
                 ui.label(RichText::new(tf("groupby.preview", &[("n", crate::i18n::fr_int(r.total as u64)), ("ms", r.ms.to_string())])).small().color(p.dim));
                 egui::ScrollArea::both().max_height(200.0).id_salt("gb_prev").show(ui, |ui| {
+                    let num: Vec<bool> = (0..r.columns.len()).map(|j| super::column_is_numeric(&r.rows, j)).collect();
+                    let cell = |ui: &mut egui::Ui, right: bool, t: RichText| { let lay = if right { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) }; ui.with_layout(lay, |ui| { ui.set_min_width(110.0); ui.label(t) }); };
                     egui::Grid::new("gb_grid").striped(true).show(ui, |ui| {
-                        for c in &r.columns { ui.label(RichText::new(c).strong()); } ui.end_row();
-                        for row in &r.rows { for c in row { match c { Some(s) => ui.label(RichText::new(s).monospace()), None => ui.label(RichText::new("NULL").italics().color(p.dim)) }; } ui.end_row(); }
+                        for (j, c) in r.columns.iter().enumerate() { cell(ui, num[j], RichText::new(c).strong()); } ui.end_row();
+                        for row in &r.rows { for (j, c) in row.iter().enumerate() { match c { Some(s) => cell(ui, num[j], RichText::new(s).monospace()), None => cell(ui, num[j], RichText::new("NULL").italics().color(p.dim)) } } ui.end_row(); }
                     });
                 });
             }

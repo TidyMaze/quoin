@@ -72,3 +72,14 @@ impl Registry {
         ev
     }
 }
+
+/// A result column is shown right-aligned when every non-NULL value of the loaded rows parses as a number (the text itself is never reformatted).
+/// Shared by the SQL panel and the group-by / pivot preview.
+pub fn column_is_numeric(rows: &[Vec<Option<String>>], j: usize) -> bool {
+    let mut seen = false;
+    for v in rows.iter().filter_map(|r| r.get(j)).flatten() {
+        if v.trim().is_empty() || v.trim().parse::<f64>().is_err() { return false }
+        seen = true;
+    }
+    seen
+}

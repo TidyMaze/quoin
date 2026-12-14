@@ -135,3 +135,4 @@
 00:03 gui SQL result: numeric columns right-aligned (column_is_numeric, test compile-red then green; text as DuckDB gave it); 09-big-file added to qa/readme-shots.sh (10gb.csv, waitjob); 03/08 regenerated
 00:03 gui T14: acceptance.csv + themes-keys.md (K3,K11,K12), join-diff J7, ui.md brought in step; no code
 00:06 gui fr_int: counts in French use U+202F groups (status bar, panels, sql result count, partial label, xlsx message); tests: fr_int + glyph (compile-red then green), scanner no_panel_passes_a_raw_count (green on arrival, code already converted), two old tests updated to the new separator
+00:09 gui popup width (grid::popup_width) + shared panels::column_is_numeric for group-by preview: both tests compile-red then green; shots 02,05,07 seen

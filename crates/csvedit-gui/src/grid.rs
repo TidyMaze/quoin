@@ -21,6 +21,12 @@ fn col_x(doc: &Doc, lay: &Layout, j: usize, offs: &[f32]) -> f32 {
     if j < doc.frozen() { lay.body.left() + offs[j] } else { lay.body.left() + lay.frozen_w + (offs[j] - lay.frozen_w) - doc.scroll_x }
 }
 
+/// Width of the completion popup: its longest row, at least 160 px, at most half the window.
+pub fn popup_width(item_widths: &[f32], window_w: f32) -> f32 {
+    let longest = item_widths.iter().copied().fold(0.0_f32, f32::max);
+    longest.min(window_w / 2.0).max(160.0)
+}
+
 pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mut GridOut) {
     let rect = ui.available_rect_before_wrap();
     let nrows = doc.nrows(); let ncols = doc.ncols();
@@ -372,7 +378,12 @@ fn edit_overlay(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, pos: Pos2, w: f32
         let sel = c.selected();
         egui::Area::new(id.with("cmp")).order(egui::Order::Tooltip).fixed_pos(pos + Vec2::new(0.0, h + 2.0)).show(&ctx, |ui| {
             egui::Frame::NONE.fill(p.bg).stroke(Stroke::new(1.0, p.dim)).inner_margin(2.0).show(ui, |ui| {
-                ui.set_min_width(w.max(160.0));
+                let widths: Vec<f32> = c.items().iter().map(|it| {
+                    let a = ui.painter().layout_no_wrap(it.label.clone(), FontId::monospace(FONT), p.text).size().x;
+                    let b = if it.detail.is_empty() { 0.0 } else { ui.painter().layout_no_wrap(it.detail.clone(), FontId::proportional(FONT * 0.8), p.dim).size().x + 24.0 };
+                    a + b + 16.0
+                }).collect();
+                ui.set_width(popup_width(&widths, ctx.content_rect().width()));
                 for (i, it) in c.items().iter().enumerate() {
                     let row = ui.horizontal(|ui| {
                         let l = ui.selectable_label(i == sel, RichText::new(&it.label).monospace());

@@ -31,3 +31,11 @@ fn registry_opens_closes_toggles_and_routes_events() {
     out.textures_delta.clear();
     assert_eq!(ev, vec![PanelEvent::Status("x".into())]);
 }
+
+#[test]
+fn numeric_result_columns_are_found_by_the_shared_helper() {
+    use csvedit_gui::panels::column_is_numeric;
+    let rows = vec![vec![Some("a".to_string()), Some("12".to_string())], vec![None, Some("3.5".to_string())]];
+    assert!(!column_is_numeric(&rows, 0));
+    assert!(column_is_numeric(&rows, 1));
+}

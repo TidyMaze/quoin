@@ -123,3 +123,13 @@ fn a_candidate_can_carry_its_own_replace_range() {
     assert_eq!((e.start, e.end), (7, 13));
     assert_eq!(e.apply(text), "select \"my col\"");
 }
+
+#[test]
+fn the_cell_completion_popup_is_as_wide_as_its_longest_item_between_160_and_half_the_window() {
+    use csvedit_gui::grid::popup_width;
+    assert_eq!(popup_width(&[40.0, 90.0], 1200.0), 160.0, "short items: the minimum");
+    assert_eq!(popup_width(&[40.0, 300.0, 120.0], 1200.0), 300.0, "the longest item");
+    assert_eq!(popup_width(&[900.0], 1200.0), 600.0, "never more than half the window");
+    assert_eq!(popup_width(&[], 1200.0), 160.0);
+    assert_eq!(popup_width(&[50.0], 200.0), 160.0, "the minimum wins on a tiny window");
+}

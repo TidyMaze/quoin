@@ -38,15 +38,7 @@ impl CompletionSource for SqlSource {
     }
 }
 
-/// A result column is shown right-aligned when every non-NULL value of the loaded page parses as a number (the text itself is never reformatted).
-pub fn column_is_numeric(rows: &[Vec<Option<String>>], j: usize) -> bool {
-    let mut seen = false;
-    for v in rows.iter().filter_map(|r| r.get(j)).flatten() {
-        if v.trim().is_empty() || v.trim().parse::<f64>().is_err() { return false }
-        seen = true;
-    }
-    seen
-}
+pub use crate::panels::column_is_numeric;
 
 pub struct SqlPanel {
     session: SqlSession,
