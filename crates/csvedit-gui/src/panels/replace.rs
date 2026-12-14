@@ -277,7 +277,7 @@ impl Panel for ReplacePanel {
         let block = block.or_else(|| super::job::indexing_block_reason(indexing));
         ui.horizontal(|ui| {
             let can = compiled.is_ok() && self.pv.is_none() && self.ap.is_none() && (block.is_none() || indexing && !doc.is_read_only());
-            let mut b = ui.add_enabled(can, egui::Button::new(tp("replace.preview")));
+            let mut b = ui.add_enabled(can, crate::theme::button_if(!self.st.has_preview(), tp("replace.preview"), p));
             if let Some(r) = block.as_ref().filter(|_| !indexing) { b = b.on_disabled_hover_text(r.as_str()) }
             if b.clicked() { self.start_preview(doc) }
             if self.st.has_preview() && self.pv.is_none() {

@@ -67,6 +67,11 @@ pub fn icon_label(icon: &str, text: &str) -> egui::text::LayoutJob {
     j
 }
 
+/// `primary` when `main` is true (it is the panel's one main action right now), else the plain secondary button.
+pub fn button_if<'a>(main: bool, label: impl Into<String>, p: &Palette) -> egui::Button<'a> {
+    if main { primary(label, p) } else { egui::Button::new(label.into()) }
+}
+
 /// The one primary action of a dialog or panel (design/pass-1.md item 5): accent fill, no stroke, strong text. Everything else stays the secondary style.
 pub fn primary<'a>(label: impl Into<String>, p: &Palette) -> egui::Button<'a> {
     egui::Button::new(egui::RichText::new(label.into()).color(p.on_accent).strong()).fill(p.accent).stroke(egui::Stroke::NONE).corner_radius(6.0).min_size(egui::vec2(0.0, 28.0))

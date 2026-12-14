@@ -538,7 +538,7 @@ impl Panel for GroupByPanel {
                                 let (table, path, sp, ex, tc, tr, top) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), spec.clone(), extra.clone(), self.pivot_tc, self.pivot_tr, self.pivot_top);
                                 self.pv_job = Some(Job::spawn(move |_, _| preview_pivot(table, path, sp, ex, tc, tr, top)));
                             }
-                            if ui.add_enabled(self.open_job.is_none(), egui::Button::new(tp("groupby.pivot.run"))).clicked() {
+                            if ui.add_enabled(self.open_job.is_none(), crate::theme::primary(tp("groupby.pivot.run"), p)).clicked() {
                                 let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join(format!("pivot_{}.csv", spec.table));
                                 let (table, path, sp, ex, tc, tr, top) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), spec.clone(), extra.clone(), self.pivot_tc, self.pivot_tr, self.pivot_top);
                                 self.open_job = Some(Job::spawn(move |_, _| write_pivot(table, path, sp, ex, tc, tr, top, out)));
@@ -563,7 +563,7 @@ impl Panel for GroupByPanel {
         if self.job.is_some() { ui.horizontal(|ui| { ui.spinner(); ui.label(tp("groupby.running")) }); }
         if let Some(bn) = excluded_banner(self.excluded) { ui.label(RichText::new(format!("(i) {bn}")).small().color(p.dim)); }
         if self.tab == Tab::Group && matches!(self.preview, Some(Ok(_))) && b.state() == BuilderState::Editing {
-            if ui.add_enabled(self.open_job.is_none(), egui::Button::new(tp("groupby.open"))).clicked() {
+            if ui.add_enabled(self.open_job.is_none(), crate::theme::primary(tp("groupby.open"), p)).clicked() {
                 let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join(b.result_tab_name());
                 let (table, path, name, sql, spec) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.spec().table.clone(), b.sql(), b.spec().clone());
                 self.open_job = Some(Job::spawn(move |_, _| write_result_spec(table, path, name, sql, Some(spec), out)));

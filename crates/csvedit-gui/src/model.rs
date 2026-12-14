@@ -214,8 +214,7 @@ impl Doc {
     /// Type shown under a column name: the user's override, else the type detected on the first 2000 rows, in French lower case.
     pub fn type_label(&mut self, j: usize) -> String {
         let ty = self.col_type(j);
-        let key = crate::panels::typing::Choice::of(ty).key();
-        crate::panels::i18n_panels::tp(key).to_lowercase()
+        crate::panels::typing::Choice::word(ty)
     }
     pub fn is_numeric_col(&mut self, j: usize) -> bool { matches!(self.col_type(j), csvedit_core::ColType::Int | csvedit_core::ColType::Float) }
     fn col_type(&mut self, j: usize) -> csvedit_core::ColType {

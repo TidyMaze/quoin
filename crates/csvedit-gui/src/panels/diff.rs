@@ -309,7 +309,7 @@ impl Panel for DiffPanel {
         let keys: Vec<String> = common.iter().enumerate().filter(|(i, _)| self.key_pick[*i]).map(|(_, n)| n.clone()).collect();
         ui.horizontal(|ui| {
             let ok = !keys.is_empty() && self.run.is_none() && !doc.is_read_only() && !indexing;
-            if ui.add_enabled(ok, crate::theme::primary(tp("diff.run"), p)).clicked() {
+            if ui.add_enabled(ok, crate::theme::button_if(!self.show_join, tp("diff.run"), p)).clicked() {
                 let (a, b2, k) = (doc.table_arc(), b.clone(), keys.clone());
                 self.version = Some(doc.data_version);
                 self.view = None;
@@ -352,7 +352,7 @@ impl Panel for DiffPanel {
             match j.validate(&a_names, &b_names) {
                 Ok(()) => { let sql = j.sql(&a_names, &b_names); ui.label(RichText::new(sql.clone()).monospace().small()); ui.horizontal(|ui| {
                     if ui.button(tp("diff.copy_sql")).clicked() { ui.ctx().copy_text(sql) }
-                    if ui.add_enabled(self.sql_job.is_none() && !doc.is_read_only() && !indexing, egui::Button::new(tp("diff.join.run"))).clicked() {
+                    if ui.add_enabled(self.sql_job.is_none() && !doc.is_read_only() && !indexing, crate::theme::primary(tp("diff.join.run"), p)).clicked() {
                         let (a, ap, b2, bp, spec) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.clone(), self.second.as_ref().map(|s| s.0.clone()), j.clone());
                         let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join("join.csv");
                         self.sql_job = Some(Job::spawn(move |_, _| sql_join_to_csv(a, ap, b2, bp, &spec, out).map_err(|e| join_error_fr(&e))));

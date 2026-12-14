@@ -16,6 +16,7 @@ impl Choice {
         Some(match self { Choice::Auto => return None, Choice::Text => ColType::Text, Choice::Int => ColType::Int, Choice::Float => ColType::Float, Choice::Date => ColType::Date, Choice::Datetime => ColType::Datetime, Choice::Bool => ColType::Bool, Choice::Enum => ColType::Enum })
     }
     pub fn of(t: ColType) -> Choice { match t { ColType::Empty | ColType::Text => Choice::Text, ColType::Int => Choice::Int, ColType::Float => Choice::Float, ColType::Date => Choice::Date, ColType::Datetime => Choice::Datetime, ColType::Bool => Choice::Bool, ColType::Enum => Choice::Enum } }
+    pub fn word(t: ColType) -> String { crate::panels::i18n_panels::tp(Choice::of(t).key()).to_lowercase() }
     pub fn key(self) -> &'static str { match self { Choice::Auto => "type.auto", Choice::Text => "type.text", Choice::Int => "type.int", Choice::Float => "type.float", Choice::Date => "type.date", Choice::Datetime => "type.datetime", Choice::Bool => "type.bool", Choice::Enum => "type.enum" } }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]

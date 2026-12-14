@@ -276,3 +276,12 @@ fn column_widths_fit_the_content_within_64_and_320_and_a_user_resize_wins() {
     d.fit_columns(0..3, 8.0, &|_, _| 500.0);
     assert_eq!(d.col_width(2), 320.0, "refitted after the type change, from its previous fitted width");
 }
+
+#[test]
+fn one_helper_gives_the_french_type_words_for_the_header_and_the_stats_panel() {
+    use csvedit_core::ColType::*;
+    let w = csvedit_gui::panels::typing::Choice::word;
+    assert_eq!([w(Int), w(Float), w(Text), w(Empty), w(Date), w(Bool)], ["entier", "décimal", "texte", "texte", "date", "booléen"]);
+    let src = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/panels/stats.rs")).unwrap();
+    assert!(!src.contains("s.ty.name()"), "the stats panel must not show the English type names");
+}

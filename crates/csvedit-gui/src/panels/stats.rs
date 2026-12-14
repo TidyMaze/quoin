@@ -287,7 +287,7 @@ impl Panel for StatsPanel {
         });
         let Some(s) = self.mgr.snapshot(col).cloned() else { return vec![] };
         if s.pct < 1.0 { progress_bar(ui, p, s.pct); ui.label(RichText::new(format!("{:.0} % · {} / {}", s.pct * 100.0, s.count, doc.table().nrows().saturating_sub(doc.table().header_rows()))).small().color(p.dim)); }
-        ui.label(RichText::new(format!("{}{}", s.ty.name(), if s.approx { " ≈" } else { "" })).color(p.accent));
+        ui.label(RichText::new(format!("{}{}", crate::panels::typing::Choice::word(s.ty), if s.approx { " ≈" } else { "" })).color(p.accent));
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_min_width(250.0);
