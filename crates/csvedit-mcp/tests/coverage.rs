@@ -101,6 +101,10 @@ fn table() -> BTreeMap<String, C> {
     put("query:typed_view_spec", Tool("sql_query")); put("core:disk_changed", Tool("poll_events")); put("model:disk_changed", Tool("poll_events")); put("model:start_unique_key", Tool("set_column_settings"));
     for f in ["free_space", "part_path", "write_atomic", "write_atomic_stream"] { put(&format!("export:{f}"), Not("file-writing helper behind export / save_as (atomic temp + rename, free-space check)")); }
     for f in ["set_big_table_bytes", "is_big", "table_bytes"] { put(&format!("query:{f}"), Not("internal to csvedit-query: picks the memory-bounded (spilling) plans for big tables; sql_query, group_by, join and diff apply it by themselves")); }
+    for f in ["current_rss_mb", "allocator_free_mb", "live_rss_mb", "budget_limit_mb", "process_base_mb", "set_process_base_mb"] { put(&format!("query:{f}"), Not("internal to csvedit-query: the 1 GB process-memory budget; every SQL tool applies it by itself")); }
+    put("query:join_columns", Tool("join")); put("query:join_to_csv", Tool("join"));
+    put("core:undo_depth", Tool("undo")); for f in ["can_undo", "can_redo"] { put(&format!("model:{f}"), Tool("undo")); }
+    put("model:type_step_next", Tool("undo")); put("model:apply_type", Tool("set_column_settings")); put("model:fr", Not("GUI-side French text of an error"));
     put("query:set_overlay_long_range", Not("internal to csvedit-query: how an edited file-backed table is registered for SQL (overlay view)"));
     put("query:new", Tool("sql_query")); put("export:new", internal()); put("export:unique_names", internal());
     for f in ["md_escape"] { put(&format!("export:{f}"), internal()); }

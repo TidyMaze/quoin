@@ -4,7 +4,8 @@ use eframe::egui;
 fn missing(system: bool, text: &str) -> Vec<char> {
     let ctx = egui::Context::default();
     ctx.set_fonts(csvedit_gui::fonts::definitions(system));
-    let _ = ctx.run_ui(Default::default(), |_| {});
+    let mut out = ctx.run_ui(Default::default(), |_| {});
+    out.textures_delta.clear(); // epaint 0.38 panics on a dropped, unapplied TexturesDelta
     let mut bad = vec![];
     for c in text.chars().filter(|c| !c.is_whitespace()) {
         for id in [egui::FontId::monospace(13.0), egui::FontId::proportional(13.0)] {
