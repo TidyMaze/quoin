@@ -165,6 +165,11 @@ impl ControlHost {
                     let r = self.set_view_state(docs, tab, frozen, hidden.clone(), order.clone(), groups.clone());
                     let _ = reply.send(r); continue
                 }
+                Command::Undo { ref tab } | Command::Redo { ref tab } => {
+                    // the app's history also holds the column types, which the protocol core cannot see: take a type step here
+                    let redo = matches!(cmd, Command::Redo { .. });
+                    if let Some(r) = self.type_history(docs, tab, redo) { let _ = reply.send(r); continue }
+                }
                 _ => {}
             }
             if is_heavy(&cmd) {
@@ -200,6 +205,15 @@ impl ControlHost {
         }
     }
 
+    /// An agent undo / redo whose next step is a type change (needs the tab's write switch, like every write): `None` = not a type step.
+    fn type_history(&mut self, docs: &mut [Doc], tab: &str, redo: bool) -> Option<Result<Reply, ControlError>> {
+        let d = self.doc_of(docs, tab).ok()?;
+        if !d.agent_write || !d.type_step_next(redo) { return None }
+        let changed = if redo { d.redo() } else { d.undo() };
+        let r = Reply::History { tab: tab.into(), changed, can_undo: d.can_undo(), can_redo: d.can_redo(), dirty: d.is_dirty(), errors: d.error_count() };
+        if let Some(a) = self.attached.iter_mut().find(|a| a.tab == tab) { a.seen_version = d.version }
+        Some(Ok(r))
+    }
     fn doc_of<'a>(&self, docs: &'a mut [Doc], tab: &str) -> Result<&'a mut Doc, ControlError> {
         let a = self.attached.iter().find(|a| a.tab == tab).ok_or_else(|| ControlError::UnknownTab { tab: tab.into() })?;
         docs.iter_mut().find(|d| Arc::ptr_eq(&d.table_arc(), &a.table)).ok_or_else(|| ControlError::UnknownTab { tab: tab.into() })

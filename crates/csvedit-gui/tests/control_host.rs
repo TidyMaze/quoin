@@ -240,3 +240,30 @@ fn settings_commands_are_handed_to_the_app_which_answers() {
     assert!(b.is_err(), "{b:?}");
     assert_eq!(seen, vec![true, false]);
 }
+
+#[test]
+fn an_agent_undo_and_redo_also_walk_the_type_changes() {
+    let dir = short_dir();
+    let mut host = ControlHost::start_in(dir.path()).unwrap();
+    let mut docs = vec![doc()];
+    docs[0].agent_write = true;
+    // an edit, then a type change by the user
+    docs[0].set_cell(0, 1, "Z");
+    docs[0].apply_type("n", Some(csvedit_core::TypeSpec::auto(csvedit_core::ColType::Text)), false).unwrap();
+    let r = with_agent(&mut host, &mut docs, |mut c| { let t = tab_of(&mut c); c.execute(Command::Undo { tab: t }) });
+    let Ok(Reply::History { changed, can_undo, can_redo, .. }) = r else { panic!("{r:?}") };
+    assert!(changed && can_undo && can_redo);
+    assert!(docs[0].types.get("n").is_none(), "the agent's undo took back the type first");
+    assert_eq!(docs[0].value(0, 1), "Z", "the cell edit is still there");
+    let r = with_agent(&mut host, &mut docs, |mut c| { let t = tab_of(&mut c); c.execute(Command::Undo { tab: t }) });
+    assert!(matches!(r, Ok(Reply::History { changed: true, .. })));
+    assert_eq!(docs[0].value(0, 1), "a");
+    let r = with_agent(&mut host, &mut docs, |mut c| { let t = tab_of(&mut c); c.execute(Command::Redo { tab: t.clone() }).unwrap(); c.execute(Command::Redo { tab: t }) });
+    assert!(matches!(r, Ok(Reply::History { changed: true, can_redo: false, .. })), "{r:?}");
+    assert_eq!(docs[0].types.get("n").unwrap().ty, csvedit_core::ColType::Text);
+    // switch off: refused, nothing moves
+    docs[0].agent_write = false;
+    let r = with_agent(&mut host, &mut docs, |mut c| { let t = tab_of(&mut c); c.execute(Command::Undo { tab: t }) });
+    assert!(matches!(r, Err(ControlError::WriteDisabled { .. })), "{r:?}");
+    assert!(docs[0].types.get("n").is_some());
+}

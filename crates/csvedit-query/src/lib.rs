@@ -88,6 +88,32 @@ pub struct Limits {
 }
 /// Hard ceiling on `memory_limit_mb`, whatever the user or environment asks: leaves room for the table, the GUI and the allocator.
 pub const MAX_MEMORY_MB: usize = 800;
+/// What the whole process (app + every DuckDB operation of a session) may use; DuckDB's limit is set from what is left (T22).
+pub const PROCESS_BUDGET_MB: usize = 1024;
+/// What DuckDB uses beyond `memory_limit` (Parquet writer, hash tables outside the buffer manager, allocator slack): measured 250-330 MB.
+pub const DUCKDB_OVERHEAD_MB: usize = 330;
+/// Never lower than this: DuckDB needs a few buffers to spill at all.
+pub const MIN_MEMORY_MB: usize = 64;
+/// Resident memory of this process right now, in MB (0 when the platform gives no answer).
+pub fn current_rss_mb() -> usize {
+    #[cfg(target_os = "macos")]
+    unsafe {
+        let mut info: libc::proc_taskinfo = std::mem::zeroed();
+        let n = libc::proc_pidinfo(libc::getpid(), libc::PROC_PIDTASKINFO, 0, &mut info as *mut _ as *mut libc::c_void, std::mem::size_of::<libc::proc_taskinfo>() as libc::c_int);
+        if n as usize == std::mem::size_of::<libc::proc_taskinfo>() { return (info.pti_resident_size >> 20) as usize }
+        0
+    }
+    #[cfg(target_os = "linux")]
+    { std::fs::read_to_string("/proc/self/statm").ok().and_then(|t| t.split_whitespace().nth(1)?.parse::<usize>().ok()).map_or(0, |pages| pages * 4096 >> 20) }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    { 0 }
+}
+/// The DuckDB memory limit for the next query: the lowest of `want_mb`, the configured limit and what is left of the process budget
+/// (1 GB - resident memory now - DuckDB's own overhead). RSS never shrinks, so each operation of a session gets a little less.
+pub fn budget_limit_mb(want_mb: usize, configured_mb: usize, rss_mb: usize) -> usize {
+    let left = PROCESS_BUDGET_MB.saturating_sub(rss_mb).saturating_sub(DUCKDB_OVERHEAD_MB);
+    want_mb.min(configured_mb).min(left).max(MIN_MEMORY_MB)
+}
 /// Free disk space that spilling never uses.
 pub const KEEP_FREE_MB: u64 = 10 * 1024;
 /// A file-backed table at least this big (bytes) gets the spilling plans of group-by median and diff.
@@ -276,7 +302,8 @@ impl Db {
     pub(crate) fn exec_spilling(&self, sqls: &[String], mem_mb: usize) -> Result<()> {
         let conn = self.0.conn.lock().unwrap();
         let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
-        let _ = conn.execute_batch(&format!("SET memory_limit = '{}MB'; SET preserve_insertion_order = false", normal.min(mem_mb)));
+        let lim = self.budget_mb(mem_mb);
+        let _ = conn.execute_batch(&format!("SET memory_limit = '{lim}MB'; SET preserve_insertion_order = false", ));
         let trace = std::env::var_os("QUOIN_SQL_TRACE").is_some();
         let r = (|| { for q in sqls { let t0 = std::time::Instant::now(); let r = self.run_growing(&conn, q); if trace { eprintln!("[sql {:>6.1}s] {} -> {}", t0.elapsed().as_secs_f32(), q.chars().take(110).collect::<String>(), if r.is_ok() { "ok".to_string() } else { "ERR".into() }) } r? } Ok(()) })();
         let _ = conn.execute_batch(&format!("SET memory_limit = '{normal}MB'; SET preserve_insertion_order = true"));
@@ -286,10 +313,26 @@ impl Db {
     pub(crate) fn query_trusted_spilling(&self, sql: &str, mem_mb: usize) -> Result<ResultTable> {
         let conn = self.0.conn.lock().unwrap();
         let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
-        let _ = conn.execute_batch(&format!("SET memory_limit = '{}MB'; SET preserve_insertion_order = false", normal.min(mem_mb)));
+        let lim = self.budget_mb(mem_mb);
+        let _ = conn.execute_batch(&format!("SET memory_limit = '{lim}MB'; SET preserve_insertion_order = false"));
         let r = self.query_on(&conn, sql, false, None);
         let _ = conn.execute_batch(&format!("SET memory_limit = '{normal}MB'; SET preserve_insertion_order = true"));
         r
+    }
+    /// `budget_limit_mb` with this instance's configured limit and the resident memory now; traced with QUOIN_SQL_TRACE.
+    fn budget_mb(&self, want_mb: usize) -> usize {
+        let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
+        let rss = current_rss_mb();
+        // QUOIN_SQL_BUDGET=off: the old fixed limits (for before/after measurements only)
+        let lim = if std::env::var_os("QUOIN_SQL_BUDGET").is_some_and(|v| v == "off") { want_mb.min(normal) } else { budget_limit_mb(want_mb, normal, rss) };
+        if std::env::var_os("QUOIN_SQL_TRACE").is_some() { eprintln!("[sql budget] rss {rss} MB, wanted {want_mb}, configured {normal} -> memory_limit {lim} MB") }
+        lim
+    }
+    /// The limit of an ordinary query: the configured one, lowered to what the process budget still allows.
+    fn set_normal_limit(&self, conn: &Connection) {
+        let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
+        let lim = self.budget_mb(normal);
+        let _ = conn.execute_batch(&format!("SET memory_limit = '{lim}MB'"));
     }
     pub(crate) fn next_id(&self) -> usize { self.0.next.fetch_add(1, Ordering::Relaxed) }
     pub fn load_path(&self, name: &str) -> Option<LoadPath> { self.0.tables.lock().unwrap().get(name).map(|x| x.1) }
@@ -299,16 +342,19 @@ impl Db {
     /// Run a read-only statement and keep its result as a virtual table (paged). Blocks: call from a worker, or use `spawn_query`.
     pub fn query(&self, sql: &str) -> Result<ResultTable> {
         let conn = self.0.conn.lock().unwrap();
+        self.set_normal_limit(&conn);
         self.query_on(&conn, sql, true, None)
     }
     /// Like `query`, keeping only the first `limit` rows (the limit is part of the statement: the rest is never materialised).
     pub fn query_limit(&self, sql: &str, limit: usize) -> Result<ResultTable> {
         let conn = self.0.conn.lock().unwrap();
+        self.set_normal_limit(&conn);
         self.query_on(&conn, sql, true, Some(limit))
     }
     /// SQL generated by this crate (identifiers quoted, values literal-escaped): no statement-kind guard.
     pub(crate) fn query_trusted(&self, sql: &str) -> Result<ResultTable> {
         let conn = self.0.conn.lock().unwrap();
+        self.set_normal_limit(&conn);
         self.query_on(&conn, sql, false, None)
     }
     /// Stream a SELECT built by this crate straight to a file (nothing is materialised): `<path>.part` then rename, with a free-space check
@@ -327,7 +373,7 @@ impl Db {
         let run = {
             let conn = self.0.conn.lock().unwrap();
             let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
-            let _ = conn.execute_batch(&format!("SET memory_limit = '{}MB'", normal.min(EXPORT_MEMORY_MB)));
+            let _ = conn.execute_batch(&format!("SET memory_limit = '{}MB'", self.budget_mb(EXPORT_MEMORY_MB)));
             let r = self.run_growing(&conn, &sql);
             let _ = conn.execute_batch(&format!("SET memory_limit = '{normal}MB'"));
             r

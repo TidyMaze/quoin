@@ -79,8 +79,11 @@ pub fn spawn_count_type_errors(table: Arc<RwLock<Table>>, col: usize, spec: Type
 }
 
 // ---------- the per-file type store ----------
+/// The last undo / redo of the store: which column, from which state to which (type, remembered).
+#[derive(Clone, Debug)]
+pub struct TypeMove { pub name: String, pub from: (Option<TypeSpec>, bool), pub to: (Option<TypeSpec>, bool), pub redo: bool }
 #[derive(Clone, Debug, Default)]
-pub struct TypeStore { specs: BTreeMap<String, TypeSpec>, remembered: BTreeMap<String, bool>, undo: Vec<(String, Option<TypeSpec>, bool, usize)>, redo: Vec<(String, Option<TypeSpec>, bool, usize)> }
+pub struct TypeStore { pub last: Option<TypeMove>, specs: BTreeMap<String, TypeSpec>, remembered: BTreeMap<String, bool>, undo: Vec<(String, Option<TypeSpec>, bool, usize)>, redo: Vec<(String, Option<TypeSpec>, bool, usize)> }
 impl TypeStore {
     pub fn get(&self, name: &str) -> Option<&TypeSpec> { self.specs.get(name) }
     /// The owner's type wins over any later detection.
@@ -102,15 +105,30 @@ impl TypeStore {
     pub fn redo_stamp(&self) -> Option<usize> { self.redo.last().map(|e| e.3) }
     pub fn undo(&mut self) -> bool {
         let Some((n, spec, rem, st)) = self.undo.pop() else { return false };
-        self.redo.push((n.clone(), self.specs.get(&n).cloned(), self.remembered.get(&n).copied().unwrap_or(false), st));
-        self.set(&n, spec, rem);
+        let from = (self.specs.get(&n).cloned(), self.remembered.get(&n).copied().unwrap_or(false));
+        self.redo.push((n.clone(), from.0.clone(), from.1, st));
+        self.set(&n, spec.clone(), rem);
+        self.last = Some(TypeMove { name: n, from, to: (spec, rem), redo: false });
         true
     }
     pub fn redo(&mut self) -> bool {
         let Some((n, spec, rem, st)) = self.redo.pop() else { return false };
-        self.undo.push((n.clone(), self.specs.get(&n).cloned(), self.remembered.get(&n).copied().unwrap_or(false), st));
-        self.set(&n, spec, rem);
+        let from = (self.specs.get(&n).cloned(), self.remembered.get(&n).copied().unwrap_or(false));
+        self.undo.push((n.clone(), from.0.clone(), from.1, st));
+        self.set(&n, spec.clone(), rem);
+        self.last = Some(TypeMove { name: n, from, to: (spec, rem), redo: true });
         true
+    }
+    pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
+    pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
+    /// Make the sidecar follow the last undo / redo: the entry of that column is written when the new state is remembered, and removed
+    /// when the state left was remembered and the new one is not.
+    pub fn sync_sidecar(&self, csv: &Path) -> Result<(), SidecarError> {
+        let Some(m) = &self.last else { return Ok(()) };
+        if !m.to.1 && !m.from.1 { return Ok(()) }
+        let mut sc = Sidecar::load(csv)?.unwrap_or_default();
+        match (&m.to.0, m.to.1) { (Some(s), true) => sc.set_type(&m.name, s), _ => sc.clear_type(&m.name) }
+        sc.save(csv)
     }
     pub fn load_sidecar(csv: &Path) -> Result<TypeStore, SidecarError> {
         let mut st = TypeStore::default();

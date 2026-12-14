@@ -215,3 +215,23 @@ fn a_type_change_is_an_undo_step_in_order_with_cell_edits() {
     assert_eq!(d.types.get("n").unwrap().ty, ColType::Int);
     assert!(!d.redo());
 }
+
+#[test]
+fn undo_and_redo_of_a_type_say_what_happened_and_the_sidecar_follows() {
+    use csvedit_gui::model::Doc;
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("f.csv");
+    std::fs::write(&p, "n,m\n1,2\n3,4\n").unwrap();
+    let mut d = Doc::open(&p, &OpenOptions::default()).unwrap();
+    // a remembered type: the sidecar has it
+    d.apply_type("n", Some(TypeSpec::auto(ColType::Int)), true).unwrap();
+    assert_eq!(Sidecar::load(&p).unwrap().unwrap().type_of("n").unwrap().unwrap().ty, ColType::Int);
+    assert!(d.can_undo());
+    assert!(d.undo());
+    assert!(d.status().contains("Type annulé") && d.status().contains("int") && d.status().contains("Auto"), "status: {}", d.status());
+    assert!(Sidecar::load(&p).unwrap().map_or(true, |s| s.type_of("n").is_none()), "the entry is gone from the sidecar: the previous state was not remembered");
+    assert!(d.redo());
+    assert!(d.status().contains("Type rétabli"), "status: {}", d.status());
+    assert_eq!(Sidecar::load(&p).unwrap().unwrap().type_of("n").unwrap().unwrap().ty, ColType::Int);
+    assert!(d.can_undo() && !d.can_redo());
+}

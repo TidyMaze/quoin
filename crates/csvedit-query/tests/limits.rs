@@ -54,10 +54,10 @@ fn clean_file_is_a_view_over_read_csv_not_a_copy() {
 #[test]
 fn copy_to_writes_part_then_renames_and_checks_space() {
     let db = Db::new().unwrap();
+    let before = db.setting("memory_limit").unwrap(); // the configured limit: an ordinary query may lower it to the process budget, the export restores the configured one
     let r = db.query("SELECT i FROM range(1000) r(i)").unwrap();
     let d = tempfile::tempdir().unwrap();
     let out = d.path().join("o.parquet");
-    let before = db.setting("memory_limit").unwrap();
     r.copy_to(&out, "FORMAT PARQUET").unwrap();
     assert_eq!(db.setting("memory_limit").unwrap(), before, "the tighter export limit is lifted afterwards");
     assert!(out.exists() && !d.path().join("o.parquet.part").exists());
@@ -94,4 +94,31 @@ fn re_registering_a_name_replaces_table_or_view() {
     db.register("t", &t, Some(&p)).unwrap(); // view -> view
     db.register("t", &t, None).unwrap(); // view -> table
     assert_eq!(one(&db, "SELECT count(*) FROM t"), (t.nrows() - 1).to_string());
+}
+
+#[test]
+fn the_memory_limit_comes_from_what_is_left_of_the_one_gigabyte_process_budget() {
+    use csvedit_query::{budget_limit_mb, DUCKDB_OVERHEAD_MB, MIN_MEMORY_MB, PROCESS_BUDGET_MB};
+    // a fresh process: the wanted limit is kept
+    assert_eq!(budget_limit_mb(300, 600, 100), 300);
+    // the more is resident, the less DuckDB gets: 1024 - rss - overhead
+    assert_eq!(budget_limit_mb(600, 600, 400), PROCESS_BUDGET_MB - 400 - DUCKDB_OVERHEAD_MB);
+    // never above the configured limit, never below the floor, even with the budget spent
+    assert_eq!(budget_limit_mb(900, 500, 0), 500);
+    assert_eq!(budget_limit_mb(300, 600, 2000), MIN_MEMORY_MB);
+    // monotonic: a larger RSS never raises the limit
+    let mut last = usize::MAX;
+    for rss in (0..1500).step_by(50) { let l = budget_limit_mb(600, 600, rss); assert!(l <= last); last = l }
+}
+
+#[test]
+fn the_resident_size_of_the_process_is_read() {
+    let a = csvedit_query::current_rss_mb();
+    assert!(a > 0 && a < 4096, "rss {a} MB");
+    let mut big = vec![0u8; 200 << 20];
+    for i in (0..big.len()).step_by(4096) { big[i] = 1 } // touch every page
+    let big = std::hint::black_box(big);
+    let b = csvedit_query::current_rss_mb();
+    assert!(b >= a + 150, "rss did not grow with 200 MB touched: {a} -> {b}");
+    drop(big);
 }

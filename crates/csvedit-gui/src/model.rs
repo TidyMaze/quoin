@@ -764,13 +764,26 @@ impl Doc {
     }
     pub fn undo(&mut self) -> bool {
         // a type change made after the last table edit is undone first
-        if self.types.undo_stamp() == Some(self.tr().undo_depth()) { let r = self.types.undo(); self.save_types(); self.version += 1; return r }
+        if self.type_step_next(false) { let r = self.types.undo(); self.after_type_move(); return r }
         let r = self.tw().undo(); if r { self.after_history() } r
     }
     pub fn redo(&mut self) -> bool {
-        let (depth, can) = { let t = self.tr(); (t.undo_depth(), t.can_redo()) };
-        if !can && self.types.redo_stamp() == Some(depth) { let r = self.types.redo(); self.save_types(); self.version += 1; return r }
+        if self.type_step_next(true) { let r = self.types.redo(); self.after_type_move(); return r }
         let r = self.tw().redo(); if r { self.after_history() } r
+    }
+    /// True when the next undo (or redo) step is a type change rather than a table edit.
+    pub fn type_step_next(&self, redo: bool) -> bool {
+        let t = self.tr();
+        if redo { !t.can_redo() && self.types.redo_stamp() == Some(t.undo_depth()) } else { self.types.undo_stamp() == Some(t.undo_depth()) }
+    }
+    pub fn can_undo(&self) -> bool { self.tr().can_undo() || self.types.can_undo() }
+    pub fn can_redo(&self) -> bool { self.tr().can_redo() || self.types.can_redo() }
+    fn after_type_move(&mut self) {
+        self.version += 1;
+        let Some(m) = self.types.last.clone() else { return };
+        let label = |x: &(Option<csvedit_core::TypeSpec>, bool)| x.0.as_ref().map_or("Auto".to_string(), |s| s.ty.name().to_string());
+        self.status = format!("{} : {} -> {} (colonne « {} »)", if m.redo { "Type rétabli" } else { "Type annulé" }, label(&m.from), label(&m.to), m.name);
+        if let Some(p) = self.path.clone() { if let Err(e) = self.types.sync_sidecar(&p) { self.status = e.to_string() } }
     }
     /// Set (`Some`) or clear (`None`) the type of a column: one undo step, ordered with the cell edits.
     pub fn apply_type(&mut self, name: &str, spec: Option<csvedit_core::TypeSpec>, remember: bool) -> Result<(), String> {
@@ -780,7 +793,6 @@ impl Doc {
         if remember { if let Some(p) = self.path.clone() { return self.types.save_sidecar(&p).map_err(|e| e.to_string()) } }
         Ok(())
     }
-    fn save_types(&mut self) { if let Some(p) = self.path.clone() { let _ = self.types.save_sidecar(&p); } }
 
     // ---- file ----
     pub fn save(&mut self) -> Result<(), GuiError> {

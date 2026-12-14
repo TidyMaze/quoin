@@ -1320,6 +1320,7 @@ dependencies = [
  "egui_dock",
  "egui_kittest",
  "egui_plot",
+ "libc",
  "notify",
  "png 0.17.16",
  "regex",

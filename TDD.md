@@ -144,3 +144,4 @@
 03:15 T27 type change undoable: a_type_change_is_an_undo_step_in_order_with_cell_edits compile-red (apply_type/types missing) then green; gui suite + core suite no failure; Doc owns TypeStore now (panel no longer loses it on tab switch)
 03:19 settings key table fills panel: the_key_table_shows_at_least_eight_rows_in_a_short_panel seen red (9th-row probe: only 5-6 rows before squeezing chrome; first version asserted 9th row, red; final asserts 8th), snapshot re-recorded after viewing; suite green
 03:20 settings: heading row merged into context row, item spacing 3; real app 900x700 shows 8 full rows (k2.png); harness test asserts the 8th row; snapshot re-recorded after viewing; suite green
+03:31 T27 gaps: undo_and_redo_of_a_type_say_what_happened_and_the_sidecar_follows compile-red (Doc::can_undo missing) then green; an_agent_undo_and_redo_also_walk_the_type_changes written after the code, NOT seen red; gui suite no failure
