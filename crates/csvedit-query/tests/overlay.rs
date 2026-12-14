@@ -77,7 +77,7 @@ fn the_view_is_not_a_copy_and_a_clean_table_still_uses_read_csv() {
     let mut t = Table::open(&p, &opts()).unwrap();
     t.set_value(1, 1, "z").unwrap();
     a.register("t", &t, Some(&p)).unwrap();
-    let r = a.query("SELECT table_type FROM information_schema.tables WHERE table_name = 't'").unwrap();
+    let r = a.query("SELECT table_type FROM information_schema.tables WHERE table_name = 't' AND table_schema = current_schema()").unwrap();
     assert_eq!(r.page(0, 1).unwrap()[0][0].as_deref(), Some("VIEW"));
 }
 

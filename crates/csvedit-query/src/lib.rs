@@ -159,6 +159,8 @@ struct Inner {
     next: AtomicUsize,
     /// Resident memory of the process that is not DuckDB's at the moment this instance was opened (see `RETAINED_MB`).
     base_mb: usize,
+    /// Set for a Db on the process-wide DuckDB instance: the schema holding this Db's tables, dropped with it.
+    schema: Option<String>,
     /// Declared last: dropped after the connection, it records how far the process grew because of this instance.
     _retained: Retained,
 }
@@ -168,12 +170,28 @@ static RETAINED_MB: AtomicUsize = AtomicUsize::new(0);
 struct Retained(usize);
 impl Drop for Retained { fn drop(&mut self) { RETAINED_MB.fetch_max(current_rss_mb().saturating_sub(self.0), Ordering::Relaxed); } }
 
+/// The schema the connection works in (`main`, or the Db's own on the shared instance): appenders need it spelled out.
+fn current_schema(conn: &Connection) -> String { conn.query_row("SELECT current_schema()", [], |r| r.get::<_, String>(0)).unwrap_or_else(|_| "main".into()) }
+
+/// Resident memory of the app itself for the shared instance: the process RSS when the first operation opened it, kept as the floor (what DuckDB
+/// holds afterwards lives inside its own limit, which the budget caps, and is reused by the next operation).
+static FIRST_RSS_MB: AtomicUsize = AtomicUsize::new(0);
+fn shared_base_mb(rss: usize) -> usize {
+    let _ = FIRST_RSS_MB.compare_exchange(0, rss.max(1), Ordering::Relaxed, Ordering::Relaxed);
+    FIRST_RSS_MB.load(Ordering::Relaxed)
+}
+
 /// An in-memory DuckDB with one or more registered tables. Cheap to clone (shared).
 #[derive(Clone)]
 pub struct Db(Arc<Inner>);
 
 impl Drop for Inner {
     fn drop(&mut self) {
+        if let Some(sc) = &self.schema {
+            // the shared instance keeps running: this Db's tables go, its buffers return to the one pool
+            if let Ok(c) = self.conn.lock() { let _ = c.execute_batch(&format!("USE memory.main; DROP SCHEMA IF EXISTS {} CASCADE", qi(sc))); }
+            return
+        }
         let _ = std::fs::remove_dir_all(&self.limits.temp_dir);
         let _ = std::fs::remove_dir(self.limits.temp_dir.parent().unwrap_or(Path::new("/nonexistent"))); // the shared parent, only when empty
     }
@@ -186,7 +204,39 @@ const NULLSTR: &str = "\u{1}csvedit-null\u{1}";
 
 impl Db {
     /// In-memory DuckDB with `Limits::from_env()` (600 MB by default).
-    pub fn new() -> Result<Db> { Db::with_limits(Limits::from_env()) }
+    pub fn new() -> Result<Db> {
+        if std::env::var_os("QUOIN_SQL_SHARED").is_some_and(|v| v == "off") { return Db::with_limits(Limits::from_env()) }
+        Db::shared(Limits::from_env())
+    }
+    /// A Db on the ONE DuckDB instance of the process (own schema, own connection): its buffer pool and allocator are shared by every
+    /// operation of a session, so what one operation frees the next reuses instead of the process growing by a new instance each time.
+    fn shared(limits: Limits) -> Result<Db> {
+        static ROOT: Mutex<Option<(Connection, PathBuf)>> = Mutex::new(None);
+        static S: AtomicUsize = AtomicUsize::new(0);
+        let mut g = ROOT.lock().unwrap();
+        if g.is_none() {
+            let mut l = limits.clone();
+            l.temp_dir = l.temp_dir.join("shared");
+            let conn = Connection::open_in_memory()?;
+            let mem = l.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
+            let free_mb = free_space(&l.temp_dir).map_or(u64::MAX, |f| f >> 20);
+            let max_temp = l.max_temp_mb.min(free_mb.saturating_sub(KEEP_FREE_MB).max(1024));
+            std::fs::create_dir_all(&l.temp_dir).map_err(|e| QueryError::Duck(format!("temp dir: {e}")))?;
+            conn.execute_batch(&format!(
+                "SET memory_limit = '{mem}MB'; SET threads = {}; SET temp_directory = {}; SET max_temp_directory_size = '{max_temp}MB'; SET preserve_insertion_order = true; SET disabled_optimizers = 'common_subexpressions';",
+                l.threads.max(1), lit(&l.temp_dir.to_string_lossy())))?;
+            *g = Some((conn, l.temp_dir));
+        }
+        let (root, dir) = g.as_ref().unwrap();
+        let conn = root.try_clone()?;
+        let schema = format!("quoin_{}", S.fetch_add(1, Ordering::Relaxed));
+        conn.execute_batch(&format!("CREATE SCHEMA {0}; USE memory.{0}", qi(&schema)))?;
+        let mut limits = limits; limits.temp_dir = dir.clone();
+        let rss = current_rss_mb();
+        let base_mb = shared_base_mb(rss);
+        if std::env::var_os("QUOIN_SQL_TRACE").is_some() { eprintln!("[sql budget] open (shared): rss {rss} MB, base {base_mb} MB") }
+        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(BIG_TABLE_BYTES), long_range: AtomicUsize::new(LONG_RANGE), base_mb, schema: Some(schema), _retained: Retained(0) })))
+    }
     pub fn with_limits(mut limits: Limits) -> Result<Db> {
         // one spill directory per Db: dropping one instance must never delete another's files
         static N: AtomicUsize = AtomicUsize::new(0);
@@ -202,7 +252,7 @@ impl Db {
         let rss = current_rss_mb();
         let base_mb = rss.saturating_sub(RETAINED_MB.load(Ordering::Relaxed).min(rss));
         if std::env::var_os("QUOIN_SQL_TRACE").is_some() { eprintln!("[sql budget] open: rss {rss} MB, retained {} MB, base {base_mb} MB", RETAINED_MB.load(Ordering::Relaxed)) }
-        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(BIG_TABLE_BYTES), long_range: AtomicUsize::new(LONG_RANGE), base_mb, _retained: Retained(base_mb) })))
+        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(BIG_TABLE_BYTES), long_range: AtomicUsize::new(LONG_RANGE), base_mb, schema: None, _retained: Retained(base_mb) })))
     }
     /// Test hook: deleted ranges of at least `n` rows use the inline predicate (default 1 Mi rows).
     #[doc(hidden)]
@@ -228,7 +278,7 @@ impl Db {
         let cols = unique_names(&table.header_names());
         let conn = self.0.conn.lock().unwrap();
         let ddl = cols.iter().map(|c| format!("{} VARCHAR", qi(c))).collect::<Vec<_>>().join(", ");
-        let kind: Option<String> = conn.query_row("SELECT table_type FROM information_schema.tables WHERE table_name = ?", [name], |r| r.get(0)).ok();
+        let kind: Option<String> = conn.query_row("SELECT table_type FROM information_schema.tables WHERE table_name = ? AND table_schema = current_schema()", [name], |r| r.get(0)).ok();
         match kind.as_deref() { Some("VIEW") => conn.execute_batch(&format!("DROP VIEW {}", qi(name)))?, Some(_) => conn.execute_batch(&format!("DROP TABLE {}", qi(name)))?, None => {} }
         conn.execute_batch(&format!("DROP TABLE IF EXISTS {0}; DROP TABLE IF EXISTS {1}; DROP TABLE IF EXISTS {2}; DROP TABLE IF EXISTS {3}", qi(&format!("{name}__ov_edits")), qi(&format!("{name}__ov_new")), qi(&format!("{name}__ov_del")), qi(&format!("{name}__ov_ins"))))?;
         let d = table.dialect();
@@ -258,7 +308,7 @@ impl Db {
             if ov.is_some() { LoadPath::Overlay } else { LoadPath::ReadCsv }
         } else {
             conn.execute_batch(&format!("CREATE TABLE {}({ddl})", qi(name)))?;
-            let mut ap = conn.appender(name)?;
+            let mut ap = conn.appender_to_db(name, &current_schema(&conn))?;
             for r in table.header_rows()..table.nrows() {
                 let n = table.row_len(r);
                 let row = (0..cols.len()).map(|c| if c < n { Some(table.get(r, c).into_owned()) } else { None });
@@ -443,7 +493,7 @@ impl Db {
     pub fn spawn_query(&self, sql: String) -> QueryJob {
         let (tx, rx) = mpsc::channel();
         let cancelled = Arc::new(AtomicBool::new(false));
-        let conn = self.0.conn.lock().unwrap().try_clone();
+        let conn = self.0.conn.lock().unwrap().try_clone().and_then(|c| { if let Some(sc) = &self.0.schema { c.execute_batch(&format!("USE memory.{}", qi(sc)))?; } Ok(c) });
         let (interrupt, handle) = match &conn { Ok(c) => (Some(c.interrupt_handle()), None::<()>), Err(_) => (None, None) };
         let _ = handle;
         let db = self.clone();
@@ -524,7 +574,7 @@ impl ResultTable {
     /// DuckDB's estimate of the materialised result size (bytes), 0 when unknown.
     fn estimated_bytes(&self) -> u64 {
         let conn = self.db.0.conn.lock().unwrap();
-        conn.query_row(&format!("SELECT estimated_size * 64 FROM duckdb_tables() WHERE table_name = {}", lit(&self.name)), [], |r| r.get::<_, i64>(0)).map_or(0, |v| v.max(0) as u64)
+        conn.query_row(&format!("SELECT estimated_size * 64 FROM duckdb_tables() WHERE table_name = {} AND schema_name = current_schema()", lit(&self.name)), [], |r| r.get::<_, i64>(0)).map_or(0, |v| v.max(0) as u64)
     }
 }
 impl Drop for ResultTable {
@@ -618,22 +668,22 @@ impl Overlay {
         let (te, tn, tdel, tins) = (qi(&format!("{name}__ov_edits")), qi(&format!("{name}__ov_new")), qi(&format!("{name}__ov_del")), qi(&format!("{name}__ov_ins")));
         conn.execute_batch(&format!("CREATE TABLE {te}(__fr BIGINT, {ddl}); CREATE TABLE {tn}({ddl}); CREATE TABLE {tdel}(bk BIGINT, lo BIGINT, hi BIGINT); CREATE TABLE {tins}(__anchor BIGINT, __k BIGINT, {ddl})"))?;
         {
-            let mut ap = conn.appender(&format!("{name}__ov_edits"))?;
+            let mut ap = conn.appender_to_db(&format!("{name}__ov_edits"), &current_schema(conn))?;
             for (fr, v) in &self.edits {
                 let row = std::iter::once(duckdb::types::Value::BigInt(*fr as i64)).chain(v.iter().map(|c| duckdb::types::Value::Text(c.clone())));
                 ap.append_row(duckdb::appender_params_from_iter(row))?;
             }
             ap.flush()?;
-            let mut ap = conn.appender(&format!("{name}__ov_new"))?;
+            let mut ap = conn.appender_to_db(&format!("{name}__ov_new"), &current_schema(conn))?;
             for v in &self.loose { ap.append_row(duckdb::appender_params_from_iter(v.iter().cloned()))?; }
             ap.flush()?;
-            let mut ap = conn.appender(&format!("{name}__ov_del"))?;
+            let mut ap = conn.appender_to_db(&format!("{name}__ov_del"), &current_schema(conn))?;
             for r in self.deleted.iter().filter(|r| !inline_ok(self.deleted.len(), long) && r.end - r.start < long) {
                 // each short range overlaps at most two buckets
                 for bk in (r.start / long)..=((r.end - 1) / long) { ap.append_row([bk as i64, r.start as i64, r.end as i64])?; }
             }
             ap.flush()?;
-            let mut ap = conn.appender(&format!("{name}__ov_ins"))?;
+            let mut ap = conn.appender_to_db(&format!("{name}__ov_ins"), &current_schema(conn))?;
             for (k, (anchor, v)) in self.anchored.iter().enumerate().filter(|(_, (a, _))| a.is_some()) {
                 let row = [duckdb::types::Value::BigInt(anchor.unwrap() as i64), duckdb::types::Value::BigInt(k as i64)].into_iter().chain(v.iter().map(|c| duckdb::types::Value::Text(c.clone())));
                 ap.append_row(duckdb::appender_params_from_iter(row))?;

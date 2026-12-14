@@ -23,7 +23,7 @@ fn mark(what: &str) { let (c, p) = rss_mb(); println!("RSS after {what}: current
 fn two_hundred_mb_through_duckdb() {
     let file = std::env::var("QUOIN_FILE").unwrap_or("200mb.csv".into());
     let op = std::env::var("QUOIN_OP").unwrap_or("all".into());
-    let want = |o: &str| (op == "all" && o != "join" && o != "group_sql") || op == o || op.split(',').any(|x| x == o);
+    let want = |o: &str| (op == "all" && o != "join" && o != "group_sql" && o != "group_panel") || op == o || op.split(',').any(|x| x == o);
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../qa/data").join(&file);
     let mut t = Table::open_lazy(&path, &OpenOptions { delimiter: Some(b','), ..Default::default() }).unwrap();
     t.wait_indexed();
@@ -44,6 +44,15 @@ fn two_hundred_mb_through_duckdb() {
     println!("group-by active, count + exact median: {:.2} s, {} groups, first {:?}", t0.elapsed().as_secs_f64(), r.total_rows(), r.page(0, 1).unwrap().first());
     drop(r); drop(db);
     mark("group");
+    }
+    if want("group_panel") {
+    // what the group-by panel runs now: its own spec through run_preview_spec (a median on a big file takes the spilling plan)
+    let spec = GroupBySpec { table: name.clone(), keys: vec!["active".into()], measures: vec![Measure { kind: AggKind::CountRows, col: None }, Measure { kind: AggKind::Median, col: Some("amount".into()) }], sort: None, limit: 0 };
+    let sql = format!("SELECT \"active\", count(*) AS \"count\", median(TRY_CAST(\"amount\" AS DOUBLE)) AS \"median_amount\" FROM \"t\" GROUP BY \"active\"");
+    let t0 = Instant::now();
+    let r = run_preview_spec(a.clone(), Some(path.clone()), name.clone(), sql, Some(spec)).unwrap();
+    println!("group-by panel (count + median): {:.2} s, {} groups, columns {:?}, first {:?}", t0.elapsed().as_secs_f64(), r.total, r.columns, r.rows.first());
+    mark("group_panel");
     }
     if want("group_sql") {
     let t0 = Instant::now();

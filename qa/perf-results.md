@@ -196,3 +196,25 @@ Every operation alone stays under 1 GB RSS on both files (highest: diff on 10gb,
 | SQL diff vs itself, key id | Out of Memory | 686 s / 765 MB RSS, 0 differences (header only) |
 | SQL join vs itself, key id, all columns | spill cap 3.8 GiB | still fails: Out of Memory at 572 MB (hash join of two 10 GB tables with the long note column; result would be ~20 GB sorted) |
 Changes: exact median = sorted window plan, temp tables per step, memory 300 MB; diff = key + two 64-bit hashes per side in temp tables, 64-bucket grace join, full rows only for differing keys; spill cap = free disk - 10 GiB (was half of free/ 4 GiB; the `>> 21` unit bug fixed); `common_subexpressions` optimizer disabled (DuckDB 2.0.1 pushed a shared TRY_CAST into read_csv and failed on the first non-numeric cell when one column fed two aggregates); diff orders numeric keys numerically (T25 test). `QUOIN_SQL_TRACE=1` prints each spilling step with its time.
+
+## T22 - one process, 10gb.csv (142 460 000 rows, 10 GB), SQL ops in sequence (2026-12-14 07:15 UTC)
+Driver: crates/csvedit-gui/tests/panels_sql_big.rs (QUOIN_OP=all, ONE process, QUOIN_MAX_RSS_MB=1024), run under /usr/bin/time -l. Load at start 2.6 (not quiet: "loaded"). Gate = measured peak RSS of the whole sequence < 1024 MB.
+Three runs, same sequence (RSS = ps current / getrusage peak after the op):
+
+| op | before: one DuckDB per op, fixed limits (load 5-6, loaded) | one DuckDB per op + budget (load 6, loaded) | after: ONE shared DuckDB + budget (load 2.6) |
+|---|---|---|---|
+| group-by count + exact median (3 groups) | 44.7 s, 403/475 MB | 53.5 s, 421/499 MB | 41.1 s, 394/471 MB |
+| pivot preview | 102.0 s, 593/609 MB | 129.8 s, 626/627 MB | 76.2 s, 596/596 MB |
+| pivot to csv | 106.1 s, 593/609 MB | 98.8 s, 627/628 MB | 66.9 s, 596/596 MB |
+| parquet 1M-row selection | 1.0 s, 687/729 MB | 0.8 s, 712/762 MB | 0.7 s, 705/736 MB |
+| parquet whole file (1.9 GB out) | 38.7 s, 911/912 MB | 35.8 s, 860/861 MB | 24.1 s, 683/831 MB |
+| diff file against itself | 646.5 s, 678/1058 MB | 416.6 s, 617/1136 MB | 328.5 s, 546/970 MB |
+| peak of the sequence | 1058 MB (FAIL; /usr/bin/time max RSS 1109 MB) | 1136 MB (FAIL) | 970 MB (PASS; time -l max RSS 1016758272 B = 969.6 MiB; peak memory footprint 683 MB) |
+
+What changed the peak: not the formula (with the app at ~35 MB the budget 1024 - 35 - 330 = 659 MB is above the 300-600 MB the ops ask for, so it did not bind in the passing run) but ONE DuckDB instance per process (Db::new shares it, one schema per Db): what an op frees the next reuses. Margin is 54 MB: narrow. Join on 10 GB not measured here (T28). The GUI group-by panel still ran raw SQL for a median in these runs (op group = Db::group_by).
+
+## Group-by panel, median on 10gb.csv, from the real app (2026-12-14 07:23 UTC, load 2.5)
+Before: the panel's raw SQL (median(TRY_CAST(...))) ran out of memory at 572 MB. Now the panel takes the spilling plan (Db::group_by) when the spec has a median, no sort/limit, and the file is big.
+- Real app (target-gui release, 900x760, scripted clicks: key active, measure median id), /usr/bin/time -l over the whole run (open + index + preview): preview 137.9 s shown by the panel, max RSS 688 947 200 B (657 MiB), peak memory footprint 1 026 590 640 B (979 MiB). Result: 3 groups, medians 71230085.5 / 71229796.0 / 71230062.0. Screenshot: <scratch>
+- Driver (same function run_preview_spec, count + median amount): 41.7 s, peak RSS 488 MB.
+Not measured: median of amount from the panel itself (the measure menu is long; median id was used), join from the panel.

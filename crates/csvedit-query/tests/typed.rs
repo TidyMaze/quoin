@@ -15,7 +15,7 @@ fn typed_view_casts_by_our_coltype_and_never_errors() {
     assert_eq!(&types[..3], [ColType::Int, ColType::Float, ColType::Bool]);
     let v = db.typed_view("t", &types).unwrap();
     assert_eq!(v, "t_typed");
-    let ty = rows(&db, "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 't_typed' ORDER BY ordinal_position");
+    let ty = rows(&db, "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 't_typed' AND table_schema = current_schema() ORDER BY ordinal_position");
     let got: Vec<String> = ty.iter().map(|r| r[1].clone().unwrap()).collect();
     assert_eq!(got, ["BIGINT", "DOUBLE", "BOOLEAN", "DATE", "TIMESTAMP", "VARCHAR", "VARCHAR"]);
     assert_eq!(rows(&db, "SELECT sum(i), sum(f), count(*) FILTER (WHERE b) FROM t_typed"), vec![vec![s("6"), s("3.5"), s("2")]]);

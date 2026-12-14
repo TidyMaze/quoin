@@ -47,7 +47,7 @@ fn clean_file_is_a_view_over_read_csv_not_a_copy() {
     let t = Table::open(&p, &opts()).unwrap();
     let db = Db::open(&t, Some(&p)).unwrap();
     assert_eq!(db.load_path("t"), Some(LoadPath::ReadCsv));
-    assert_eq!(one(&db, "SELECT table_type FROM information_schema.tables WHERE table_name = 't'"), "VIEW");
+    assert_eq!(one(&db, "SELECT table_type FROM information_schema.tables WHERE table_name = 't' AND table_schema = current_schema()"), "VIEW");
     assert_eq!(one(&db, "SELECT count(*) FROM t"), (t.nrows() - 1).to_string());
 }
 
@@ -157,4 +157,25 @@ fn what_the_allocator_keeps_after_a_database_closes_does_not_count_against_the_n
     // ... but the next instance counts only the app's own memory
     let second = Db::new().unwrap();
     assert!(second.process_base_mb() < base + 60, "second base {} MB vs first {} MB: retained memory was counted as the app's", second.process_base_mb(), base);
+}
+
+#[test]
+fn every_operation_runs_on_the_one_duckdb_instance_of_the_process_without_seeing_the_others() {
+    let one_row = |v: &str| { let t = Table::from_rows(vec![vec!["c".to_string()], vec![v.to_string()]], csvedit_core::Dialect { delim: b',', quote: Some(b'"'), backslash: false, tsv_escapes: false, comment: None, header: true, always_quote: false }); t };
+    let a = Db::new().unwrap();
+    let b = Db::new().unwrap();
+    a.register("t", &one_row("from-a"), None).unwrap();
+    b.register("t", &one_row("from-b"), None).unwrap();
+    assert_eq!(one(&a, "SELECT c FROM t"), "from-a");
+    assert_eq!(one(&b, "SELECT c FROM t"), "from-b");
+    // one buffer pool: a limit set through one is the limit of the other
+    a.query("SELECT 1").unwrap();
+    assert_eq!(a.setting("memory_limit").unwrap(), b.setting("memory_limit").unwrap());
+    // dropping one takes its tables and nothing of the other
+    drop(a);
+    assert_eq!(one(&b, "SELECT c FROM t"), "from-b");
+    let schemas = one(&b, "SELECT count(*) FROM duckdb_schemas() WHERE schema_name LIKE 'quoin_%'");
+    let live: usize = schemas.parse().unwrap();
+    assert!(live >= 1, "b's own schema is there");
+    drop(b);
 }
