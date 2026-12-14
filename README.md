@@ -92,4 +92,4 @@ The in-app AI assistant is off by default. When enabled it shows the exact text 
 
 ## Licence
 
-GPL-3.0, see [LICENSE](LICENSE). Third-party crates, fonts and DuckDB: [THIRD-PARTY.md](THIRD-PARTY.md) (regenerate with `python3 qa/third-party.py`).
+GPL-3.0-or-later, see [LICENSE](LICENSE). Third-party crates, fonts and DuckDB: [THIRD-PARTY.md](THIRD-PARTY.md) (regenerate with `python3 qa/third-party.py`).

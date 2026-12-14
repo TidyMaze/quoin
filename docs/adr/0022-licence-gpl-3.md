@@ -10,7 +10,7 @@ A licence is needed before publishing as TidyMaze/quoin. The lead had proposed M
 
 ## Decision
 
-quoin is licensed GPL-3.0 (owner, 2026-12-13). The variant GPL-3.0-only versus GPL-3.0-or-later is to be confirmed by the owner at publication.
+quoin is licensed GPL-3.0 (owner, 2026-12-13). The variant is GPL-3.0-or-later (owner, 2026-12-14); every crate declares `license = "GPL-3.0-or-later"` through the workspace.
 
 ## Consequences
 

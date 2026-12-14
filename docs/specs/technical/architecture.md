@@ -1,6 +1,6 @@
 # Architecture
 
-Workspace `.` (edition 2024, resolver 3). Crates keep the `csvedit-*` names until the lead renames them to quoin (ADR 0021).
+Workspace at the repository root (edition 2024, resolver 3). Crates keep the `csvedit-*` names until the lead renames them to quoin (ADR 0021).
 
 | Crate | Role | Main deps | DuckDB |
 |---|---|---|---|

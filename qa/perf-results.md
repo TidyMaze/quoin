@@ -215,7 +215,7 @@ What changed the peak: not the formula (with the app at ~35 MB the budget 1024 -
 
 ## Group-by panel, median on 10gb.csv, from the real app (2026-12-14 07:23 UTC, load 2.5)
 Before: the panel's raw SQL (median(TRY_CAST(...))) ran out of memory at 572 MB. Now the panel takes the spilling plan (Db::group_by) when the spec has a median, no sort/limit, and the file is big.
-- Real app (target-gui release, 900x760, scripted clicks: key active, measure median id), /usr/bin/time -l over the whole run (open + index + preview): preview 137.9 s shown by the panel, max RSS 688 947 200 B (657 MiB), peak memory footprint 1 026 590 640 B (979 MiB). Result: 3 groups, medians 71230085.5 / 71229796.0 / 71230062.0. Screenshot: <scratch>
+- Real app (target-gui release, 900x760, scripted clicks: key active, measure median id), /usr/bin/time -l over the whole run (open + index + preview): preview 137.9 s shown by the panel, max RSS 688 947 200 B (657 MiB), peak memory footprint 1 026 590 640 B (979 MiB). Result: 3 groups, medians 71230085.5 / 71229796.0 / 71230062.0. Screenshot: <scratch>/gp/e.png
 - Driver (same function run_preview_spec, count + median amount): 41.7 s, peak RSS 488 MB.
 Not measured: median of amount from the panel itself (the measure menu is long; median id was used), join from the panel.
 Flags (lead's note): (1) another 6 GB test by the lead overlapped the T22 "after" run around 07:09-07:11 UTC: its per-op TIMES are not clean, its RSS numbers stand. (2) The panel-median run's peak memory footprint (979 MiB) is close to the 1 GiB limit while its RSS is 657 MiB: the footprint of that run includes the opened 10 GB table's index and the preview; both figures are given, the footprint is the one to watch.

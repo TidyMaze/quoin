@@ -2,6 +2,7 @@
 name = "csvedit-ai"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "Optional AI layer: strict-privacy payloads, redaction, providers (Anthropic, OpenAI), proposals"
 
 [dependencies]

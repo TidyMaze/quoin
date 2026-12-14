@@ -20,4 +20,4 @@ The project uses its own editor's strictness on its own task list. Rules live in
 
 Every finished task ends with a screenshot of the change in the real app (release build, real file, no personal path or name on screen), saved as a PNG under the session scratchpad, its absolute path on the first line of the report. A change with no visible effect shows the app or the terminal at work; if nothing can show it, the report says "screenshot: none, not visible" and why. For docs tasks, a screenshot of the CSV opened in the app is enough. Rule text: TEAM-BRIEF.md "Screenshot after every task".
 
-Docs evidence for the latest task: <scratch> (docs/acceptance.csv opened in the release GUI via CSVEDIT_SHOT: badge STRICT, 162 lignes x 6, no personal path visible).
+Docs evidence for the latest task: the session scratchpad: docs-acceptance.png (docs/acceptance.csv opened in the release GUI via CSVEDIT_SHOT: badge STRICT, 162 lignes x 6, no personal path visible).

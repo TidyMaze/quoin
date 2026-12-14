@@ -2,6 +2,7 @@
 name = "csvedit-mcp"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 description = "MCP server (stdio) that lets an AI agent read, validate and (when the user allows) edit CSV/TSV files through csvedit"
 
 [[bin]]
