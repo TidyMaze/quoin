@@ -275,6 +275,7 @@ pub fn tp(key: &str) -> &str {
         "export.done" => "Exporté : {path} ({n} lignes)",
         // settings
         "settings.title" => "Réglages",
+        "settings.general" => "Apparence et fonctions facultatives",
         "settings.appearance" => "Apparence",
         "settings.dark" => "Sombre",
         "settings.light" => "Clair",

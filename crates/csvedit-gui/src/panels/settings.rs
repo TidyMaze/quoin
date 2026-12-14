@@ -192,11 +192,10 @@ impl Panel for SettingsPanel {
             ui.ctx().input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { .. })));
             ui.ctx().request_repaint();
         }
-        // the buttons stay in a bar under the scroll area: they are always in view
-        let bar_h = 44.0;
-        let body_h = (ui.available_height() - bar_h).max(120.0);
-        egui::ScrollArea::vertical().id_salt("settings_body").max_height(body_h).auto_shrink([false, false]).show(ui, |ui| {
+        // the key table is the one scroll area: it takes the height left between the headings and the bottom bar (buttons always in view)
+        ui.spacing_mut().item_spacing.y = 3.0;
         let mut cfg = self.st.config().clone();
+        egui::CollapsingHeader::new(tp("settings.general")).id_salt("settings_general").default_open(false).show(ui, |ui| {
         ui.heading(tp("settings.appearance"));
         ui.horizontal(|ui| { ui.selectable_value(&mut cfg.theme, Theme::Dark, tp("settings.dark")); ui.selectable_value(&mut cfg.theme, Theme::Light, tp("settings.light")); });
         ui.separator();
@@ -205,14 +204,15 @@ impl Panel for SettingsPanel {
         ui.label(RichText::new(tp("settings.ai.note")).small().color(p.dim));
         crate::theme::check(ui, &mut cfg.control, tp("settings.control"));
         ui.label(RichText::new(tp("settings.control.note")).small().color(p.dim));
+        });
         self.st.set_theme(cfg.theme); self.st.set_ai(cfg.ai); self.st.set_control(cfg.control);
         ui.separator();
-        ui.horizontal(|ui| { ui.heading(tp("settings.keys")); ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text(tp("settings.search")).desired_width(180.0)); if ui.button(tp("settings.reset_all")).clicked() { self.st.reset_all_bindings() } });
         ui.horizontal(|ui| {
             ui.label(tp("settings.context"));
             let mut c = self.st.context();
             for x in Context::ALL { ui.selectable_value(&mut c, x, x.label()); }
             if c != self.st.context() { self.st.set_context(c); self.msg = None }
+            ui.add(egui::TextEdit::singleline(&mut self.filter).hint_text(tp("settings.search")).desired_width(150.0)); if ui.button(tp("settings.reset_all")).clicked() { self.st.reset_all_bindings() }
         });
         if let Some(c) = self.st.pending_conflict().cloned() {
             ui.horizontal_wrapped(|ui| {
@@ -229,7 +229,8 @@ impl Panel for SettingsPanel {
         if let Some((ok, m)) = &self.msg { ui.colored_label(if *ok { p.ok } else { p.error }, m); }
         let rows = self.st.rows(&self.filter);
         let mut act: Option<(Action, u8)> = None;
-        egui::ScrollArea::vertical().max_height(260.0).id_salt("keys").show_rows(ui, 24.0, rows.len(), |ui, range| {
+        let keys_h = (ui.available_height() - if self.toml_mode { 150.0 } else { 0.0 } - 40.0).max(96.0);
+        egui::ScrollArea::vertical().max_height(keys_h).auto_shrink([false, false]).id_salt("keys").show_rows(ui, 24.0, rows.len(), |ui, range| {
             for r in &rows[range] {
                 ui.horizontal(|ui| {
                     ui.add_sized([200.0, 20.0], egui::Label::new(RichText::new(r.action.label()).color(if r.modified { p.accent } else { p.text })).truncate());
@@ -241,16 +242,14 @@ impl Panel for SettingsPanel {
             }
         });
         match act { Some((a, 0)) => self.st.begin_capture(a), Some((a, _)) => self.st.reset_binding(a), None => {} }
-        ui.separator();
-        crate::theme::check(ui, &mut self.toml_mode, tp("settings.toml"));
         if self.toml_mode {
             if self.toml.is_empty() { self.toml = self.st.toml_text() }
             ui.add(egui::TextEdit::multiline(&mut self.toml).code_editor().desired_rows(6).desired_width(f32::INFINITY));
             if ui.button(tp("settings.toml.apply")).clicked() { match self.st.apply_toml(&self.toml) { Ok(()) => self.msg = Some((true, tp("settings.toml.ok").to_string())), Err(e) => self.msg = Some((false, e)) } }
         } else { self.toml.clear() }
-        });
         ui.separator();
         ui.horizontal(|ui| {
+            crate::theme::check(ui, &mut self.toml_mode, tp("settings.toml"));
             if ui.add_enabled(self.dirty(), egui::Button::new(tp("settings.apply"))).clicked() {
                 self.applied = self.st.config().clone();
                 ev.push(PanelEvent::ApplyConfig(self.applied.clone()));

@@ -73,3 +73,16 @@ fn the_settings_buttons_stay_in_view_in_a_short_panel() {
         assert!(r.max.y <= 360.0 && r.min.y >= 0.0, "{label} is out of the panel: {r:?}");
     }
 }
+
+#[test]
+fn the_key_table_shows_at_least_eight_rows_in_a_short_panel() {
+    use egui_kittest::kittest::Queryable;
+    let pal = Palette::of(Theme::Dark);
+    let mut panel = SettingsPanel::new(Config::default());
+    let mut d = doc("settings_rows");
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(900.0, 312.0)).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
+    h.run_steps(4);
+    // the 8th row of the global context
+    let r = h.get_by_label("shift+right").rect();
+    assert!(r.max.y <= 312.0 - 30.0, "8th key row at {r:?} is hidden or under the button bar");
+}

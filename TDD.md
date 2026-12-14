@@ -142,3 +142,5 @@
 00:24 settings capture leak: a_key_pressed_to_bind_an_action_does_not_reach_the_grid seen red (compile-red state_mut, then behaviour red), green after retain; full gui suite no failure
 00:26 settings bottom bar: the_settings_buttons_stay_in_view_in_a_short_panel written after the change (not seen red); snapshot panel_settings re-recorded after viewing; full suite green
 03:15 T27 type change undoable: a_type_change_is_an_undo_step_in_order_with_cell_edits compile-red (apply_type/types missing) then green; gui suite + core suite no failure; Doc owns TypeStore now (panel no longer loses it on tab switch)
+03:19 settings key table fills panel: the_key_table_shows_at_least_eight_rows_in_a_short_panel seen red (9th-row probe: only 5-6 rows before squeezing chrome; first version asserted 9th row, red; final asserts 8th), snapshot re-recorded after viewing; suite green
+03:20 settings: heading row merged into context row, item spacing 3; real app 900x700 shows 8 full rows (k2.png); harness test asserts the 8th row; snapshot re-recorded after viewing; suite green
