@@ -229,7 +229,7 @@ impl ReplacePanel {
             self.ap = None;
             self.st.clear_preview();
             match r {
-                Ok(n) => { self.note = Some(tf("replace.done", &[("n", n.to_string())])); ev.push(PanelEvent::Edited(n)) }
+                Ok(n) => { self.note = Some(tf("replace.done", &[("n", crate::i18n::fr_int(n as u64))])); ev.push(PanelEvent::Edited(n)) }
                 Err(e) if e == "cancelled" => { self.note = Some(tp("replace.cancelled").to_string()); ev.push(PanelEvent::Edited(1)) }
                 Err(e) => self.err = Some(e),
             }
@@ -271,7 +271,7 @@ impl Panel for ReplacePanel {
         if changed { self.st.clear_preview() }
         let compiled = self.st.params.compile();
         if let Err(e) = &compiled { if !self.st.params.find.is_empty() { ui.colored_label(p.error, format!("! {e}")); } }
-        let block = doc.is_read_only().then(|| tf("replace.readonly", &[("n", doc.error_count().to_string())]));
+        let block = doc.is_read_only().then(|| tf("replace.readonly", &[("n", crate::i18n::fr_int(doc.error_count() as u64))]));
         let indexing = doc.is_indexing();
         if let Some(n) = super::job::indexing_note(indexing, super::job::index_pct(doc)) { ui.colored_label(p.warn, n); }
         let block = block.or_else(|| super::job::indexing_block_reason(indexing));
@@ -284,7 +284,7 @@ impl Panel for ReplacePanel {
                 // Apply sits next to Preview, never below a long list
                 let reason = block.clone().or_else(|| self.st.block_reason(&doc.table()));
                 let nothing_excluded = self.st.included_count() == self.st.entries().len();
-                let label = tf(apply_label_key(self.st.truncated(), nothing_excluded), &[("n", self.st.included_count().to_string())]);
+                let label = tf(apply_label_key(self.st.truncated(), nothing_excluded), &[("n", crate::i18n::fr_int(self.st.included_count() as u64))]);
                 let mut b = ui.add_enabled(reason.is_none() && self.ap.is_none() && self.st.included_count() > 0, egui::Button::new(label));
                 if let Some(r) = &reason { b = b.on_disabled_hover_text(r.as_str()) }
                 if b.clicked() { let params = self.st.params.clone(); let st = std::mem::replace(&mut self.st, ReplaceState::new(params)); self.ap = Some(spawn_apply(doc.table_arc(), st)) }
@@ -303,7 +303,7 @@ impl Panel for ReplacePanel {
         ui.separator();
         if self.st.is_stale() { ui.colored_label(p.warn, format!("! {}", tp("replace.stale"))); }
         let total = self.st.entries().len();
-        ui.label(RichText::new(tf("replace.summary", &[("n", self.st.included_count().to_string()), ("t", format!("{total}{}", if self.st.truncated() { "+" } else { "" }))])).strong());
+        ui.label(RichText::new(tf("replace.summary", &[("n", crate::i18n::fr_int(self.st.included_count() as u64)), ("t", format!("{}{}", crate::i18n::fr_int(total as u64), if self.st.truncated() { "+" } else { "" }))])).strong());
         if self.st.truncated() { ui.label(RichText::new(tp("replace.truncated")).small().color(p.dim)); }
         let mut toggle = None;
         egui::ScrollArea::vertical().max_height(240.0).auto_shrink([false, true]).show_rows(ui, 22.0, total, |ui, range| {
@@ -315,7 +315,7 @@ impl Panel for ReplacePanel {
                     ui.label(RichText::new(&e.before).monospace().strikethrough().color(p.error));
                     ui.label("->");
                     ui.label(RichText::new(&e.after).monospace().color(p.ok));
-                    if e.hits > 1 { ui.label(RichText::new(tf("replace.hits", &[("n", e.hits.to_string())])).small().color(p.dim)); }
+                    if e.hits > 1 { ui.label(RichText::new(tf("replace.hits", &[("n", crate::i18n::fr_int(e.hits as u64))])).small().color(p.dim)); }
                     for w in &e.warns { ui.label(RichText::new(match w { Warn::WillBeQuoted => tp("replace.warn.quote"), Warn::EmptiesCell => tp("replace.warn.empty") }).small().color(p.warn)); }
                 });
             }

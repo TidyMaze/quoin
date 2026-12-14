@@ -308,7 +308,7 @@ impl Panel for TypesPanel {
                 Err(e) => { ui.colored_label(p.warn, format!("! {e}")); }
             }
             if self.count.is_some() { ui.horizontal(|ui| { ui.spinner(); ui.label(tp("types.counting")) }); }
-            else if let Some(n) = self.count_result { ui.label(RichText::new(tf("types.errors_if", &[("n", n.to_string())])).color(if n > 0 { p.warn } else { p.ok })); }
+            else if let Some(n) = self.count_result { ui.label(RichText::new(tf("types.errors_if", &[("n", crate::i18n::fr_int(n as u64))])).color(if n > 0 { p.warn } else { p.ok })); }
             let ok = d.to_override().is_ok();
             let (mut apply, mut revert) = (false, false);
             ui.horizontal(|ui| {
@@ -339,7 +339,7 @@ impl Panel for TypesPanel {
         });
         let mut jump = None;
         if let Some(l) = &self.errors {
-            ui.label(RichText::new(tf("types.errors_total", &[("n", l.total().to_string())])).strong());
+            ui.label(RichText::new(tf("types.errors_total", &[("n", crate::i18n::fr_int(l.total() as u64))])).strong());
             if l.total() == 0 { ui.label(RichText::new(tp("types.no_errors")).color(p.ok)); }
             egui::ScrollArea::vertical().max_height(160.0).id_salt("type_errors").show_rows(ui, 20.0, l.items().len(), |ui, range| {
                 for i in range { let e = &l.items()[i]; if ui.selectable_label(false, RichText::new(format!("{:>8}  {}", e.row, e.value)).monospace()).clicked() { jump = Some(e.row) } }

@@ -156,7 +156,7 @@ impl SqlPanel {
             SqlState::Failed(m) => { ui.colored_label(egui::Color32::LIGHT_RED, m.as_str()); }
             SqlState::Done { columns, total } => {
                 let (columns, total) = (columns.clone(), *total);
-                ui.label(RichText::new(format!("{total} lignes × {} colonnes", columns.len())).small().color(pal.dim));
+                ui.label(RichText::new(format!("{} lignes × {} colonnes", crate::i18n::fr_int(total as u64), columns.len())).small().color(pal.dim));
                 let num: Vec<bool> = (0..columns.len()).map(|j| column_is_numeric(&self.page.1, j)).collect();
                 let cell = |ui: &mut egui::Ui, right: bool, l: egui::Label| { let lay = if right { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) }; ui.allocate_ui_with_layout(egui::vec2(120.0, ROW_H), lay, |ui| { ui.set_min_size(egui::vec2(120.0, ROW_H)); ui.add(l.truncate()) }); };
                 ui.horizontal(|ui| { for (j, c) in columns.iter().enumerate() { cell(ui, num[j], egui::Label::new(RichText::new(c).strong())); } });

@@ -23,3 +23,18 @@ fn every_special_character_in_the_panels_has_a_glyph() {
     }
     assert!(bad.is_empty(), "no glyph for {bad:?}");
 }
+
+#[test]
+fn french_thousands_separator_has_a_glyph_and_groups_by_three() {
+    use csvedit_gui::i18n::fr_int;
+    assert_eq!(fr_int(0), "0");
+    assert_eq!(fr_int(999), "999");
+    assert_eq!(fr_int(1000), "1\u{202f}000");
+    assert_eq!(fr_int(142_460_000), "142\u{202f}460\u{202f}000");
+    let s = fr_int(1_234_567);
+    let r = std::panic::catch_unwind(|| {
+        let mut h = egui_kittest::Harness::builder().with_accessibility_check(false).build_ui(move |ui| { ui.label(s.clone()); ui.label(egui::RichText::new(s.clone()).monospace()); ui.label(egui::RichText::new(s.clone()).strong()); });
+        h.run();
+    });
+    assert!(r.is_ok(), "U+202F has no glyph in the fonts: use U+00A0");
+}

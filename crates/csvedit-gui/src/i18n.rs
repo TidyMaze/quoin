@@ -133,3 +133,11 @@ pub fn tf(key: &str, vars: &[(&str, String)]) -> String {
     for (k, v) in vars { s = s.replace(&format!("{{{k}}}"), v) }
     s
 }
+
+/// A count as French writes it: groups of three digits separated by a narrow no-break space (U+202F), `142 460 000`.
+pub fn fr_int(n: u64) -> String {
+    let s = n.to_string();
+    let mut o = String::with_capacity(s.len() + s.len() / 3);
+    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { o.push('\u{202f}') } o.push(c) }
+    o
+}

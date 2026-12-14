@@ -134,3 +134,4 @@
 00:00 gui labels: action labels French via i18n_panels::action_fr, test every_action_has_a_french_label (seen red with the lookup disabled); resolve_specific test (compile-red then green); key-context wiring proven in the real app with CSVEDIT_KEYLOG + screenshots (found: handle_input was skipped whenever a text widget had focus, so editor contexts were dead; fixed)
 00:03 gui SQL result: numeric columns right-aligned (column_is_numeric, test compile-red then green; text as DuckDB gave it); 09-big-file added to qa/readme-shots.sh (10gb.csv, waitjob); 03/08 regenerated
 00:03 gui T14: acceptance.csv + themes-keys.md (K3,K11,K12), join-diff J7, ui.md brought in step; no code
+00:06 gui fr_int: counts in French use U+202F groups (status bar, panels, sql result count, partial label, xlsx message); tests: fr_int + glyph (compile-red then green), scanner no_panel_passes_a_raw_count (green on arrival, code already converted), two old tests updated to the new separator

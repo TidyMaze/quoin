@@ -807,11 +807,7 @@ impl App {
     }
 }
 
-fn fmt_n(n: usize) -> String {
-    let s = n.to_string(); let mut o = String::new();
-    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { o.push(',') } o.push(c) }
-    o
-}
+fn fmt_n(n: usize) -> String { crate::i18n::fr_int(n as u64) }
 
 fn parse_key(name: &str) -> Option<Key> {
     Some(match name { "up" => Key::ArrowUp, "down" => Key::ArrowDown, "left" => Key::ArrowLeft, "right" => Key::ArrowRight, "enter" => Key::Enter, "escape" => Key::Escape,

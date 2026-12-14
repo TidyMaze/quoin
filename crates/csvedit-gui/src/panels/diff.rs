@@ -256,7 +256,7 @@ impl Panel for DiffPanel {
                     self.opening = Some(Job::spawn(move |_, _| {
                         let mut t = Table::open_lazy(&path, &csvedit_core::OpenOptions { sniff: true, ..Default::default() }).map_err(|e| e.to_string())?;
                         t.wait_indexed();
-                        if t.is_read_only() { return Err(tf("diff.second_errors", &[("n", t.error_count().to_string())])) }
+                        if t.is_read_only() { return Err(tf("diff.second_errors", &[("n", crate::i18n::fr_int(t.error_count() as u64))])) }
                         Ok((path, t))
                     }));
                 }
@@ -315,14 +315,14 @@ impl Panel for DiffPanel {
                 let (sym, key) = status_label(s);
                 if ui.selectable_label(view.filter() == Some(s), format!("{sym} {} {n}", tp(key))).clicked() { let f = if view.filter() == Some(s) { None } else { Some(s) }; view.set_filter(f); self.cur = None }
             }
-            ui.label(RichText::new(tf("diff.same", &[("n", n_same.to_string())])).color(p.dim));
+            ui.label(RichText::new(tf("diff.same", &[("n", crate::i18n::fr_int(n_same as u64))])).color(p.dim));
             if ui.button(tp("diff.open")).clicked() {
                 let dir = std::env::temp_dir().join(format!("quoin-{}", std::process::id()));
                 let file = dir.join("differences.csv");
                 match std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&file, view.result().to_csv())) { Ok(()) => open = Some(file), Err(e) => self.err = Some(e.to_string()) }
             }
         });
-        if view.result().truncated { ui.label(RichText::new(tf("diff.truncated", &[("n", view.result().entries.len().to_string())])).small().color(p.warn)); }
+        if view.result().truncated { ui.label(RichText::new(tf("diff.truncated", &[("n", crate::i18n::fr_int(view.result().entries.len() as u64))])).small().color(p.warn)); }
         let (prev, next) = ui.input(|i| (i.key_pressed(egui::Key::OpenBracket), i.key_pressed(egui::Key::CloseBracket)));
         let hover = ui.rect_contains_pointer(ui.max_rect());
         ui.horizontal(|ui| {

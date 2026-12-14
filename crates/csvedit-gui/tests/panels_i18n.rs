@@ -51,3 +51,18 @@ fn every_action_has_a_french_label_that_differs_from_the_english_one() {
     let bad: Vec<_> = Action::ALL.iter().chain([&Action::None]).filter(|a| a.label() == a.label_en() || a.label().is_empty()).map(|a| a.name()).collect();
     assert!(bad.is_empty(), "actions still labelled in English: {bad:?}");
 }
+
+#[test]
+fn no_panel_passes_a_raw_count_to_a_french_text() {
+    // counts are written with `i18n::fr_int` (groups of three, narrow no-break space), never `n.to_string()`
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/panels");
+    let mut bad = vec![];
+    for f in std::fs::read_dir(&dir).unwrap() {
+        let p = f.unwrap().path();
+        if p.extension().is_none_or(|e| e != "rs") { continue }
+        for (i, l) in std::fs::read_to_string(&p).unwrap().lines().enumerate() {
+            if l.contains("(\"n\", ") && l.contains(".to_string())") && !l.contains("fr_int") { bad.push(format!("{}:{}", p.file_name().unwrap().to_string_lossy(), i + 1)) }
+        }
+    }
+    assert!(bad.is_empty(), "raw counts in French texts: {bad:?}");
+}

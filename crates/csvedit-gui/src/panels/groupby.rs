@@ -520,7 +520,7 @@ impl Panel for GroupByPanel {
         }
         match &self.preview {
             Some(Ok(r)) => {
-                ui.label(RichText::new(tf("groupby.preview", &[("n", r.total.to_string()), ("ms", r.ms.to_string())])).small().color(p.dim));
+                ui.label(RichText::new(tf("groupby.preview", &[("n", crate::i18n::fr_int(r.total as u64)), ("ms", r.ms.to_string())])).small().color(p.dim));
                 egui::ScrollArea::both().max_height(200.0).id_salt("gb_prev").show(ui, |ui| {
                     egui::Grid::new("gb_grid").striped(true).show(ui, |ui| {
                         for c in &r.columns { ui.label(RichText::new(c).strong()); } ui.end_row();

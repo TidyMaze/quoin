@@ -218,6 +218,6 @@ fn a_scan_started_on_a_fully_indexed_file_is_never_partial() {
 
 #[test]
 fn partial_label_text_names_rows_and_index_percent() {
-    assert_eq!(partial_label(313_969, 0.04), "Partiel : calculé sur 313 969 lignes, indexation en cours : 4 %");
+    assert_eq!(partial_label(313_969, 0.04), "Partiel : calculé sur 313\u{202f}969 lignes, indexation en cours : 4 %");
     assert_eq!(partial_label(5, 0.999), "Partiel : calculé sur 5 lignes, indexation en cours : 99 %");
 }

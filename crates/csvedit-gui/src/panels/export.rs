@@ -93,7 +93,7 @@ pub const XLSX_MAX_DATA_ROWS: usize = 1_048_575;
 pub fn xlsx_rows_ok(n: usize) -> bool { n <= XLSX_MAX_DATA_ROWS }
 pub fn xlsx_rows_message(n: usize) -> Option<String> {
     if xlsx_rows_ok(n) { return None }
-    let sp = |x: usize| { let s = x.to_string(); let mut o = String::new(); for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { o.push(' ') } o.push(c) } o };
+    let sp = |x: usize| crate::i18n::fr_int(x as u64);
     Some(format!("{} lignes dépassent la limite d'Excel ({} lignes de données) : limitez la sélection ou exportez en CSV. Rien n'est tronqué en silence.", sp(n), sp(XLSX_MAX_DATA_ROWS)))
 }
 pub fn duplicate_headers(h: &[String]) -> Vec<String> {
@@ -420,7 +420,7 @@ impl Panel for ExportPanel {
         if let Some(r) = self.job.as_mut().and_then(|(j, _, _)| j.try_take()) {
             self.job = None;
             match r {
-                Ok(d) => { let m = tf("export.done", &[("path", d.path.display().to_string()), ("n", d.rows.to_string())]); ev.push(PanelEvent::Status(m.clone())); self.msg = Some((true, m)) }
+                Ok(d) => { let m = tf("export.done", &[("path", d.path.display().to_string()), ("n", crate::i18n::fr_int(d.rows as u64))]); ev.push(PanelEvent::Status(m.clone())); self.msg = Some((true, m)) }
                 Err(e) if e == "cancelled" => self.msg = Some((false, tp("export.cancelled").to_string())),
                 Err(e) => self.msg = Some((false, e)),
             }
@@ -487,7 +487,7 @@ impl Panel for ExportPanel {
         let data_rows = doc.table().nrows().saturating_sub(doc.table().header_rows()).max(1) as u64;
         let scoped = match self.spec.scope { Scope::All => data_rows, Scope::View => doc.nrows() as u64, Scope::Selection => (r1 - r0 + 1) as u64 };
         ui.label(RichText::new(tf("export.estimate", &[("mb", format!("{:.1}", estimate_for_rows(file_len, scoped, data_rows) as f64 / 1_048_576.0))])).small().color(p.dim));
-        let reason = if doc.is_read_only() { Some(tf("export.readonly", &[("n", doc.error_count().to_string())])) } else if self.spec.path.as_os_str().is_empty() { Some(tp("export.no_path").to_string()) } else { None };
+        let reason = if doc.is_read_only() { Some(tf("export.readonly", &[("n", crate::i18n::fr_int(doc.error_count() as u64))])) } else if self.spec.path.as_os_str().is_empty() { Some(tp("export.no_path").to_string()) } else { None };
         ui.horizontal(|ui| {
             let mut b = ui.add_enabled(self.job.is_none() && reason.is_none(), egui::Button::new(tp("export.go")));
             if let Some(r) = &reason { b = b.on_disabled_hover_text(r.as_str()) }

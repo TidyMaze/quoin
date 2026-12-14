@@ -112,8 +112,8 @@ fn run(table: Arc<RwLock<Table>>, col: usize, spec: Option<TypeSpec>, resume: Op
 /// (i18n key, formatted value) for the inspector, in display order. Text columns have no mean, median or deviation.
 pub fn summary_lines(s: &ColumnStats, phase: Phase) -> Vec<(&'static str, String)> {
     let approx = if s.approx || phase == Phase::Stale { "≈ " } else { "" };
-    let mut v = vec![("stats.values", format!("{approx}{}", s.count.saturating_sub(s.empty))), ("stats.empty", format!("{}", s.empty)),
-        ("stats.distinct", format!("{}{}", if s.distinct_exact && !s.approx { "" } else { "≈ " }, s.distinct)), ("stats.errors", format!("{}", s.type_errors))];
+    let mut v = vec![("stats.values", format!("{approx}{}", crate::i18n::fr_int(s.count.saturating_sub(s.empty) as u64))), ("stats.empty", crate::i18n::fr_int(s.empty as u64)),
+        ("stats.distinct", format!("{}{}", if s.distinct_exact && !s.approx { "" } else { "≈ " }, crate::i18n::fr_int(s.distinct as u64))), ("stats.errors", crate::i18n::fr_int(s.type_errors as u64))];
     if let Some(m) = &s.min { v.push(("stats.min", m.clone())) }
     if let Some(m) = &s.max { v.push(("stats.max", m.clone())) }
     if matches!(s.ty, ColType::Int | ColType::Float) {
@@ -239,9 +239,7 @@ impl PartialTracker {
 }
 /// "Partiel : calculé sur 313 969 lignes, indexation en cours : 4 %"
 pub fn partial_label(rows: usize, index_pct: f32) -> String {
-    let s = rows.to_string();
-    let mut spaced = String::new();
-    for (i, c) in s.chars().enumerate() { if i > 0 && (s.len() - i) % 3 == 0 { spaced.push(' ') } spaced.push(c) }
+    let spaced = crate::i18n::fr_int(rows as u64);
     format!("Partiel : calculé sur {spaced} lignes, indexation en cours : {:.0} %", (index_pct * 100.0).floor())
 }
 fn progress_bar(ui: &mut egui::Ui, p: &Palette, pct: f32) {
@@ -325,12 +323,12 @@ impl Panel for StatsPanel {
 
 fn draw_histogram(ui: &mut egui::Ui, p: &Palette, h: &Histogram, name: &str, as_table: bool, partial: bool) {
     ui.label(RichText::new(h.accessible_name(name)).small().color(p.dim));
-    if h.sampled { ui.label(RichText::new(tf(if partial { "stats.sampled_partial" } else { "stats.sampled" }, &[("n", h.n.to_string())])).small().color(p.warn)); }
+    if h.sampled { ui.label(RichText::new(tf(if partial { "stats.sampled_partial" } else { "stats.sampled" }, &[("n", crate::i18n::fr_int(h.n as u64))])).small().color(p.warn)); }
     if as_table {
         egui::ScrollArea::vertical().max_height(180.0).id_salt("hist_table").show(ui, |ui| { egui::Grid::new("hist_grid").striped(true).show(ui, |ui| { for (r, c) in h.table() { ui.label(RichText::new(r).monospace()); ui.label(c.to_string()); ui.end_row(); } }); });
         return;
     }
-    ui.label(RichText::new(tf("stats.hist_max", &[("n", h.counts.iter().copied().max().unwrap_or(0).to_string())])).small().color(p.dim));
+    ui.label(RichText::new(tf("stats.hist_max", &[("n", crate::i18n::fr_int(h.counts.iter().copied().max().unwrap_or(0) as u64))])).small().color(p.dim));
     let w = (h.hi - h.lo) / h.counts.len() as f64;
     let w = if w > 0.0 { w } else { 1.0 };
     let bars: Vec<egui_plot::Bar> = h.counts.iter().enumerate().map(|(i, &c)| egui_plot::Bar::new(h.lo + w * (i as f64 + 0.5), c as f64).width(w * 0.92).fill(p.accent).name({ let (r, n) = &h.table()[i]; format!("{r} : {n}") })).collect();

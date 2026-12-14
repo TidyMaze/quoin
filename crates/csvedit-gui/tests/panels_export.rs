@@ -134,7 +134,7 @@ fn xlsx_sheet_name_validation() {
 fn xlsx_over_the_row_limit_offers_a_limit_never_truncates() {
     assert!(xlsx_rows_ok(1_048_575));
     let m = xlsx_rows_message(2_000_000).unwrap();
-    assert!(m.contains("1 048 575") && m.contains("2000000") || m.contains("2 000 000"), "{m}");
+    assert!(m.contains("1\u{202f}048\u{202f}575") && m.contains("2\u{202f}000\u{202f}000"), "{m}");
     assert_eq!(xlsx_rows_message(10), None);
 }
 
