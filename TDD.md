@@ -138,3 +138,5 @@
 00:09 gui popup width (grid::popup_width) + shared panels::column_is_numeric for group-by preview: both tests compile-red then green; shots 02,05,07 seen
 00:16 gui T11: bundled release build checked (no test code; evidence: otool -L + SELECT version()); K13 acceptance row added
 00:18 T26 docs only, no tests; README claims checked against csvedit --help, export.rs formats, diff.rs 2M cap, perf-results.md
+00:21 T-status-fr: status_bar_messages_are_french compile-red (GuiError::fr missing); the English-literal scan part was not seen red separately (old literals matched by construction); then green, full gui suite no failure
+00:24 settings capture leak: a_key_pressed_to_bind_an_action_does_not_reach_the_grid seen red (compile-red state_mut, then behaviour red), green after retain; full gui suite no failure

@@ -45,6 +45,25 @@ impl std::fmt::Display for GuiError {
         }
     }
 }
+impl GuiError {
+    /// The French text for the status bar (`Display` stays English for the control/MCP side).
+    pub fn fr(&self) -> String {
+        match self {
+            GuiError::NeedPath => "pas de nom de fichier : utilisez Enregistrer sous".into(),
+            GuiError::Edit(EditError::ReadOnly(0)) => "lecture seule : l'index est encore en construction".into(),
+            GuiError::Edit(EditError::ReadOnly(n)) => format!("lecture seule : {n} erreur(s) à réparer d'abord"),
+            GuiError::Edit(EditError::KeyConflict { row, other }) => format!("clé unique : la ligne {row} dupliquerait la clé de la ligne {other}"),
+            GuiError::Edit(EditError::KeyColumn(_)) => "cette colonne fait partie de la clé unique : retirez d'abord la clé".into(),
+            GuiError::Edit(EditError::DiskChanged) => "le fichier a changé sur le disque : fermez-le et rouvrez-le".into(),
+            GuiError::Edit(e) => format!("modification refusée : {e:?}"),
+            GuiError::Save(e) => format!("enregistrement refusé : {e:?}"),
+            GuiError::Regex(e) => format!("expression régulière invalide : {e}"),
+            GuiError::Filtered => "indisponible tant qu'un filtre est actif".into(),
+            GuiError::Busy => "une tâche de fond est en cours".into(),
+            other => other.to_string(),
+        }
+    }
+}
 impl From<EditError> for GuiError { fn from(e: EditError) -> Self { GuiError::Edit(e) } }
 impl From<csvedit_core::SortError> for GuiError { fn from(e: csvedit_core::SortError) -> Self { GuiError::Sort(e.to_string()) } }
 impl From<SaveError> for GuiError { fn from(e: SaveError) -> Self { GuiError::Save(e) } }

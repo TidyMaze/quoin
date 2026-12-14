@@ -204,9 +204,9 @@ impl App {
                 DiskState::Changed => {
                     if self.ws.docs[i].is_dirty() { self.dialog = Some(Dialog::Conflict(i)); return }
                     let _ = self.ws.docs[i].reload();
-                    self.ws.docs[i].set_status("changed on disk: reloaded");
+                    self.ws.docs[i].set_status("modifié sur le disque : rechargé");
                 }
-                DiskState::Missing => { if self.ws.docs[i].status() != "file is missing on disk" { self.ws.docs[i].set_status("file is missing on disk") } }
+                DiskState::Missing => { if self.ws.docs[i].status() != "le fichier n'existe plus sur le disque" { self.ws.docs[i].set_status("le fichier n'existe plus sur le disque") } }
                 DiskState::Same => {}
             }
         }
@@ -249,9 +249,9 @@ impl App {
                 _ if busy => {}
                 egui::Event::Copy => self.act(ctx, Action::Copy),
                 egui::Event::Cut => self.act(ctx, Action::Cut),
-                egui::Event::Paste(s) => { if let Some(d) = self.ws.cur() { if let Err(e) = d.paste(&s) { d.set_status(e.to_string()) } d.reveal = true } }
+                egui::Event::Paste(s) => { if let Some(d) = self.ws.cur() { if let Err(e) = d.paste(&s) { d.set_status(e.fr()) } d.reveal = true } }
                 egui::Event::Text(s) if !skip_text && !s.chars().all(|c| c.is_control()) => {
-                    if let Some(d) = self.ws.cur() { if !d.is_editing() { if let Err(e) = d.begin_edit(Some(s)) { d.set_status(e.to_string()) } } }
+                    if let Some(d) = self.ws.cur() { if !d.is_editing() { if let Err(e) = d.begin_edit(Some(s)) { d.set_status(e.fr()) } } }
                 }
                 egui::Event::Text(_) => skip_text = false,
                 _ => {}
@@ -275,12 +275,12 @@ impl App {
         let Some(d) = self.ws.cur() else { return };
         let mut dlg = rfd::FileDialog::new();
         if let Some(n) = d.path().and_then(|p| p.file_name()) { dlg = dlg.set_file_name(n.to_string_lossy().to_string()) }
-        if let Some(p) = dlg.save_file() { if let Err(e) = d.start_save(Some(p)) { d.set_status(e.to_string()) } }
+        if let Some(p) = dlg.save_file() { if let Err(e) = d.start_save(Some(p)) { d.set_status(e.fr()) } }
     }
     fn save_active(&mut self) {
         let Some(d) = self.ws.cur() else { return };
         if d.error_count() > 0 { let n = d.error_count(); self.dialog = Some(Dialog::SaveRefused(n)); return }
-        match d.start_save(None) { Ok(()) => {}, Err(GuiError::NeedPath) => self.save_as_dialog(), Err(e) => d.set_status(e.to_string()) }
+        match d.start_save(None) { Ok(()) => {}, Err(GuiError::NeedPath) => self.save_as_dialog(), Err(e) => d.set_status(e.fr()) }
     }
 
     fn apply_theme(&mut self, ctx: &egui::Context, th: Theme) {
@@ -347,8 +347,8 @@ impl App {
                 Copy => { let s = d.copy_selection(); ctx.copy_text(s) }
                 Cut => { let s = d.copy_selection(); ctx.copy_text(s); d.clear_selection()? }
                 Paste => { /* handled through Event::Paste */ }
-                Undo => { if !d.undo() { d.set_status("nothing to undo") } }
-                Redo => { if !d.redo() { d.set_status("nothing to redo") } }
+                Undo => { if !d.undo() { d.set_status("rien à annuler") } }
+                Redo => { if !d.redo() { d.set_status("rien à rétablir") } }
                 FindNext => { if let Some((p, f)) = d.last_search() { d.start_find(&p, f)? } }
                 FindPrev => { if let Some((p, f)) = d.last_search() { d.start_find(&p, !f)? } }
                 ClearFilter => d.clear_filter(),
@@ -362,7 +362,7 @@ impl App {
             }
             Ok(())
         })();
-        if let Err(e) = r { d.set_status(e.to_string()) }
+        if let Err(e) = r { d.set_status(e.fr()) }
         d.reveal = true;
     }
 
@@ -407,7 +407,7 @@ impl App {
                 if ui.selectable_label(h, t("m.header")).clicked() { r = d.set_header(!h); ui.close() }
                 let aq = d.table().dialect().always_quote;
                 if ui.selectable_label(aq, t("m.alwaysquote")).clicked() { r = d.set_always_quote(!aq); ui.close() }
-                if let Err(e) = r { d.set_status(e.to_string()) }
+                if let Err(e) = r { d.set_status(e.fr()) }
             });
             ui.menu_button(t("menu.view"), |ui| {
                 if ui.button(t("m.theme")).clicked() { act = Some(Action::ToggleTheme); ui.close() }
@@ -471,7 +471,7 @@ impl App {
                     Bar::Find => d.start_find(&self.bar_text, true),
                     Bar::Filter => { let col = if self.bar_col_scope { Some(d.cursor().1) } else { Option::None }; d.start_filter(&self.bar_text, col) }
                 };
-                if let Err(e) = res { d.set_status(e.to_string()) }
+                if let Err(e) = res { d.set_status(e.fr()) }
             }
             if next { let _ = d.start_find(&self.bar_text, false); }
         }
@@ -769,7 +769,7 @@ impl App {
                     ui.horizontal(|ui| { if ui.button(t("d.save")).clicked() { res = Some(0) } if ui.button(t("d.discard")).clicked() { res = Some(1) } if ui.button(t("d.cancel")).clicked() { res = Some(2) } });
                 });
                 match res {
-                    Some(0) => { if let Some(d) = self.ws.docs.get_mut(i) { match d.save() { Ok(()) => self.ws.close_forced(i), Err(GuiError::NeedPath) => { self.ws.active = i; self.save_as_dialog(); if !self.ws.docs.get(i).is_some_and(|d| d.is_dirty()) { self.ws.close_forced(i) } } Err(e) => d.set_status(e.to_string()) } } }
+                    Some(0) => { if let Some(d) = self.ws.docs.get_mut(i) { match d.save() { Ok(()) => self.ws.close_forced(i), Err(GuiError::NeedPath) => { self.ws.active = i; self.save_as_dialog(); if !self.ws.docs.get(i).is_some_and(|d| d.is_dirty()) { self.ws.close_forced(i) } } Err(e) => d.set_status(e.fr()) } } }
                     Some(1) => self.ws.close_forced(i),
                     Some(_) => {}
                     None => keep = Some(Dialog::ConfirmClose(i)),
@@ -783,7 +783,7 @@ impl App {
                     ui.horizontal(|ui| { if ui.button(t("d.saveall")).clicked() { res = Some(0) } if ui.button(t("d.quitnosave")).clicked() { res = Some(1) } if ui.button(t("d.cancel")).clicked() { res = Some(2) } });
                 });
                 match res {
-                    Some(0) => { let mut ok = true; for d in self.ws.docs.iter_mut().filter(|d| d.is_dirty()) { if let Err(e) = d.save() { d.set_status(e.to_string()); ok = false } } if ok { self.quit_ok = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) } }
+                    Some(0) => { let mut ok = true; for d in self.ws.docs.iter_mut().filter(|d| d.is_dirty()) { if let Err(e) = d.save() { d.set_status(e.fr()); ok = false } } if ok { self.quit_ok = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) } }
                     Some(1) => { self.quit_ok = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) }
                     Some(_) => {}
                     None => keep = Some(Dialog::ConfirmQuit),
@@ -797,8 +797,8 @@ impl App {
                     ui.horizontal(|ui| { if ui.button(t("d.reload")).clicked() { res = Some(0) } if ui.button(t("d.keep")).clicked() { res = Some(1) } });
                 });
                 match res {
-                    Some(0) => { if let Some(d) = self.ws.docs.get_mut(i) { if let Err(e) = d.reload() { d.set_status(e.to_string()) } } }
-                    Some(_) => { if let Some(d) = self.ws.docs.get_mut(i) { d.acknowledge_disk(); d.set_status("kept my version; saving will overwrite the disk copy") } }
+                    Some(0) => { if let Some(d) = self.ws.docs.get_mut(i) { if let Err(e) = d.reload() { d.set_status(e.fr()) } } }
+                    Some(_) => { if let Some(d) = self.ws.docs.get_mut(i) { d.acknowledge_disk(); d.set_status("version conservée : l'enregistrement écrasera la copie du disque") } }
                     None => keep = Some(Dialog::Conflict(i)),
                 }
             }
@@ -948,7 +948,7 @@ impl eframe::App for App {
         for id in self.registry.ids() { if self.registry.is_open(id) && !dock.contains(&DockTab::Panel(id)) { self.registry.close(id); } }
         self.dock = dock;
         let active = self.ws.active;
-        if let Some((j, desc)) = out.header_menu_sort { if let Some(d) = self.ws.cur() { if let Err(e) = d.start_sort(j, SortKind::Text, desc) { d.set_status(e.to_string()) } } }
+        if let Some((j, desc)) = out.header_menu_sort { if let Some(d) = self.ws.cur() { if let Err(e) = d.start_sort(j, SortKind::Text, desc) { d.set_status(e.fr()) } } }
         if let Some(a) = out.cell_menu { self.act(ctx, a) }
         self.handle_input(ctx, kb_busy);
         self.ui_dialog(ctx);

@@ -165,6 +165,7 @@ pub struct SettingsPanel { st: SettingsState, applied: Config, filter: String, t
 impl SettingsPanel {
     pub fn new(cfg: Config) -> SettingsPanel { SettingsPanel { st: SettingsState::new(cfg.clone()), applied: cfg, filter: String::new(), toml_mode: false, toml: String::new(), msg: None } }
     pub fn state(&self) -> &SettingsState { &self.st }
+    pub fn state_mut(&mut self) -> &mut SettingsState { &mut self.st }
     /// The config the owner applied and the app has not yet taken.
     pub fn dirty(&self) -> bool { self.st.config().to_toml() != self.applied.to_toml() }
 }
@@ -187,6 +188,8 @@ impl Panel for SettingsPanel {
                     break;
                 }
             }
+            // the capture owns the keyboard: nothing it saw goes on to the grid or the shortcuts of the app
+            ui.ctx().input_mut(|i| i.events.retain(|e| !matches!(e, egui::Event::Key { .. })));
             ui.ctx().request_repaint();
         }
         let mut cfg = self.st.config().clone();

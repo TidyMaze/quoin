@@ -38,3 +38,23 @@ fn stats_panel_with_a_histogram() { shot("panel_stats", egui::vec2(380.0, 620.0)
 fn export_panel_defaults() { shot("panel_export", egui::vec2(560.0, 520.0), Box::new(ExportPanel::new()), doc("export"), 5) }
 #[test]
 fn settings_panel_defaults() { shot("panel_settings", egui::vec2(560.0, 620.0), Box::new(SettingsPanel::new(Config::default())), doc("settings"), 3) }
+
+#[test]
+fn a_key_pressed_to_bind_an_action_does_not_reach_the_grid() {
+    // found in the real app: capturing "down" for an action also moved the grid cursor (the event stayed in the frame's input)
+    use std::{cell::Cell, rc::Rc};
+    let pal = Palette::of(Theme::Dark);
+    let mut panel = SettingsPanel::new(Config::default());
+    panel.state_mut().begin_capture(csvedit_gui::keymap::Action::Find);
+    let leaked = Rc::new(Cell::new(false));
+    let l = leaked.clone();
+    let mut d = doc("capture");
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(560.0, 620.0)).build_ui(move |ui| {
+        panel.ui(ui, &pal, Some(&mut d));
+        if ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { pressed: true, .. }))) { l.set(true) }
+    });
+    h.run_steps(2);
+    h.key_press(egui::Key::ArrowDown);
+    h.run_steps(2);
+    assert!(!leaked.get(), "the captured key was left in the input for the grid");
+}

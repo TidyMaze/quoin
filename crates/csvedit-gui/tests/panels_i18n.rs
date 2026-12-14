@@ -66,3 +66,18 @@ fn no_panel_passes_a_raw_count_to_a_french_text() {
     }
     assert!(bad.is_empty(), "raw counts in French texts: {bad:?}");
 }
+
+#[test]
+fn status_bar_messages_are_french() {
+    // no English literal goes to the status bar from the app shell
+    let src = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs")).unwrap();
+    let re = regex::Regex::new(r#"set_status\("([^"]*)"\)"#).unwrap();
+    let en = regex::Regex::new(r"\b(the|is|to|on|my|will|nothing|changed|missing|kept|saving|overwrite|undo|redo)\b").unwrap();
+    let english: Vec<_> = re.captures_iter(&src).map(|c| c[1].to_string()).filter(|s| en.is_match(s)).collect();
+    assert!(english.is_empty(), "English status literals: {english:?}");
+    // and every error shown in the status bar has a French text
+    use csvedit_gui::model::GuiError;
+    for e in [GuiError::NeedPath, GuiError::Filtered, GuiError::Busy, GuiError::Regex("x".into()), GuiError::Edit(csvedit_core::EditError::ReadOnly(0)), GuiError::Edit(csvedit_core::EditError::ReadOnly(3)), GuiError::Edit(csvedit_core::EditError::DiskChanged)] {
+        assert_ne!(e.fr(), e.to_string(), "{e:?} has no French text");
+    }
+}

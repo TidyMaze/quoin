@@ -400,7 +400,7 @@ fn edit_overlay(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, pos: Pos2, w: f32
     if esc { doc.cancel_edit(); out.edit_ended = true }
     else if enter || tab {
         doc.set_edit_text(text);
-        if let Err(e) = doc.commit_edit() { doc.set_status(e.to_string()) }
+        if let Err(e) = doc.commit_edit() { doc.set_status(e.fr()) }
         out.edit_ended = true;
         if header { return }
         if tab { doc.move_cursor(0, 1, false) } else { doc.move_cursor(1, 0, false) }
