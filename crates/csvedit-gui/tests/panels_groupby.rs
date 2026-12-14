@@ -274,3 +274,19 @@ fn a_spill_limit_error_names_the_temporary_disk_space() {
     let m = friendly_error("Out of Memory Error: failed to offload data block of size 256.0 KiB (3.8 GiB/3.8 GiB used).\nThis limit was set by the 'max_temp_directory_size' setting.");
     assert!(m.contains("disque") && !m.contains("max_temp_directory_size"), "{m}");
 }
+
+#[cfg(feature = "sql")]
+#[test]
+fn a_median_on_a_big_file_takes_the_spilling_plan_and_only_then() {
+    use csvedit_gui::panels::groupby::*;
+    use csvedit_query::Agg;
+    let m = |kind, col: Option<&str>| Measure { kind, col: col.map(String::from) };
+    let spec = |measures: Vec<Measure>, sort, limit| GroupBySpec { table: "t".into(), keys: vec!["k".into()], measures, sort, limit };
+    // with a median: the row count and the median map, in order
+    let a = spilling_aggs(&spec(vec![m(AggKind::CountRows, None), m(AggKind::Median, Some("amount")), m(AggKind::Sum, Some("amount"))], None, 0)).unwrap();
+    assert_eq!(a, vec![(Agg::Count, "*".to_string()), (Agg::Median, "amount".to_string()), (Agg::Sum, "amount".to_string())]);
+    // no median: the plain SQL is fine; a sort or a limit of the panel's own is not covered by the plan
+    assert!(spilling_aggs(&spec(vec![m(AggKind::Sum, Some("amount"))], None, 0)).is_none());
+    assert!(spilling_aggs(&spec(vec![m(AggKind::Median, Some("amount"))], Some((1, true)), 0)).is_none());
+    assert!(spilling_aggs(&spec(vec![m(AggKind::Median, Some("amount"))], None, 10)).is_none());
+}

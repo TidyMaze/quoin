@@ -873,6 +873,8 @@ impl CoreController {
         }
     }
 
+    /// Record an event for a change the host made on the agent's behalf (a column type undone by the app's own history).
+    pub fn note_event(&mut self, e: Event) { self.events.push(e) }
     fn history(&mut self, id: &str, redo: bool) -> R<Reply> {
         let t = self.tab_mut(id)?;
         let changed = if redo { t.tbm().redo() } else { t.tbm().undo() };

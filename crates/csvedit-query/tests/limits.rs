@@ -111,8 +111,11 @@ fn the_memory_limit_comes_from_what_is_left_of_the_one_gigabyte_process_budget()
     for rss in (0..1500).step_by(50) { let l = budget_limit_mb(600, 600, rss); assert!(l <= last); last = l }
 }
 
+static MEM: std::sync::Mutex<()> = std::sync::Mutex::new(()); // the memory tests share one process: one at a time
+
 #[test]
 fn the_resident_size_of_the_process_is_read() {
+    let _g = MEM.lock().unwrap_or_else(|e| e.into_inner());
     let a = csvedit_query::current_rss_mb();
     assert!(a > 0 && a < 4096, "rss {a} MB");
     let mut big = vec![0u8; 200 << 20];
@@ -121,4 +124,37 @@ fn the_resident_size_of_the_process_is_read() {
     let b = csvedit_query::current_rss_mb();
     assert!(b >= a + 150, "rss did not grow with 200 MB touched: {a} -> {b}");
     drop(big);
+}
+
+#[test]
+fn a_query_runs_under_the_limit_the_budget_leaves_after_the_process_has_grown() {
+    let _g = MEM.lock().unwrap_or_else(|e| e.into_inner());
+    let mut big = vec![0u8; 500 << 20]; // the app's own memory, resident before DuckDB opens
+    std::hint::black_box(big.as_mut_ptr()); // the pointer escapes: the writes below cannot be moved after the syscall
+    for i in (0..big.len()).step_by(4096) { big[i] = 1 } // touch every page
+    assert!(csvedit_query::current_rss_mb() >= 500);
+    let db = Db::new().unwrap();
+    let rss = db.process_base_mb();
+    db.query("SELECT 1").unwrap();
+    let s = db.setting("memory_limit").unwrap(); // e.g. "186.2 MiB"
+    let mib: f64 = s.split_whitespace().next().unwrap().parse().unwrap();
+    let want = (1024usize.saturating_sub(rss).saturating_sub(csvedit_query::DUCKDB_OVERHEAD_MB)).max(csvedit_query::MIN_MEMORY_MB) as f64;
+    assert!((mib - want).abs() < 40.0, "memory_limit {s} with rss {rss} MB, expected about {want} MB");
+    assert!(mib < 400.0, "the limit did not shrink with the process: {s}");
+    drop(std::hint::black_box(big));
+}
+
+#[test]
+fn what_the_allocator_keeps_after_a_database_closes_does_not_count_against_the_next_one() {
+    let _g = MEM.lock().unwrap_or_else(|e| e.into_inner());
+    let first = Db::new().unwrap();
+    let base = first.process_base_mb();
+    let r = first.query("SELECT i, repeat('x', 100) || i AS s FROM range(3000000) r(i)").unwrap();
+    assert!(r.total_rows() > 0 && csvedit_query::current_rss_mb() > base + 150, "the result should be resident");
+    drop(r); drop(first);
+    // the process stays resident (the allocator keeps it) ...
+    assert!(csvedit_query::current_rss_mb() > base + 150, "expected the allocator to keep its pages; if it gives them back this test is moot");
+    // ... but the next instance counts only the app's own memory
+    let second = Db::new().unwrap();
+    assert!(second.process_base_mb() < base + 60, "second base {} MB vs first {} MB: retained memory was counted as the app's", second.process_base_mb(), base);
 }

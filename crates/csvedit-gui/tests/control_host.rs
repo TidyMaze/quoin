@@ -267,3 +267,31 @@ fn an_agent_undo_and_redo_also_walk_the_type_changes() {
     assert!(matches!(r, Err(ControlError::WriteDisabled { .. })), "{r:?}");
     assert!(docs[0].types.get("n").is_some());
 }
+
+#[test]
+fn an_agent_undo_of_a_type_fires_the_event_and_the_flags_count_a_pending_type_step() {
+    use csvedit_control::protocol::Event;
+    let dir = short_dir();
+    let mut host = ControlHost::start_in(dir.path()).unwrap();
+    let mut docs = vec![doc()];
+    docs[0].agent_write = true;
+    // a type change first, then a cell edit: the type step is older than the edit
+    docs[0].apply_type("n", Some(csvedit_core::TypeSpec::auto(csvedit_core::ColType::Text)), false).unwrap();
+    docs[0].set_cell(0, 1, "Z");
+    // undo of the EDIT (table step): the type step is still pending, so can_undo must stay true
+    let r = with_agent(&mut host, &mut docs, |mut c| { let t = tab_of(&mut c); c.execute(Command::Undo { tab: t }) });
+    let Ok(Reply::History { changed, can_undo, can_redo, .. }) = r else { panic!("{r:?}") };
+    assert!(changed && can_redo);
+    assert!(can_undo, "a pending type step counts for can_undo");
+    // undo of the TYPE step, then the events must list both undos
+    let r = with_agent(&mut host, &mut docs, |mut c| {
+        let t = tab_of(&mut c);
+        let r = c.execute(Command::Undo { tab: t });
+        let ev = c.execute(Command::PollEvents);
+        (r, ev)
+    });
+    assert!(matches!(r.0, Ok(Reply::History { changed: true, can_undo: false, .. })), "{:?}", r.0);
+    let Ok(Reply::Events { events }) = r.1 else { panic!("{:?}", r.1) };
+    let undos = events.iter().filter(|e| matches!(e, Event::AgentUndo { .. })).count();
+    assert_eq!(undos, 2, "one AgentUndo per undo, the type step included: {events:?}");
+}

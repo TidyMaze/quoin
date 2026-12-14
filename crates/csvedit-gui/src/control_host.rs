@@ -157,6 +157,7 @@ impl ControlHost {
                     }
                 }
             }
+            let mut history_tab: Option<String> = None;
             match cmd {
                 Command::GetSettings => { self.settings = Some((SettingsReq::Get, reply)); continue }
                 Command::SetSettings { theme, keys, .. } => { self.settings = Some((SettingsReq::Set { theme, keys }, reply)); continue }
@@ -169,6 +170,7 @@ impl ControlHost {
                     // the app's history also holds the column types, which the protocol core cannot see: take a type step here
                     let redo = matches!(cmd, Command::Redo { .. });
                     if let Some(r) = self.type_history(docs, tab, redo) { let _ = reply.send(r); continue }
+                    history_tab = Some(tab.clone());
                 }
                 _ => {}
             }
@@ -190,7 +192,9 @@ impl ControlHost {
                 break;
             }
             let write = cmd.is_write();
-            let res = self.core.lock().unwrap().execute(cmd);
+            let mut res = self.core.lock().unwrap().execute(cmd);
+            // a table step: the protocol core counts the table only, the app also counts the type steps still to walk
+            if let (Some(t), Ok(Reply::History { can_undo, can_redo, .. })) = (&history_tab, &mut res) { if let Ok(d) = self.doc_of(docs, t) { *can_undo = d.can_undo(); *can_redo = d.can_redo() } }
             let _ = reply.send(res);
             if write {
                 // a write command may have changed any attached table: refresh the docs whose table content moved
@@ -210,6 +214,8 @@ impl ControlHost {
         let d = self.doc_of(docs, tab).ok()?;
         if !d.agent_write || !d.type_step_next(redo) { return None }
         let changed = if redo { d.redo() } else { d.undo() };
+        if changed { self.core.lock().unwrap().note_event(if redo { csvedit_control::protocol::Event::AgentRedo { tab: tab.into() } } else { csvedit_control::protocol::Event::AgentUndo { tab: tab.into() } }) }
+        let d = self.doc_of(docs, tab).ok()?;
         let r = Reply::History { tab: tab.into(), changed, can_undo: d.can_undo(), can_redo: d.can_redo(), dirty: d.is_dirty(), errors: d.error_count() };
         if let Some(a) = self.attached.iter_mut().find(|a| a.tab == tab) { a.seen_version = d.version }
         Some(Ok(r))

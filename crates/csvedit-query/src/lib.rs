@@ -157,7 +157,16 @@ struct Inner {
     long_range: AtomicUsize,
     big_bytes: AtomicU64,
     next: AtomicUsize,
+    /// Resident memory of the process that is not DuckDB's at the moment this instance was opened (see `RETAINED_MB`).
+    base_mb: usize,
+    /// Declared last: dropped after the connection, it records how far the process grew because of this instance.
+    _retained: Retained,
 }
+/// What DuckDB's allocator keeps after its instances are closed: resident, but reused by the next instance (measured: RSS stays at the
+/// high-water mark, a second identical query does not grow it). It must not count against the next operation's budget.
+static RETAINED_MB: AtomicUsize = AtomicUsize::new(0);
+struct Retained(usize);
+impl Drop for Retained { fn drop(&mut self) { RETAINED_MB.fetch_max(current_rss_mb().saturating_sub(self.0), Ordering::Relaxed); } }
 
 /// An in-memory DuckDB with one or more registered tables. Cheap to clone (shared).
 #[derive(Clone)]
@@ -190,7 +199,10 @@ impl Db {
         conn.execute_batch(&format!(
             "SET memory_limit = '{mem}MB'; SET threads = {}; SET temp_directory = {}; SET max_temp_directory_size = '{max_temp}MB'; SET preserve_insertion_order = true; SET disabled_optimizers = 'common_subexpressions';",
             limits.threads.max(1), lit(&limits.temp_dir.to_string_lossy())))?;
-        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(BIG_TABLE_BYTES), long_range: AtomicUsize::new(LONG_RANGE) })))
+        let rss = current_rss_mb();
+        let base_mb = rss.saturating_sub(RETAINED_MB.load(Ordering::Relaxed).min(rss));
+        if std::env::var_os("QUOIN_SQL_TRACE").is_some() { eprintln!("[sql budget] open: rss {rss} MB, retained {} MB, base {base_mb} MB", RETAINED_MB.load(Ordering::Relaxed)) }
+        Ok(Db(Arc::new(Inner { limits, conn: Mutex::new(conn), tables: Default::default(), next: AtomicUsize::new(0), views: Default::default(), sizes: Default::default(), big_bytes: AtomicU64::new(BIG_TABLE_BYTES), long_range: AtomicUsize::new(LONG_RANGE), base_mb, _retained: Retained(base_mb) })))
     }
     /// Test hook: deleted ranges of at least `n` rows use the inline predicate (default 1 Mi rows).
     #[doc(hidden)]
@@ -319,20 +331,22 @@ impl Db {
         let _ = conn.execute_batch(&format!("SET memory_limit = '{normal}MB'; SET preserve_insertion_order = true"));
         r
     }
+    /// Resident memory that is the app's, not DuckDB's, when this instance opened: what the budget counts.
+    pub fn process_base_mb(&self) -> usize { self.0.base_mb }
     /// `budget_limit_mb` with this instance's configured limit and the resident memory now; traced with QUOIN_SQL_TRACE.
     fn budget_mb(&self, want_mb: usize) -> usize {
         let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
-        let rss = current_rss_mb();
+        let rss = self.0.base_mb;
         // QUOIN_SQL_BUDGET=off: the old fixed limits (for before/after measurements only)
         let lim = if std::env::var_os("QUOIN_SQL_BUDGET").is_some_and(|v| v == "off") { want_mb.min(normal) } else { budget_limit_mb(want_mb, normal, rss) };
-        if std::env::var_os("QUOIN_SQL_TRACE").is_some() { eprintln!("[sql budget] rss {rss} MB, wanted {want_mb}, configured {normal} -> memory_limit {lim} MB") }
+        if std::env::var_os("QUOIN_SQL_TRACE").is_some() { eprintln!("[sql budget] base {rss} MB (rss now {} MB), wanted {want_mb}, configured {normal} -> memory_limit {lim} MB", current_rss_mb()) }
         lim
     }
     /// The limit of an ordinary query: the configured one, lowered to what the process budget still allows.
     fn set_normal_limit(&self, conn: &Connection) {
         let normal = self.0.limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
         let lim = self.budget_mb(normal);
-        let _ = conn.execute_batch(&format!("SET memory_limit = '{lim}MB'"));
+        if let Err(e) = conn.execute_batch(&format!("SET memory_limit = '{lim}MB'")) { eprintln!("[sql budget] SET memory_limit {lim} MB refused: {e}") }
     }
     pub(crate) fn next_id(&self) -> usize { self.0.next.fetch_add(1, Ordering::Relaxed) }
     pub fn load_path(&self, name: &str) -> Option<LoadPath> { self.0.tables.lock().unwrap().get(name).map(|x| x.1) }

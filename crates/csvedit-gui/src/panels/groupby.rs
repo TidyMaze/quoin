@@ -347,21 +347,68 @@ pub fn friendly_error(e: &str) -> String {
 /// Run the statement (feature `sql`): the table is registered under its name in a private DuckDB and the first 100 rows come back.
 #[cfg(feature = "sql")]
 pub fn run_preview(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, name: String, sql: String) -> Result<PreviewRows, String> {
+    run_preview_spec(table, path, name, sql, None)
+}
+/// The aggregates of a spec for the spilling plan of the query crate (`Db::group_by`): only when the spec has a median (DuckDB's own
+/// `median` keeps every value in memory and cannot spill) and no sort or limit of its own (the plan orders by the keys).
+#[cfg(feature = "sql")]
+pub fn spilling_aggs(spec: &GroupBySpec) -> Option<Vec<(csvedit_query::Agg, String)>> {
+    use csvedit_query::Agg;
+    if spec.sort.is_some() || spec.limit > 0 || !spec.measures.iter().any(|m| m.kind == AggKind::Median) { return None }
+    spec.measures.iter().map(|m| {
+        let c = m.col.clone();
+        Some(match (m.kind, c) {
+            (AggKind::CountRows, _) | (AggKind::Count, None) => (Agg::Count, "*".to_string()),
+            (AggKind::Count, Some(c)) => (Agg::Count, c),
+            (AggKind::CountDistinct, Some(c)) => (Agg::CountDistinct, c),
+            (AggKind::Sum, Some(c)) => (Agg::Sum, c), (AggKind::Avg, Some(c)) => (Agg::Avg, c), (AggKind::Median, Some(c)) => (Agg::Median, c),
+            (AggKind::Stddev, Some(c)) => (Agg::Stddev, c), (AggKind::Min, Some(c)) => (Agg::Min, c), (AggKind::Max, Some(c)) => (Agg::Max, c),
+            (AggKind::First, Some(c)) => (Agg::First, c), (AggKind::Last, Some(c)) => (Agg::Last, c),
+            _ => return None,
+        })
+    }).collect()
+}
+/// Like `run_preview`; with the spec, a median on a big file runs the spilling plan instead of the SQL shown (same numbers, bounded memory).
+#[cfg(feature = "sql")]
+pub fn run_preview_spec(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, name: String, sql: String, spec: Option<GroupBySpec>) -> Result<PreviewRows, String> {
     let t0 = std::time::Instant::now();
     let g = table.read().map_err(|_| "lock".to_string())?;
     let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
     db.register(&name, &g, path.as_deref()).map_err(|e| e.to_string())?;
-    let r = db.query_limit(&sql, 100).map_err(|e| e.to_string())?;
+    let big = spec.as_ref().and_then(spilling_aggs).filter(|_| db.is_big(&name));
+    let r = match (&spec, big) {
+        (Some(sp), Some(aggs)) => {
+            let keys: Vec<&str> = sp.keys.iter().map(|k| k.as_str()).collect();
+            let aggs: Vec<(csvedit_query::Agg, &str)> = aggs.iter().map(|(a, c)| (*a, c.as_str())).collect();
+            db.group_by(&name, &keys, &aggs).map_err(|e| e.to_string())?
+        }
+        _ => db.query_limit(&sql, 100).map_err(|e| e.to_string())?,
+    };
     let rows = r.page(0, 100).map_err(|e| e.to_string())?;
-    Ok(PreviewRows { columns: r.columns().to_vec(), total: r.total_rows(), rows, ms: t0.elapsed().as_millis() })
+    // the spilling plan names the row count `count_star`; the panel calls it `count`
+    let columns = r.columns().iter().map(|c| if c == "count_star" { "count".to_string() } else { c.clone() }).collect();
+    Ok(PreviewRows { columns, total: r.total_rows(), rows, ms: t0.elapsed().as_millis() })
 }
 /// The whole result as a CSV file for a new tab (feature `sql`; DuckDB writes it, streamed).
 #[cfg(feature = "sql")]
 pub fn write_result(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, name: String, sql: String, out: std::path::PathBuf) -> Result<std::path::PathBuf, String> {
+    write_result_spec(table, path, name, sql, None, out)
+}
+/// Like `write_result`; a median on a big file takes the spilling plan (see `run_preview_spec`).
+#[cfg(feature = "sql")]
+pub fn write_result_spec(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, path: Option<std::path::PathBuf>, name: String, sql: String, spec: Option<GroupBySpec>, out: std::path::PathBuf) -> Result<std::path::PathBuf, String> {
     let g = table.read().map_err(|_| "lock".to_string())?;
     let db = csvedit_query::Db::new().map_err(|e| e.to_string())?;
     db.register(&name, &g, path.as_deref()).map_err(|e| e.to_string())?;
-    let r = db.query(&sql).map_err(|e| e.to_string())?;
+    let big = spec.as_ref().and_then(spilling_aggs).filter(|_| db.is_big(&name));
+    let r = match (&spec, big) {
+        (Some(sp), Some(aggs)) => {
+            let keys: Vec<&str> = sp.keys.iter().map(|k| k.as_str()).collect();
+            let aggs: Vec<(csvedit_query::Agg, &str)> = aggs.iter().map(|(a, c)| (*a, c.as_str())).collect();
+            db.group_by(&name, &keys, &aggs).map_err(|e| e.to_string())?
+        }
+        _ => db.query(&sql).map_err(|e| e.to_string())?,
+    };
     if let Some(d) = out.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())? }
     r.copy_to(&out, "FORMAT CSV, HEADER").map_err(|e| e.to_string())?;
     Ok(out)
@@ -391,9 +438,13 @@ pub fn write_pivot(table: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>
 #[cfg(not(feature = "sql"))]
 fn write_pivot(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Option<std::path::PathBuf>, _: PivotSpec, _: Vec<Measure>, _: bool, _: bool, _: bool, _: std::path::PathBuf) -> Result<std::path::PathBuf, String> { Err(tp("groupby.nosql").to_string()) }
 #[cfg(not(feature = "sql"))]
+fn write_result_spec(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Option<std::path::PathBuf>, _: String, _: String, _: Option<GroupBySpec>, _: std::path::PathBuf) -> Result<std::path::PathBuf, String> { Err("".into()) }
+#[cfg(not(feature = "sql"))]
 fn write_result(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Option<std::path::PathBuf>, _: String, _: String, _: std::path::PathBuf) -> Result<std::path::PathBuf, String> { Err(tp("groupby.nosql").to_string()) }
 #[cfg(not(feature = "sql"))]
 fn run_preview(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Option<std::path::PathBuf>, _: String, _: String) -> Result<PreviewRows, String> { Err(tp("groupby.nosql").to_string()) }
+#[cfg(not(feature = "sql"))]
+fn run_preview_spec(_: std::sync::Arc<std::sync::RwLock<csvedit_core::Table>>, _: Option<std::path::PathBuf>, _: String, _: String, _: Option<GroupBySpec>) -> Result<PreviewRows, String> { Err(tp("groupby.nosql").to_string()) }
 
 impl Panel for GroupByPanel {
     fn id(&self) -> &'static str { "groupby" }
@@ -504,8 +555,8 @@ impl Panel for GroupByPanel {
         if self.tab == Tab::Group && b.state() == BuilderState::Editing {
             if let Some(start) = b.debounce.poll(now) {
                 if let Some((_, j)) = &self.job { j.cancel() }
-                let (table, path, name, sql) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.spec().table.clone(), b.sql());
-                match b.spec().validate(b.columns()) { Ok(()) => self.job = Some((start.id, Job::spawn(move |_, _| run_preview(table, path, name, sql)))), Err(e) => self.preview = Some(Err(e)) }
+                let (table, path, name, sql, spec) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.spec().table.clone(), b.sql(), b.spec().clone());
+                match b.spec().validate(b.columns()) { Ok(()) => self.job = Some((start.id, Job::spawn(move |_, _| run_preview_spec(table, path, name, sql, Some(spec))))), Err(e) => self.preview = Some(Err(e)) }
             }
         }
         ui.separator();
@@ -514,8 +565,8 @@ impl Panel for GroupByPanel {
         if self.tab == Tab::Group && matches!(self.preview, Some(Ok(_))) && b.state() == BuilderState::Editing {
             if ui.add_enabled(self.open_job.is_none(), egui::Button::new(tp("groupby.open"))).clicked() {
                 let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join(b.result_tab_name());
-                let (table, path, name, sql) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.spec().table.clone(), b.sql());
-                self.open_job = Some(Job::spawn(move |_, _| write_result(table, path, name, sql, out)));
+                let (table, path, name, sql, spec) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.spec().table.clone(), b.sql(), b.spec().clone());
+                self.open_job = Some(Job::spawn(move |_, _| write_result_spec(table, path, name, sql, Some(spec), out)));
             }
         }
         match &self.preview {
