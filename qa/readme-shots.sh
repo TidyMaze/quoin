@@ -14,9 +14,10 @@ mkdir -p "$OUT"
 python3 "$HERE/qa/readme-demo.py" "$WORK" || exit 1
 cd "$WORK" || exit 1
 fail=0
-shot() { # name size script [extra args]
+FILE=orders.csv; LIMIT=120
+shot() { # name size script [extra args]; FILE and LIMIT (seconds) are read from the variables of the same name
   local name="$1" size="$2" script="$3"; shift 3
-  CSVEDIT_SIZE="$size" CSVEDIT_SCRIPT="focus:;wait:300;${script};shot:$OUT/$name.png;wait:30;exit:" timeout 120 "$BIN" "$@" orders.csv >/dev/null 2>&1
+  CSVEDIT_SIZE="$size" CSVEDIT_SCRIPT="focus:;wait:300;${script};shot:$OUT/$name.png;wait:30;exit:" timeout "$LIMIT" "$BIN" "$@" "$FILE" >/dev/null 2>&1
   python3 - "$OUT/$name.png" <<'PY' || fail=1
 import struct, sys
 p = sys.argv[1]
@@ -41,4 +42,7 @@ shot 05-groupby         900x760 "$GROUP"
 shot 06-replace         900x640 "panel:replace;sleep:500;wait:60;$(click 225 373);text:Ghent;wait:5;$(click 225 397);text:Gent;wait:5;$(click 100 469);sleep:2500;wait:200"
 shot 07-light-groupby   900x760 "$GROUP" --light
 shot 08-light-sql       900x760 "$SQLQ;sqledit:SELECT city, ord;wait:30;$(click 300 490);text:e;wait:5;sleep:1200;wait:6" --light
+# 09: the big file of the repo (qa/data/10gb.csv, made by qa/gen.py), once indexed. The tab shows the file name only. Skipped when the file is absent.
+BIG="$HERE/qa/data/10gb.csv"
+if [ -f "$BIG" ]; then FILE="$BIG"; LIMIT=900; shot 09-big-file 900x520 "waitjob;wait:60;down;down;right;right;right;sleep:300;wait:60"; else echo "SKIP 09-big-file: $BIG missing"; fi
 exit $fail

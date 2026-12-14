@@ -38,6 +38,16 @@ impl CompletionSource for SqlSource {
     }
 }
 
+/// A result column is shown right-aligned when every non-NULL value of the loaded page parses as a number (the text itself is never reformatted).
+pub fn column_is_numeric(rows: &[Vec<Option<String>>], j: usize) -> bool {
+    let mut seen = false;
+    for v in rows.iter().filter_map(|r| r.get(j)).flatten() {
+        if v.trim().is_empty() || v.trim().parse::<f64>().is_err() { return false }
+        seen = true;
+    }
+    seen
+}
+
 pub struct SqlPanel {
     session: SqlSession,
     pub text: String,
@@ -147,7 +157,9 @@ impl SqlPanel {
             SqlState::Done { columns, total } => {
                 let (columns, total) = (columns.clone(), *total);
                 ui.label(RichText::new(format!("{total} lignes × {} colonnes", columns.len())).small().color(pal.dim));
-                ui.horizontal(|ui| { for c in &columns { ui.add_sized([120.0, ROW_H], egui::Label::new(RichText::new(c).strong()).truncate()); } });
+                let num: Vec<bool> = (0..columns.len()).map(|j| column_is_numeric(&self.page.1, j)).collect();
+                let cell = |ui: &mut egui::Ui, right: bool, l: egui::Label| { let lay = if right { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) }; ui.allocate_ui_with_layout(egui::vec2(120.0, ROW_H), lay, |ui| { ui.set_min_size(egui::vec2(120.0, ROW_H)); ui.add(l.truncate()) }); };
+                ui.horizontal(|ui| { for (j, c) in columns.iter().enumerate() { cell(ui, num[j], egui::Label::new(RichText::new(c).strong())); } });
                 egui::ScrollArea::both().auto_shrink(false).show_rows(ui, ROW_H, total, |ui, range| {
                     if range.start < self.page.0 || range.end > self.page.0 + self.page.1.len() {
                         let start = range.start.saturating_sub(PAGE / 4);
@@ -159,7 +171,7 @@ impl SqlPanel {
                             for j in 0..columns.len() {
                                 let v = row.and_then(|r| r.get(j));
                                 let txt = match v { Some(Some(s)) => RichText::new(s.replace('\n', "↵")).monospace(), Some(None) => RichText::new("NULL").weak().italics(), None => RichText::new("…").weak() };
-                                ui.add_sized([120.0, ROW_H], egui::Label::new(txt).truncate());
+                                cell(ui, num[j], egui::Label::new(txt));
                             }
                         });
                     }

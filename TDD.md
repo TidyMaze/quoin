@@ -132,3 +132,4 @@
 23:44 gui T24: histogram partial label (stats.sampled_partial) and indexing click-tests on 10gb by screenshot only, no automated test for the label
 23:53 gui T07: README shots by qa/readme-shots.sh (script hooks sql:/sqledit:/focus:, CSVEDIT_SIZE); screenshot-only, no unit test, checked by eye + width>=1600 check in the script
 00:00 gui labels: action labels French via i18n_panels::action_fr, test every_action_has_a_french_label (seen red with the lookup disabled); resolve_specific test (compile-red then green); key-context wiring proven in the real app with CSVEDIT_KEYLOG + screenshots (found: handle_input was skipped whenever a text widget had focus, so editor contexts were dead; fixed)
+00:03 gui SQL result: numeric columns right-aligned (column_is_numeric, test compile-red then green; text as DuckDB gave it); 09-big-file added to qa/readme-shots.sh (10gb.csv, waitjob); 03/08 regenerated

@@ -58,3 +58,15 @@ fn a_second_run_after_an_edit_sees_the_new_version() {
     s.run("SELECT count(*) FROM t", vec![t2]).unwrap(); wait(&mut s);
     assert_eq!(s.page(0, 1).unwrap()[0][0].as_deref(), Some("2"));
 }
+
+#[test]
+fn a_result_column_is_numeric_when_every_value_on_the_page_is_a_number() {
+    let p = |v: &[Option<&str>]| -> Vec<Vec<Option<String>>> { v.iter().map(|x| vec![x.map(|s| s.to_string())]).collect() };
+    use csvedit_gui::sql_panel::column_is_numeric;
+    assert!(column_is_numeric(&p(&[Some("11474074.7"), Some("11741428.87"), None, Some("-3"), Some("1e5")]), 0));
+    assert!(!column_is_numeric(&p(&[Some("12"), Some("abc")]), 0));
+    assert!(!column_is_numeric(&p(&[Some("")]), 0), "an empty text is not a number");
+    assert!(!column_is_numeric(&p(&[None, None]), 0), "all NULL: no evidence, stays left");
+    assert!(!column_is_numeric(&[], 0));
+    assert!(!column_is_numeric(&p(&[Some("007x")]), 0));
+}
