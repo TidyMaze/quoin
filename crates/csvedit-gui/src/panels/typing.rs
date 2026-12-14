@@ -80,30 +80,35 @@ pub fn spawn_count_type_errors(table: Arc<RwLock<Table>>, col: usize, spec: Type
 
 // ---------- the per-file type store ----------
 #[derive(Clone, Debug, Default)]
-pub struct TypeStore { specs: BTreeMap<String, TypeSpec>, remembered: BTreeMap<String, bool>, undo: Vec<(String, Option<TypeSpec>, bool)>, redo: Vec<(String, Option<TypeSpec>, bool)> }
+pub struct TypeStore { specs: BTreeMap<String, TypeSpec>, remembered: BTreeMap<String, bool>, undo: Vec<(String, Option<TypeSpec>, bool, usize)>, redo: Vec<(String, Option<TypeSpec>, bool, usize)> }
 impl TypeStore {
     pub fn get(&self, name: &str) -> Option<&TypeSpec> { self.specs.get(name) }
     /// The owner's type wins over any later detection.
     pub fn effective(&self, name: &str, detected: ColType) -> TypeSpec { self.specs.get(name).cloned().unwrap_or_else(|| TypeSpec::auto(detected)) }
     /// Set (`Some`) or clear (`None`) the override of a column: ONE undo step. `remember` = also written to the sidecar by `save_sidecar`.
-    pub fn apply(&mut self, name: &str, spec: Option<TypeSpec>, remember: bool) {
+    pub fn apply(&mut self, name: &str, spec: Option<TypeSpec>, remember: bool) { self.apply_at(name, spec, remember, 0) }
+    /// Same, stamped with the depth of the table's undo history at that moment (see `Doc::undo`).
+    pub fn apply_at(&mut self, name: &str, spec: Option<TypeSpec>, remember: bool, stamp: usize) {
         self.redo.clear();
-        let prev = (name.to_string(), self.specs.get(name).cloned(), self.remembered.get(name).copied().unwrap_or(false));
+        let prev = (name.to_string(), self.specs.get(name).cloned(), self.remembered.get(name).copied().unwrap_or(false), stamp);
         self.undo.push(prev);
         self.set(name, spec, remember);
     }
     fn set(&mut self, name: &str, spec: Option<TypeSpec>, remember: bool) {
         match spec { Some(s) => { self.specs.insert(name.into(), s); self.remembered.insert(name.into(), remember); } None => { self.specs.remove(name); self.remembered.insert(name.into(), remember); } }
     }
+    /// Table-history depth the next undo / redo step was made at.
+    pub fn undo_stamp(&self) -> Option<usize> { self.undo.last().map(|e| e.3) }
+    pub fn redo_stamp(&self) -> Option<usize> { self.redo.last().map(|e| e.3) }
     pub fn undo(&mut self) -> bool {
-        let Some((n, spec, rem)) = self.undo.pop() else { return false };
-        self.redo.push((n.clone(), self.specs.get(&n).cloned(), self.remembered.get(&n).copied().unwrap_or(false)));
+        let Some((n, spec, rem, st)) = self.undo.pop() else { return false };
+        self.redo.push((n.clone(), self.specs.get(&n).cloned(), self.remembered.get(&n).copied().unwrap_or(false), st));
         self.set(&n, spec, rem);
         true
     }
     pub fn redo(&mut self) -> bool {
-        let Some((n, spec, rem)) = self.redo.pop() else { return false };
-        self.undo.push((n.clone(), self.specs.get(&n).cloned(), self.remembered.get(&n).copied().unwrap_or(false)));
+        let Some((n, spec, rem, st)) = self.redo.pop() else { return false };
+        self.undo.push((n.clone(), self.specs.get(&n).cloned(), self.remembered.get(&n).copied().unwrap_or(false), st));
         self.set(&n, spec, rem);
         true
     }
@@ -218,15 +223,14 @@ pub fn view_pos(doc: &Doc, trow: usize, tcol: usize) -> Option<(usize, usize)> {
 }
 
 pub struct TypesPanel {
-    store: TypeStore, loaded: Option<std::path::PathBuf>, col: Option<usize>, draft: Option<TypeDraft>, detected: Option<(ColType, bool)>,
+    seen_type: String, col: Option<usize>, draft: Option<TypeDraft>, detected: Option<(ColType, bool)>,
     count: Option<Job<Result<usize, String>>>, count_result: Option<usize>,
     list: Option<Job<Result<TypeErrorList, String>>>, errors: Option<TypeErrorList>,
     key_pick: Vec<bool>, key_job: Option<Job<Result<(), KeyProblem>>>, key_msg: Option<(bool, String)>, note: Option<String>,
 }
 impl Default for TypesPanel { fn default() -> Self { TypesPanel::new() } }
 impl TypesPanel {
-    pub fn new() -> TypesPanel { TypesPanel { store: TypeStore::default(), loaded: None, col: None, draft: None, detected: None, count: None, count_result: None, list: None, errors: None, key_pick: vec![], key_job: None, key_msg: None, note: None } }
-    pub fn store(&self) -> &TypeStore { &self.store }
+    pub fn new() -> TypesPanel { TypesPanel { seen_type: String::new(), col: None, draft: None, detected: None, count: None, count_result: None, list: None, errors: None, key_pick: vec![], key_job: None, key_msg: None, note: None } }
     fn select(&mut self, doc: &Doc, tcol: usize) {
         self.col = Some(tcol);
         self.errors = None; self.count_result = None; self.note = None;
@@ -238,7 +242,7 @@ impl TypesPanel {
         t.stats_step(&mut st, 50_000);
         let s = st.snapshot();
         self.detected = Some((s.ty, s.date_unresolved));
-        let mut d = match self.store.get(&name) { Some(spec) => TypeDraft::from_spec(&name, spec), None => TypeDraft::new(&name, Choice::Auto) };
+        let mut d = match doc.types.get(&name) { Some(spec) => TypeDraft::from_spec(&name, spec), None => TypeDraft::new(&name, Choice::Auto) };
         d.date_unresolved = s.date_unresolved;
         self.draft = Some(d);
     }
@@ -256,11 +260,6 @@ impl Panel for TypesPanel {
     fn ui(&mut self, ui: &mut egui::Ui, p: &Palette, doc: Option<&mut Doc>) -> Vec<PanelEvent> {
         let mut ev = vec![];
         let Some(doc) = doc else { ui.label(RichText::new(tp("panel.no_file")).color(p.dim)); return ev };
-        if self.loaded.as_deref() != doc.path() {
-            self.loaded = doc.path().map(|x| x.to_path_buf());
-            self.store = doc.path().and_then(|x| TypeStore::load_sidecar(x).ok()).unwrap_or_default();
-            self.col = None; self.errors = None;
-        }
         let cur = doc.tcol(doc.cursor().1);
         if self.col != Some(cur) && cur != usize::MAX { self.select(doc, cur); self.key_pick = vec![false; doc.table().ncols()] }
         if let Some(r) = self.count.as_mut().and_then(|j| j.try_take()) { self.count = None; self.count_result = r.ok() }
@@ -278,9 +277,12 @@ impl Panel for TypesPanel {
         if self.busy() { ui.ctx().request_repaint_after(std::time::Duration::from_millis(80)) }
         let Some(col) = self.col else { return ev };
         let name = doc.table().header_names().get(col).cloned().unwrap_or_default();
+        // an undo or redo of a type change (made from the Edit menu) must show in the draft too
+        let now = format!("{:?}", doc.types.get(&name));
+        if now != self.seen_type { self.seen_type = now; self.select(doc, col); }
         ui.heading(tf("types.column", &[("name", name.clone())]));
         if let Some((t, unresolved)) = self.detected {
-            let own = self.store.get(&name).map(|s| s.ty);
+            let own = doc.types.get(&name).map(|s| s.ty);
             ui.label(RichText::new(match own { Some(o) => tf("types.owner", &[("ty", o.name().to_string())]), None => tf("types.detected", &[("ty", format!("{}{}", t.name(), if unresolved { " ?" } else { "" }))]) }).color(p.dim));
         }
         let mut changed = false;
@@ -319,8 +321,8 @@ impl Panel for TypesPanel {
             if revert { do_revert = true }
         }
         if let Some((spec, remember)) = do_apply {
-            self.store.apply(&name, spec, remember);
-            if remember { if let Some(path) = doc.path() { if let Err(e) = self.store.save_sidecar(path) { self.note = Some(e.to_string()) } } }
+            if let Err(e) = doc.apply_type(&name, spec, remember) { self.note = Some(e) }
+            self.seen_type = format!("{:?}", doc.types.get(&name));
             self.note = self.note.take().or(Some(tp("types.applied").to_string()));
             ev.push(PanelEvent::Status(tp("types.applied").to_string()));
         }
@@ -330,7 +332,7 @@ impl Panel for TypesPanel {
         ui.separator();
         // ---- the type-error list
         ui.horizontal(|ui| {
-            let spec = self.store.effective(&name, self.detected.map_or(ColType::Text, |d| d.0));
+            let spec = doc.types.effective(&name, self.detected.map_or(ColType::Text, |d| d.0));
             if ui.add_enabled(self.list.is_none(), egui::Button::new(tp("types.list_errors"))).clicked() {
                 let table = doc.table_arc();
                 self.list = Some(Job::spawn(move |cancel, prog| { let g = table.read().map_err(|_| "lock".to_string())?; TypeErrorList::compute(&g, col, &spec, 2000, cancel, &mut |d, n| prog.set(d, n)).map_err(|e| e.to_string()) }));

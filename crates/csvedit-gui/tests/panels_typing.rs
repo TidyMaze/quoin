@@ -196,3 +196,22 @@ fn background_declare_on_a_shared_table() {
     assert!(r.is_ok());
     assert_eq!(table.read().unwrap().unique_key_names(), vec!["id".to_string()]);
 }
+
+#[test]
+fn a_type_change_is_an_undo_step_in_order_with_cell_edits() {
+    use csvedit_gui::model::Doc;
+    let mut d = Doc::new(tbl("n,m\n1,2\n3,4\n"), None);
+    d.set_cell(0, 0, "9");
+    d.apply_type("n", Some(TypeSpec::auto(ColType::Int)), false);
+    assert_eq!(d.types.get("n").unwrap().ty, ColType::Int);
+    assert!(d.undo(), "the type change is undone first");
+    assert!(d.types.get("n").is_none());
+    assert_eq!(&*d.table().get(d.trow(0), d.tcol(0)), "9", "the earlier cell edit is still there");
+    assert!(d.undo());
+    assert_eq!(&*d.table().get(d.trow(0), d.tcol(0)), "1");
+    assert!(d.redo());
+    assert!(d.types.get("n").is_none(), "the cell edit comes back before the type");
+    assert!(d.redo());
+    assert_eq!(d.types.get("n").unwrap().ty, ColType::Int);
+    assert!(!d.redo());
+}

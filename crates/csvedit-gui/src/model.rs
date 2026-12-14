@@ -112,6 +112,8 @@ struct Filter { pattern: String, col: Option<usize> }
 
 pub struct Doc {
     table: Arc<RwLock<Table>>,
+    /// Owner's column types of this file (undo / redo in step with the table's history).
+    pub types: crate::panels::typing::TypeStore,
     job: Option<Job>,
     pending_key: Option<Vec<String>>,
     view_dirty: bool,
@@ -155,7 +157,8 @@ impl Doc {
     pub fn new(table: Table, path: Option<PathBuf>) -> Doc {
         let n = table.ncols();
         let stamp = path.as_deref().and_then(stamp_of);
-        let mut d = Doc { table: Arc::new(RwLock::new(table)), job: None, pending_key: None, view_dirty: false, view_cache: (), path, opts: OpenOptions::default(), cur: (0, 0), anchor: (0, 0), edit: None, filter: None, view: None,
+        let types = path.as_deref().and_then(|x| crate::panels::typing::TypeStore::load_sidecar(x).ok()).unwrap_or_default();
+        let mut d = Doc { table: Arc::new(RwLock::new(table)), types, job: None, pending_key: None, view_dirty: false, view_cache: (), path, opts: OpenOptions::default(), cur: (0, 0), anchor: (0, 0), edit: None, filter: None, view: None,
             cols: ColView::new(n), status: String::new(), stamp, last_search: None, version: 0, data_version: 0, scroll_y: 0.0, scroll_x: 0.0, reveal: false, cmp: None, cmp_nav: false, cmp_last: String::new(), agent_write: false, agent_busy: false };
         d.apply_sidecar();
         d
@@ -759,8 +762,25 @@ impl Doc {
         self.edit = None;
         self.after_rows();
     }
-    pub fn undo(&mut self) -> bool { let r = self.tw().undo(); if r { self.after_history() } r }
-    pub fn redo(&mut self) -> bool { let r = self.tw().redo(); if r { self.after_history() } r }
+    pub fn undo(&mut self) -> bool {
+        // a type change made after the last table edit is undone first
+        if self.types.undo_stamp() == Some(self.tr().undo_depth()) { let r = self.types.undo(); self.save_types(); self.version += 1; return r }
+        let r = self.tw().undo(); if r { self.after_history() } r
+    }
+    pub fn redo(&mut self) -> bool {
+        let (depth, can) = { let t = self.tr(); (t.undo_depth(), t.can_redo()) };
+        if !can && self.types.redo_stamp() == Some(depth) { let r = self.types.redo(); self.save_types(); self.version += 1; return r }
+        let r = self.tw().redo(); if r { self.after_history() } r
+    }
+    /// Set (`Some`) or clear (`None`) the type of a column: one undo step, ordered with the cell edits.
+    pub fn apply_type(&mut self, name: &str, spec: Option<csvedit_core::TypeSpec>, remember: bool) -> Result<(), String> {
+        let stamp = self.tr().undo_depth();
+        self.types.apply_at(name, spec, remember, stamp);
+        self.version += 1;
+        if remember { if let Some(p) = self.path.clone() { return self.types.save_sidecar(&p).map_err(|e| e.to_string()) } }
+        Ok(())
+    }
+    fn save_types(&mut self) { if let Some(p) = self.path.clone() { let _ = self.types.save_sidecar(&p); } }
 
     // ---- file ----
     pub fn save(&mut self) -> Result<(), GuiError> {

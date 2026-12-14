@@ -181,6 +181,8 @@ impl Table {
         }
     }
     fn after_history(&mut self) { if self.repaired { self.revalidate() } }
+    /// Number of undoable steps (lets the GUI order its own history entries against the table's).
+    pub fn undo_depth(&self) -> usize { self.undo.len() }
     pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
     pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
 
