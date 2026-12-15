@@ -7,7 +7,7 @@ Design: [../../../design/files.md](../../../design/files.md) section 2-3. ADRs: 
 `Table::open_lazy` returns when the first screen (about 256 KB, at least 1 row) is parsed; a background parallel indexer streams rows and errors (`poll`, `index_progress`). `Table::open` = lazy + `wait_indexed`. While indexing, row count and errors only grow; edits are refused with a reason until the index is done (overlay tests show edit-while-indexing keeps the overlay; the GUI refuses with a reason: `strict::edit_while_indexing_is_refused_with_reason`).
 
 ## Limits
-- At most 1 GB RSS per process (GUI, CLI, csvedit-mcp, including DuckDB), judged on max RSS, any file size.
+- At most 1 GB RSS per process (GUI, CLI, quoin-mcp, including DuckDB), judged on max RSS, any file size.
 - 10 GB files supported (`qa/data/10gb.csv`, 142 M rows, 7 columns; sha256 in `qa/data/10gb.sha256`); no other big file is generated.
 - Operations that must touch every row (column ops, dialect/EOL change, repairs) refuse above 5 000 000 rows on a file-backed table (`EditError::TooLarge`, `MAT_LIMIT_ROWS`).
 - A single 100 MB field: first row waits for its closing quote (no gain, measured).

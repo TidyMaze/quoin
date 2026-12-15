@@ -1,6 +1,6 @@
 # Memory and performance
 
-Rule (owner, ADR 0013): at most 1 GB RSS per process (GUI, CLI, csvedit-mcp, including DuckDB), any file size, judged on max RSS from `/usr/bin/time -l`.
+Rule (owner, ADR 0013): at most 1 GB RSS per process (GUI, CLI, quoin-mcp, including DuckDB), any file size, judged on max RSS from `/usr/bin/time -l`.
 
 ## Budget per component
 | Component | Budget / mechanism | Evidence |

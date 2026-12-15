@@ -23,7 +23,7 @@ Status: version 0.1.0, developed and tested on macOS. Other platforms are not te
 | SQL | DuckDB over your tabs, read-only, with completion (tables, columns, functions, values) |
 | Compare | Row diff of two files by key (in memory up to 2 million rows per file, through DuckDB above that) |
 | Export | csv, tsv, json, jsonl, markdown, sql, xlsx, parquet |
-| Keys | Every action is rebindable in the settings panel or in `~/.config/csvedit/config.toml`; bindings have contexts (global, grid, cell editor, SQL editor, panel, dialog) and the most specific wins |
+| Keys | Every action is rebindable in the settings panel or in `~/.config/quoin/config.toml`; bindings have contexts (global, grid, cell editor, SQL editor, panel, dialog) and the most specific wins |
 | Themes | Dark and light |
 
 Screenshots: [grid](docs/screenshots/01-grid.png), [cell completion](docs/screenshots/02-cell-completion.png), [SQL](docs/screenshots/03-sql.png), [statistics](docs/screenshots/04-stats.png), [group by](docs/screenshots/05-groupby.png), [replace preview](docs/screenshots/06-replace.png), [light theme](docs/screenshots/07-light-groupby.png), [light SQL](docs/screenshots/08-light-sql.png), [a 10 GB file](docs/screenshots/09-big-file.png).
@@ -62,33 +62,33 @@ Rust 2024 edition (a recent stable toolchain).
 
 ```sh
 # desktop app, DuckDB linked from the system (development: brew install duckdb)
-cargo build --release -p csvedit-gui          # target/release/csvedit-gui
+cargo build --release -p quoin-gui          # target/release/quoin-gui
 
 # release flavour: DuckDB compiled into the binary (first build is slow, about 6 minutes for the CLI with 4 jobs on a loaded machine)
-cargo build --release -p csvedit-gui --features duckdb-bundled
-cargo build --release -p csvedit-cli --features duckdb-bundled   # target/release/csvedit
+cargo build --release -p quoin-gui --features duckdb-bundled
+cargo build --release -p quoin-cli --features duckdb-bundled   # target/release/quoin
 ```
 
 The bundled CLI binary has no dependency on a DuckDB library (checked with `otool -L`) and reports DuckDB v2.0.1. The SQL panel and the `query` command need the `sql` feature, which is on by default for the app.
 
 ```sh
-target/release/csvedit-gui big.csv            # --light for the light theme
-target/release/csvedit validate data.csv      # every error as FILE:LINE:COL, exit 1 if any
-target/release/csvedit info data.csv --stats
-target/release/csvedit query data.csv "SELECT city, count(*) FROM t GROUP BY city"
+target/release/quoin-gui big.csv            # --light for the light theme
+target/release/quoin validate data.csv      # every error as FILE:LINE:COL, exit 1 if any
+target/release/quoin info data.csv --stats
+target/release/quoin query data.csv "SELECT city, count(*) FROM t GROUP BY city"
 ```
 
-The command line also has `convert`, `sort`, `join`, `diff`, `export`, `edit`, `select` and `filter`; `csvedit --help` lists them.
+The command line also has `convert`, `sort`, `join`, `diff`, `export`, `edit`, `select` and `filter`; `quoin --help` lists them.
 
 ## MCP server and AI (both optional)
 
-`csvedit-mcp` lets an agent read and, only if you allow it, edit files through the same strict engine. Read-only by default; writes need `--allow-write`, every edit is proposed with a preview first and applied as one undo step. It can also attach to the running app, which then decides per tab what the agent may do. Details and the tool list: [README-mcp.md](README-mcp.md).
+`quoin-mcp` lets an agent read and, only if you allow it, edit files through the same strict engine. Read-only by default; writes need `--allow-write`, every edit is proposed with a preview first and applied as one undo step. It can also attach to the running app, which then decides per tab what the agent may do. Details and the tool list: [README-mcp.md](README-mcp.md).
 
 The in-app AI assistant is off by default. When enabled it shows the exact text that would be sent before sending anything, keeps a log of what was sent, and stops at a monthly cost cap (5 USD by default) before any network call. The MCP server and the AI assistant are separate: the assistant does not go through MCP.
 
 ## Tests and design notes
 
-`cargo test -p csvedit-gui --features ai,control` and the same per crate. The test plan, the decisions (ADRs) and the acceptance list are in [`docs/`](docs/README.md). Rendering is checked by scripted runs of the real app: [`qa/readme-shots.sh`](qa/readme-shots.sh) regenerates the screenshots above.
+`cargo test -p quoin-gui --features ai,control` and the same per crate. The test plan, the decisions (ADRs) and the acceptance list are in [`docs/`](docs/README.md). Rendering is checked by scripted runs of the real app: [`qa/readme-shots.sh`](qa/readme-shots.sh) regenerates the screenshots above.
 
 ## Licence
 

@@ -1,0 +1,52 @@
+[package]
+name = "quoin-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+default-run = "quoin-gui"
+
+[[bin]]
+name = "quoin-gui"
+path = "src/main.rs"
+
+[[bin]]
+name = "spike"
+path = "src/bin/spike.rs"
+
+[dependencies]
+quoin-core = { path = "../quoin-core" }
+quoin-export = { path = "../quoin-export" }
+egui_plot = "0.39"
+egui-phosphor = { version = "0.15", default-features = false, features = ["regular"] }
+egui_dock = { version = "0.23", default-features = false }
+eframe = { version = "0.38", default-features = false, features = ["wgpu", "x11", "wayland"] }
+wgpu = { version = "30", default-features = false, features = ["metal", "wgsl"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"
+regex = "1"
+notify = "8"
+rfd = { version = "0.15", default-features = false }
+
+png = "0.17"
+quoin-query = { path = "../quoin-query", optional = true }
+quoin-control = { path = "../quoin-control", optional = true }
+quoin-ai = { path = "../quoin-ai", optional = true }
+tokio = { version = "1.54.1", features = ["rt-multi-thread"], optional = true }
+tokio-util = { version = "0.7.20", optional = true }
+
+[features]
+default = ["sql"]
+# Optional AI panel (off by default at run time too: needs opt-in, consent, a key). No DuckDB.
+# SQL panel over DuckDB (built only by the query agent: bundled DuckDB is slow to compile)
+sql = ["dep:quoin-query", "quoin-export/sql"]
+duckdb-bundled = ["sql", "quoin-query/duckdb-bundled", "quoin-export/duckdb-bundled"]
+# Attached mode: a private Unix socket lets an agent (quoin-mcp) read, and with the per-tab switch edit, the open tabs. Off unless config `control = true`.
+control = ["dep:quoin-control"]
+ai = ["dep:quoin-ai", "dep:tokio", "dep:tokio-util"]
+
+[dev-dependencies]
+libc = "0.2"
+tempfile = "3"
+serde_json = "1"
+egui_kittest = { version = "0.38", features = ["snapshot", "wgpu"] }

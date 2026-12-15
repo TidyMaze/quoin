@@ -1,0 +1,18 @@
+[package]
+name = "quoin-query"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# compile DuckDB into the binary (release/publish); default dev builds link the system libduckdb
+duckdb-bundled = ["duckdb/bundled"]
+
+[dependencies]
+quoin-core = { path = "../quoin-core" }
+libc = "0.2"
+duckdb = { version = "1" }
+
+[dev-dependencies]
+tempfile = "3"

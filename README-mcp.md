@@ -1,25 +1,25 @@
-# csvedit-mcp: let an AI agent work on your CSV files
+# quoin-mcp: let an AI agent work on your CSV files
 
-`csvedit-mcp` is an MCP server (stdio) for csvedit. Strict by default: a file with errors opens read-only, nothing is ever fixed silently, saving is refused while strict errors remain, round trips are byte-exact.
+`quoin-mcp` is an MCP server (stdio) for quoin. Strict by default: a file with errors opens read-only, nothing is ever fixed silently, saving is refused while strict errors remain, round trips are byte-exact.
 
 ## Build
 ```sh
-cargo build --release -p csvedit-mcp                 # binary: target/release/csvedit-mcp
-cargo build --release -p csvedit-mcp --features sql  # + sql_query (DuckDB, bundled: slow first build)
+cargo build --release -p quoin-mcp                 # binary: target/release/quoin-mcp
+cargo build --release -p quoin-mcp --features sql  # + sql_query (DuckDB, bundled: slow first build)
 ```
 
 ## Claude Code (do this yourself; this repo does not touch any Claude config)
 Headless, read-only, on two files (the only files the agent can read):
 ```sh
-claude mcp add csvedit -- /ABS/PATH/target/release/csvedit-mcp /ABS/data/ventes.csv /ABS/data/clients.tsv
+claude mcp add quoin -- /ABS/PATH/target/release/quoin-mcp /ABS/data/ventes.csv /ABS/data/clients.tsv
 ```
 Headless with edits enabled (edit / save / export tools work) and a whole folder readable:
 ```sh
-claude mcp add csvedit -- /ABS/PATH/target/release/csvedit-mcp --allow-write --allow-path /ABS/data /ABS/data/ventes.csv
+claude mcp add quoin -- /ABS/PATH/target/release/quoin-mcp --allow-write --allow-path /ABS/data /ABS/data/ventes.csv
 ```
 Attached to the running GUI (the GUI decides what the agent may do: per-tab write switch, allowed files):
 ```sh
-claude mcp add csvedit-gui -- /ABS/PATH/target/release/csvedit-mcp --attach
+claude mcp add quoin-gui -- /ABS/PATH/target/release/quoin-mcp --attach
 ```
 (`claude mcp add -s project ...` writes a `.mcp.json` instead; remember `CLAUDE_CONFIG_DIR` if you use a custom config directory.)
 
@@ -30,26 +30,26 @@ claude mcp add csvedit-gui -- /ABS/PATH/target/release/csvedit-mcp --attach
 | `--allow-write` | headless | enable propose/apply/undo/redo/repair/save/save_as/export (off by default) |
 | `--allow-path DIR` | headless | also allow every file under DIR |
 | `--delimiter C|tab`, `--sniff`, `--no-header`, `--allow FLAG` | headless | how to open FILEs (strict never guesses: `.csv`/`.tsv` by extension, otherwise say it) |
-| `--attach` / `--socket P --token-file P` | attached | drive the newest running GUI (Unix socket in `$XDG_RUNTIME_DIR/csvedit` or `$TMPDIR/csvedit-<uid>`, 0600, token per launch, no TCP) |
+| `--attach` / `--socket P --token-file P` | attached | drive the newest running GUI (Unix socket in `$XDG_RUNTIME_DIR/quoin` or `$TMPDIR/quoin-<uid>`, 0600, token per launch, no TCP) |
 
 In attached mode `--allow-write`, `--allow-path` and FILEs are refused: the GUI shows "Agent connected", enables writes per tab, puts every agent edit in the history (undoable).
 
 ## Tools
 Read (always allowed): `list_tabs`, `open_file`, `file_info` (incl. sniffed delimiter), `type_errors`, `distinct_values`, `check_unique`, `column_settings`, `view_state`, `complete_cell`, `complete_sql` (sql build), `get_settings` (attached), `validate` (LINE:COL, byte, class, paged), `read_range` (window, max 500x100, ~100k chars), `find`, `filter` and `sort` (non-destructive views), `column_stats`, `sql_query` (SELECT only, needs the `sql` build), `group_by`, `pivot`, `join`, `table_stats` (same), `diff_files`.
-Write (disabled by default): `propose_edits` (preview + approval id, nothing changes), `apply_edits` (one undo step), `undo`, `redo`, `repair` (by error class, preview first), `save` (refused with `conflict` when the file changed on disk), `save_as`, `export` (csv, tsv, json, jsonl, markdown, sql_insert, xlsx, parquet), `export_query` (sql build), `close_tab`, `set_column_settings`, `set_view_state`, `set_settings` (attached). `propose_edits` edits: set_cell, set_block, fill, insert/delete/duplicate/move row, insert/delete/duplicate/move column, set_header, set_dialect, set_encoding, set_eol, replace (regex). `poll_events` also reports `external_change`. Resources: `csvedit://tab/<id>/schema`, `.../errors`. Indexes are 1-based, row 0 is the header. Details: `design/control.md`.
+Write (disabled by default): `propose_edits` (preview + approval id, nothing changes), `apply_edits` (one undo step), `undo`, `redo`, `repair` (by error class, preview first), `save` (refused with `conflict` when the file changed on disk), `save_as`, `export` (csv, tsv, json, jsonl, markdown, sql_insert, xlsx, parquet), `export_query` (sql build), `close_tab`, `set_column_settings`, `set_view_state`, `set_settings` (attached). `propose_edits` edits: set_cell, set_block, fill, insert/delete/duplicate/move row, insert/delete/duplicate/move column, set_header, set_dialect, set_encoding, set_eol, replace (regex). `poll_events` also reports `external_change`. Resources: `quoin://tab/<id>/schema`, `.../errors`. Indexes are 1-based, row 0 is the header. Details: `design/control.md`.
 
 ## Large files and memory
 Measured on `qa/data/10gb.csv` (142M rows, 7 columns), release build, machine loaded (load1 9-16): open 12-14 s, peak RSS 45-50 MB (read_range, find, filter, validate, propose/apply/undo of a cell), `read_range` anywhere is instant (never loads the file). Guards that keep the process under 1 GB: `file_info` infers types from the first 1000 rows; `sort` of the whole table uses core's external sort (bounded memory, permutation in a temp file above 16M rows) and returns a view; `column_stats` is streamed (one thread per column, HyperLogLog distinct) with a 20 s budget and answers `approx` + `scanned_pct` when the budget ends the scan (about 28 % of 142M rows in 20 s, loaded); `diff_files` above 2M rows per side needs `key` and a `--features sql` build (DuckDB full outer join, code written but NOT compiled or run by mcp: query must build-check it), otherwise it is refused; sorting an existing view above 4M rows, a view above 10M rows (filter) and exporting a view above 10M rows are refused; `propose_edits` on tables above 5M cells accepts `set_cell` only (no preview copy) and `repair` previews are unavailable there.
 
 ## Tests
-`cargo test -p csvedit-control -p csvedit-mcp` (protocol round trips, every tool against `qa/corpus`, write tools refused by default, path sandbox, strict save refusal, pagination caps, socket permissions, and an end-to-end test that spawns the binary and drives it with the rmcp client, headless and attached).
+`cargo test -p quoin-control -p quoin-mcp` (protocol round trips, every tool against `qa/corpus`, write tools refused by default, path sandbox, strict save refusal, pagination caps, socket permissions, and an end-to-end test that spawns the binary and drives it with the rmcp client, headless and attached).
 
 ## Not done
 Streamable HTTP transport (stdio only, by design), `sql_query` run in this session without the `sql` feature unless noted in the report, SO_PEERCRED check on the socket, Windows, Parquet/XLSX export, MCP evaluation set.
 
 
 ## Coverage: every app feature -> MCP tool
-Generated by `cargo test -p csvedit-mcp --test coverage -- --nocapture`; the test FAILS when a GUI action (keymap.rs) or a public core / query / export operation has neither a tool, a `propose_edits` edit, nor a reason below. Prefixes: `action:` GUI action, `config:` GUI app settings, `model:` GUI document model, `core:` csvedit-core, `query:` csvedit-query, `export:` csvedit-export.
+Generated by `cargo test -p quoin-mcp --test coverage -- --nocapture`; the test FAILS when a GUI action (keymap.rs) or a public core / query / export operation has neither a tool, a `propose_edits` edit, nor a reason below. Prefixes: `action:` GUI action, `config:` GUI app settings, `model:` GUI document model, `core:` quoin-core, `query:` quoin-query, `export:` quoin-export.
 
 | feature | MCP |
 |---|---|
@@ -213,35 +213,35 @@ Generated by `cargo test -p csvedit-mcp --test coverage -- --nocapture`; the tes
 | core:names | not exposed: internal accessor / constructor, not a user feature |
 | core:class | not exposed: internal accessor / constructor, not a user feature |
 | core:revalidate | not exposed: internal accessor / constructor, not a user feature |
-| query:lit | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:qi | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:unique_names | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:from_env | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:from_env_with | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:free_space | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
+| query:lit | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:qi | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:unique_names | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:from_env | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:from_env_with | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:free_space | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
 | query:new | tool `sql_query` |
-| query:with_limits | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:limits | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:setting | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
+| query:with_limits | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:limits | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:setting | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
 | query:open | tool `sql_query` |
 | query:register | tool `sql_query` |
 | query:typed_view | tool `sql_query` |
-| query:load_path | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:columns | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
+| query:load_path | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:columns | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
 | query:query | tool `sql_query` |
 | query:query_limit | tool `sql_query` |
 | query:copy_select_to | tool `sql_query` |
 | query:spawn_query | tool `sql_query` |
-| query:columns | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:total_rows | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:page | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:table_name | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:db | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:copy_to | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:copy_to_sized | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:try_result | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:wait | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
-| query:cancel | not exposed: internal to csvedit-query (limits, paging and cancellation are handled by sql_query) |
+| query:columns | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:total_rows | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:page | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:table_name | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:db | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:copy_to | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:copy_to_sized | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:try_result | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:wait | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
+| query:cancel | not exposed: internal to quoin-query (limits, paging and cancellation are handled by sql_query) |
 | query:group_by | tool `group_by` |
 | query:pivot | tool `pivot` |
 | query:stats | tool `table_stats` |
@@ -380,7 +380,7 @@ Generated by `cargo test -p csvedit-mcp --test coverage -- --nocapture`; the tes
 | sidecar:save | tool `set_view_state` |
 
 ## AI features
-The app's optional AI features (natural-language to SQL, explain, fix suggestions, `csvedit-ai`) are not exposed: the MCP client is itself an AI, so it writes SQL (`sql_query`), reads errors (`validate`) and proposes edits (`propose_edits`) directly. This is the lead's default pending the owner's decision.
+The app's optional AI features (natural-language to SQL, explain, fix suggestions, `quoin-ai`) are not exposed: the MCP client is itself an AI, so it writes SQL (`sql_query`), reads errors (`validate`) and proposes edits (`propose_edits`) directly. This is the lead's default pending the owner's decision.
 
 ## Settings and the sidecar
-Column type overrides (type, decimal, thousands, date format), the unique key and the grid view state (frozen, hidden, order, column groups) live in `<file>.csvedit.json` next to the CSV, the same file the GUI reads and writes (csvedit-core `Sidecar`). `set_column_settings` and `set_view_state` write it atomically (an empty set removes it) and never touch the CSV. An unreadable or invalid sidecar is reported in `note`; the CSV opens anyway. Headless `get_settings` / `set_settings` (theme, key bindings) answer `unsupported`: they belong to the running GUI.
+Column type overrides (type, decimal, thousands, date format), the unique key and the grid view state (frozen, hidden, order, column groups) live in `<file>.quoin.json` next to the CSV, the same file the GUI reads and writes (quoin-core `Sidecar`). `set_column_settings` and `set_view_state` write it atomically (an empty set removes it) and never touch the CSV. An unreadable or invalid sidecar is reported in `note`; the CSV opens anyway. Headless `get_settings` / `set_settings` (theme, key bindings) answer `unsupported`: they belong to the running GUI.

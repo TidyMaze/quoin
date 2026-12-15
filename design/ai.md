@@ -1,4 +1,4 @@
-# csvedit: optional AI features, UX spec v1 (owner: ui-ux-designer)
+# quoin: optional AI features, UX spec v1 (owner: ui-ux-designer)
 
 Aligned with `tokens.toml` v1 and `global.md` (2026-12-13). UI strings French, keys English in `i18n/fr.toml` + `en.toml` (every `ai.*` key has both). Commands are registered in the single command registry (`ai.sql.ask`, `ai.sql.explain`, `ai.error.explain`, `ai.regex`, `ai.clean`, `ai.complete`, `ai.describe`, `ai.kill`), so menu, palette (Mod-K) and context menu all reach them. Panels dock, never float over the grid.
 
@@ -55,7 +55,7 @@ FR / EN keys (i18n keys `ai.consent.*`):
 - `ai.consent.body1` FR "Cette fonction est facultative. Quand vous l'utilisez, une partie de vos donnees est envoyee a {provider} (hors de cet ordinateur)." / EN "This feature is optional. When you use it, part of your data is sent to {provider} (off this computer)."
 - `ai.consent.body2` FR "Rien n'est envoye sans un apercu exact de ce qui part, que vous validez a chaque demande." / EN "Nothing is sent without an exact preview of what leaves, which you approve for every request."
 - `ai.consent.body3` FR "Les reponses sont des propositions: rien n'est applique sans votre accord, et la validation stricte reste le juge." / EN "Answers are proposals: nothing is applied without your approval, and strict validation still decides."
-- `ai.consent.body4` FR "Votre cle API reste dans le trousseau macOS. Vous payez {provider} directement; csvedit n'a pas de serveur." / EN "Your API key stays in the macOS Keychain. You pay {provider} directly; csvedit has no server."
+- `ai.consent.body4` FR "Votre cle API reste dans le trousseau macOS. Vous payez {provider} directement; quoin n'a pas de serveur." / EN "Your API key stays in the macOS Keychain. You pay {provider} directly; quoin has no server."
 - Buttons: `ai.consent.accept` FR "J'ai compris, activer" / EN "I understand, enable"; `ai.consent.cancel` FR "Non, laisser desactive" / EN "No, keep it off". Default focus = Cancel. Esc = Cancel. Link `ai.consent.policy` "Que contient une demande ?" opens a sample preview.
 - Provider change = new consent (data goes to a different company).
 
@@ -90,7 +90,7 @@ Rules:
 
 ### 3.3 "Data left this machine" log
 Status bar chip `AI log (3)` -> panel, append-only, local file in app data (no values stored beyond the sent payload hash + preview text; setting "store payload text" owner decision: default ON, local and erasable via `Clear`; can be OFF = hash+size only).
-Columns: time (UTC), provider/model, task, bytes, tokens in/out, cost, file, columns sent, masks applied, status (ok/cancelled/failed), `View payload`. Never contains the key. `Clear` asks confirm. Export CSV (opens in csvedit itself).
+Columns: time (UTC), provider/model, task, bytes, tokens in/out, cost, file, columns sent, masks applied, status (ok/cancelled/failed), `View payload`. Never contains the key. `Clear` asks confirm. Export CSV (opens in quoin itself).
 
 ## 4. Result UI (proposal)
 Common frame (bottom of the host panel or a sheet):

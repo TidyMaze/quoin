@@ -148,7 +148,7 @@ One component `CompletionPopup` (list, 8 rows visible, anchored under caret, Up/
 
 ## 10. State machine and acceptance tests
 States: `Find: Closed | Open.Idle | Open.Searching | Open.Results(n) | Open.NoMatch | Open.Invalid(err)`; `Replace: Off | Editing | Previewing(computing|ready) | Applying | Done`; `Filter popover: Closed | Editing | Counting`; `Sort: None | Keys(k1..k4)`; `Job: Idle | Running(p) | Cancelled | Failed`. Events: Open, Type(q), Toggle(opt), Next, Prev, Esc, ReplaceAll, Exclude(i), Apply, CancelJob, EditCell, FileRevision, ApplyFilter, ClearFilters, HeaderClick(col, shift), Refresh.
-Format: Given / When / Then. Each is one test in `crates/csvedit-gui/tests/search_state.rs` (pure reducer tests, no GPU), written RED first; report red then green in TDD.md.
+Format: Given / When / Then. Each is one test in `crates/quoin-gui/tests/search_state.rs` (pure reducer tests, no GPU), written RED first; report red then green in TDD.md.
 
 | ID | Given | When | Then |
 |---|---|---|---|

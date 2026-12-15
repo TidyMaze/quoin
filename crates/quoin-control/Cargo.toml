@@ -1,0 +1,25 @@
+[package]
+name = "quoin-control"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "UI-agnostic control protocol for quoin: commands, events, Unix-socket transport, reference controller over quoin-core"
+
+[features]
+default = []
+# SQL support in the reference controller (pulls DuckDB, bundled: slow first build)
+sql = ["dep:quoin-query", "quoin-export/sql"]
+duckdb-bundled = ["sql", "quoin-query/duckdb-bundled", "quoin-export/duckdb-bundled"]
+
+[dependencies]
+quoin-core = { path = "../quoin-core" }
+quoin-query = { path = "../quoin-query", optional = true }
+quoin-export = { path = "../quoin-export" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+schemars = "1.0"
+regex = "1"
+tempfile = "3"
+libc = "0.2"
+
+[dev-dependencies]

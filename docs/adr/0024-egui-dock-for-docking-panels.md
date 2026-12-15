@@ -6,7 +6,7 @@
 
 ## Context
 
-ADR 0014 allows component libraries when measured: more than 5 % p99 frame time or more than 20 MB RSS goes to the owner. csvedit-gui added egui_dock 0.23 (docking panels, default-features off).
+ADR 0014 allows component libraries when measured: more than 5 % p99 frame time or more than 20 MB RSS goes to the owner. quoin-gui added egui_dock 0.23 (docking panels, default-features off).
 
 ## Decision
 

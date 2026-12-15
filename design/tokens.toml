@@ -1,4 +1,4 @@
-# csvedit design tokens v1 (owner: ux-global). Check: python3 design/check_contrast.py
+# quoin design tokens v1 (owner: ux-global). Check: python3 design/check_contrast.py
 # Rule: status is never colour alone: always colour + icon + word (see global.md).
 [meta]
 version = 1

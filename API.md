@@ -1,6 +1,6 @@
-# csvedit-core API (v0.1, strict by default)
+# quoin-core API (v0.1, strict by default)
 
-Workspace: `crates/csvedit-core` (lib, no GUI/duckdb deps), `crates/csvedit-cli` (binary `csvedit`, `target/release/csvedit`).
+Workspace: `crates/quoin-core` (lib, no GUI/duckdb deps), `crates/quoin-cli` (binary `quoin`, `target/release/quoin`).
 Other crates (query, export, gui) are owned by other agents and join via `crates/*`. Not done: GUI, SQL/DuckDB, Parquet/XLSX export.
 
 ## Open
@@ -31,12 +31,12 @@ Edits return `Err(EditError::ReadOnly)` and `save` returns `Err(SaveError::Error
 `undo() redo() can_undo() can_redo() is_dirty()`. Unedited cells keep their raw quoting; edited cells are re-serialized minimally (or `Dialect.always_quote`).
 Byte-exact: `write_to(&mut W)` (unchecked), `to_bytes()`; `save(path)` atomic (temp + rename), refused with errors. `write_as(w,&Dialect)` converts, `write_subset(w, rows, cols)` keeps raw cells.
 
-## Query (in core; DuckDB lives in csvedit-query)
+## Query (in core; DuckDB lives in quoin-query)
 `sort_by(col, SortKind::{Text,Numeric,Natural}, desc)` (header excluded, stable, one undo step, permutation = row-index vector internally),
 `filter_rows(Option<col>, &Regex) -> Vec<usize>`, `find_next(&Regex, (r,c), forward, rows)`, `column_stats() -> Vec<ColumnStats>` (`ColType`: Empty Int Float Bool Date Text; no enum type yet), `resolve_col("name"|"3")`.
 
 ## CLI contract
-`csvedit {validate|info|convert|sort|select|filter} FILE [flags]`; `-d/--delimiter/--delim`, `--sniff`, `--no-header`, `--comment C`, `--tsv-escapes`, `--tsv`, `--backslash`, `--encoding`, `--lenient`, `--allow-{ragged,stray-quotes,text-after-quote,unterminated,mixed-eol,lossy,encoding,header-names}`.
+`quoin {validate|info|convert|sort|select|filter} FILE [flags]`; `-d/--delimiter/--delim`, `--sniff`, `--no-header`, `--comment C`, `--tsv-escapes`, `--tsv`, `--backslash`, `--encoding`, `--lenient`, `--allow-{ragged,stray-quotes,text-after-quote,unterminated,mixed-eol,lossy,encoding,header-names}`.
 `validate`: prints `FILE:LINE:COL: class: msg (byte N)` per error, exit 1 on any error, 2 on open failure (e.g. delimiter unconfirmed); on success a non-fatal `hint:` line if another delimiter looks likelier.
 `info --json [--stats]` -> {rows (incl. header), fields, encoding, mode, delimiter, eol, errors, columns?}. `convert FILE [--to csv|tsv|json|jsonl|md] [--out-delim X] [-o OUT]` (no --to = byte-identical copy; convert's output delimiter is `--out-delim`, input is `--delimiter`). `select [-c a,b] [--limit N]`, `filter [-c COL] --regex RE [--invert]`, `sort -c COL [--numeric|--natural] [--desc]`. Transforming commands refuse a file with errors.
 
@@ -101,7 +101,7 @@ Table::filter_view(Option<col>, &Regex, &cancel, progress) -> Result<Vec<u32>, C
 ColumnStats adds: `confidence type_errors confident date_unresolved ambiguous_numbers median stddev min_len max_len span_days top approx pct distinct_exact` (old fields kept). Type rule: first of Bool/Int/Float/Date/Datetime parsing 100 % of the non-empty cells, else the best one >= 90 % (`confident` = >= 99 %, the others are `type_errors`, excluded from numeric stats, never converted), else Text/Enum. Bool vocabularies (one per column): true/false, yes/no, oui/non, t/f (0/1 stay Int). `01/02/2026` = Date with `date_unresolved` until a cell proves the order; `1,234` stays Text (`ambiguous_numbers`) until the owner picks a locale. Distinct is exact (64-bit hashes) up to 5 M values, then HyperLogLog (~0.8 %, `distinct_exact=false`). Median/stddev from a 65 536-value reservoir (approximate above that). Not done: unique-key enforcement on edit (only the on-demand check), sidecar JSON, exact histogram pass, `SortKind::Date`.
 
 ## Sidecar, save split, disk changes (core, additive)
-- `Sidecar` (`<file>.csvedit.json`, version 1, columns matched by header name): `Sidecar::load(csv) -> Result<Option<Sidecar>, SidecarError>` (strict: unknown fields/version/type, equal decimal+thousands = error; the CSV opens regardless), `save(csv)` (atomic; empty set removes the file; CSV never touched), `path_for`, `type_of(name) -> Option<Result<TypeSpec,_>>`, `set_type(name,&TypeSpec)`, `clear_type`. Fields: `columns: Vec<ColSetting{name,type,decimal,thousands,date}>`, `unique_key: Vec<String>`, `frozen_cols`, `hidden`, `order`, `groups: Vec<ColGroup{name,columns}>`.
+- `Sidecar` (`<file>.quoin.json`, version 1, columns matched by header name): `Sidecar::load(csv) -> Result<Option<Sidecar>, SidecarError>` (strict: unknown fields/version/type, equal decimal+thousands = error; the CSV opens regardless), `save(csv)` (atomic; empty set removes the file; CSV never touched), `path_for`, `type_of(name) -> Option<Result<TypeSpec,_>>`, `set_type(name,&TypeSpec)`, `clear_type`. Fields: `columns: Vec<ColSetting{name,type,decimal,thousands,date}>`, `unique_key: Vec<String>`, `frozen_cols`, `hidden`, `order`, `groups: Vec<ColGroup{name,columns}>`.
 - `save_stream(&self, path, progress) -> SaveTicket` (read lock, cancellable) + `save_finish(&mut self, ticket)`; `save`/`save_with` are the composition. `release_rows(&self, r0, r1)`. `column_stats_limit(max_rows) -> (Vec<ColumnStats>, sampled)`.
 - `check_disk()` / `changed_on_disk()`: a mapped file truncated/grown by another process is detected (fstat every 64 row lookups and on demand); afterwards reads return empty cells, saves fail with an error, nothing panics. Best effort: a read in the instant between the truncation and the next check can still fault.
 

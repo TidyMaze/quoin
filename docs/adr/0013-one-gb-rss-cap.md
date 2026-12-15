@@ -10,7 +10,7 @@ The tool must run on any machine with any file size.
 
 ## Decision
 
-GUI, CLI and csvedit-mcp each stay under 1 GB RSS including DuckDB, on any file size; measured with `/usr/bin/time -l` max RSS. DuckDB gets memory_limit and a spill directory.
+GUI, CLI and quoin-mcp each stay under 1 GB RSS including DuckDB, on any file size; measured with `/usr/bin/time -l` max RSS. DuckDB gets memory_limit and a spill directory.
 
 ## Consequences
 

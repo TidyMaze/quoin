@@ -1,6 +1,6 @@
 # Storage and index
 
-ADRs: 0010, 0011, 0012. Code: `crates/csvedit-core/src/{index,store,parse,table,ops,sort,find}.rs`.
+ADRs: 0010, 0011, 0012. Code: `crates/quoin-core/src/{index,store,parse,table,ops,sort,find}.rs`.
 
 ## Mmap and decoded text
 UTF-8 files are memory-mapped and never modified. UTF-16, lossy or non-mmap inputs are decoded synchronously into memory (no lazy path). A UTF-8 BOM is kept.

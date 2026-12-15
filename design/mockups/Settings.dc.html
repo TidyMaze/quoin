@@ -79,7 +79,7 @@ svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:roun
         </section>
         <section class="sec"><h2>Accès des agents (MCP)</h2>
           <div class="rw" style="justify-content:space-between"><label style="display:flex;gap:8px;align-items:center"><button role="switch" aria-checked="true" class="sw on"><i></i></button><b>Mode attaché</b><span class="sm" style="color:var(--ok)">Activé</span></label><span class="pill ok">1 agent connecté</span></div>
-          <div class="rw"><span class="k">Socket</span><span class="field mono sm" style="flex:1">~/.config/csvedit/attach.sock</span><button class="btn">Copier</button></div>
+          <div class="rw"><span class="k">Socket</span><span class="field mono sm" style="flex:1">~/.config/quoin/attach.sock</span><button class="btn">Copier</button></div>
           <div class="lbl" style="margin-top:4px">Écriture par onglet (désactivée par défaut)</div>
           <sc-for list="{{tabsw}}" as="t" hint-placeholder-count="2"><div class="rw" style="height:28px;justify-content:space-between;border-bottom:1px solid var(--sub)"><span class="mono sm">{{t.n}}</span><label style="display:flex;gap:8px;align-items:center"><span class="sm mu">{{t.s}}</span><button role="switch" aria-checked="false" class="sw" aria-label="Écriture {{t.n}}"><i></i></button></label></div></sc-for>
           <div class="lbl" style="margin-top:4px">Agents connectés</div>

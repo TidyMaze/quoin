@@ -4,7 +4,7 @@ Format: `date time | who | what | where`.
 
 2026-12-13T20:00Z | docs | Backfill: 22 ADRs (0001-0022; 0019 and 0022 Proposed), 13 functional specs, 7 technical specs, README | docs/
 2026-12-13T20:00Z | docs | Spec gap noted: API.md lazy section says u32 row offsets, code uses u64 sparse checkpoints (core to reconcile) | specs/technical/storage-and-index.md
-2026-12-13T20:00Z | docs | Added acceptance.csv (137 criteria) and adr.csv (22 ADRs), generated from the specs, validated strict by csvedit validate; regenerate on every spec change (script: scratchpad gen.py) | docs/
+2026-12-13T20:00Z | docs | Added acceptance.csv (137 criteria) and adr.csv (22 ADRs), generated from the specs, validated strict by quoin validate; regenerate on every spec change (script: scratchpad gen.py) | docs/
 2026-12-13T20:00Z | docs | ADR 0007 now holds the lead scored comparison (egui 4.55 ... Freya 3.00); ADR 0014 thresholds confirmed by owner | docs/adr
 2026-12-13T20:15Z | docs | core landed: Sidecar, save_stream/save_finish, release_rows, sticky disk_state, set_unique_key; specs T8/T10/R9/R10/O13, storage, memory, ADR 0009/0011 updated; API.md u32 gap closed | specs
 2026-12-13T20:23Z | docs | gui landed: column groups, view saved in sidecar, ViewState/SetViewState, Get/SetSettings; specs G16 G17 M14 | specs

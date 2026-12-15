@@ -30,4 +30,4 @@ Red first (seen), minimal code, green; one line per cycle in TDD.md `time | what
 Dev: `.cargo/config.toml` sets `DUCKDB_LIB_DIR` and `DUCKDB_INCLUDE_DIR` to Homebrew (`brew install duckdb`, 2.0.1). Release/publish: `--features duckdb-bundled` on the crate built (query, export, control, mcp, cli, gui). ADR 0027.
 
 ## Features
-`sql`, `control`, `ai`: all off by default; see architecture.md. `cargo test -p csvedit-control -p csvedit-mcp` runs the control and MCP tests; add `--features sql` only on the query agent's builds.
+`sql`, `control`, `ai`: all off by default; see architecture.md. `cargo test -p quoin-control -p quoin-mcp` runs the control and MCP tests; add `--features sql` only on the query agent's builds.

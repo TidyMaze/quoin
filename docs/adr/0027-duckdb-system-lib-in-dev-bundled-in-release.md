@@ -10,7 +10,7 @@ Compiling bundled DuckDB took tens of GB of target directory and many minutes (r
 
 ## Decision
 
-Dev builds link the system DuckDB (Homebrew 2.0.1, same version as the duckdb crate 1.20001.0) through `.cargo/config.toml` (`DUCKDB_LIB_DIR=/opt/homebrew/lib`, `DUCKDB_INCLUDE_DIR=/opt/homebrew/include`; `brew install duckdb`). Release and publish builds enable cargo feature `duckdb-bundled` (compiles DuckDB in, no system dependency); the feature is forwarded by csvedit-query, -export, -control, -mcp, -cli and -gui. This refines ADR 0008: DuckDB stays behind feature `sql`; `bundled` is no longer the default for dev.
+Dev builds link the system DuckDB (Homebrew 2.0.1, same version as the duckdb crate 1.20001.0) through `.cargo/config.toml` (`DUCKDB_LIB_DIR=/opt/homebrew/lib`, `DUCKDB_INCLUDE_DIR=/opt/homebrew/include`; `brew install duckdb`). Release and publish builds enable cargo feature `duckdb-bundled` (compiles DuckDB in, no system dependency); the feature is forwarded by quoin-query, -export, -control, -mcp, -cli and -gui. This refines ADR 0008: DuckDB stays behind feature `sql`; `bundled` is no longer the default for dev.
 
 ## Consequences
 

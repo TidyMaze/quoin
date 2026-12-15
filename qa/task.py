@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Update one row of TASKS.csv safely: qa/task.py <id> <status> [note]
    or add a row: qa/task.py add <agent> <order> <task> [depends_on] [note]
-Re-reads the file, writes atomically, then runs `csvedit validate`."""
+Re-reads the file, writes atomically, then runs `quoin validate`."""
 import csv, os, subprocess, sys, glob
 P = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "TASKS.csv")
 rows = list(csv.reader(open(P, newline="")))
@@ -20,5 +20,5 @@ else:
 tmp = P + ".tmp"
 with open(tmp, "w", newline="") as f: csv.writer(f, lineterminator="\r\n").writerows(rows)
 os.replace(tmp, P)
-cli = sorted(glob.glob(os.path.join(os.path.dirname(P), "target-*/release/csvedit")))
+cli = sorted(glob.glob(os.path.join(os.path.dirname(P), "target-*/release/quoin")))
 if cli: subprocess.run([cli[0], "validate", P], check=True)

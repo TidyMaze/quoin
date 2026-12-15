@@ -1,5 +1,5 @@
 #!/bin/bash
-# Paired, interleaved A/B of two prebuilt csvedit-gui release binaries (owner: gui).
+# Paired, interleaved A/B of two prebuilt quoin-gui release binaries (owner: gui).
 # Usage: qa/gui-ab.sh PAIRS LABEL_A BIN_A LABEL_B BIN_B [file]     (PAIRS >= 5; default file qa/data/200mb.csv)
 # Runs A B A B ... (one A and one B per pair), refuses to start if load1 >= 3 (no override), and appends per-pair rows and the
 # medians per variant to qa/perf-results.md. Per run: first grid frame ms, cpu ms p50/p99, wall ms p99, max RSS MB, footprint MB.
@@ -14,7 +14,7 @@ awk "BEGIN{exit !($LOAD>=3)}" && { echo "machine not quiet: load1=$LOAD (>=3): r
 SC=$(yes pagedown | head -300 | paste -sd';' -)
 run() { # label bin -> "first|p50|p99|wallp99|rss|fp"
   local L; L=$(mktemp)
-  CSVEDIT_TIMING=1 CSVEDIT_SCRIPT="wait:30;waitjob;$SC;right;right;exit:" timeout 300 /usr/bin/time -l "$2" "$F" >"$L" 2>&1
+  QUOIN_TIMING=1 QUOIN_SCRIPT="wait:30;waitjob;$SC;right;right;exit:" timeout 300 /usr/bin/time -l "$2" "$F" >"$L" 2>&1
   local fr first rss fp
   fr=$(grep -E "grid frames" "$L" | head -1); first=$(grep -E "first grid frame" "$L" | head -1 | awk '{print $2}')
   rss=$(awk '/maximum resident/{printf "%.0f", $1/1048576}' "$L"); fp=$(awk '/peak memory footprint/{printf "%.0f", $1/1048576}' "$L")

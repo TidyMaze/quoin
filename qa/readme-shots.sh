@@ -1,12 +1,12 @@
 #!/bin/bash
 # README screenshots, regenerable: `qa/readme-shots.sh [BINARY] [OUT_DIR]`.
-# Needs a window server (it opens the real app, 2x display) and python3. The binary defaults to target-gui/release/csvedit-gui
-# (build it first: cargo build --release -p csvedit-gui). Data: qa/readme-demo.py writes a neutral generated file
+# Needs a window server (it opens the real app, 2x display) and python3. The binary defaults to target-gui/release/quoin-gui
+# (build it first: cargo build --release -p quoin-gui). Data: qa/readme-demo.py writes a neutral generated file
 # (invented customers and products), nothing from qa/data and no personal path ever shows (the diff panel is not in the set).
-# Coordinates in CSVEDIT_SCRIPT are logical pixels = pixels of the PNG / 2. Changing a panel layout means re-checking them.
+# Coordinates in QUOIN_SCRIPT are logical pixels = pixels of the PNG / 2. Changing a panel layout means re-checking them.
 set -u
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-BIN="${1:-$HERE/target-gui/release/csvedit-gui}"
+BIN="${1:-$HERE/target-gui/release/quoin-gui}"
 OUT="${2:-$HERE/docs/screenshots}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -17,7 +17,7 @@ fail=0
 FILE=orders.csv; LIMIT=120
 shot() { # name size script [extra args]; FILE and LIMIT (seconds) are read from the variables of the same name
   local name="$1" size="$2" script="$3"; shift 3
-  CSVEDIT_SIZE="$size" CSVEDIT_SCRIPT="focus:;wait:300;${script};shot:$OUT/$name.png;wait:30;exit:" timeout "$LIMIT" "$BIN" "$@" "$FILE" >/dev/null 2>&1
+  QUOIN_SIZE="$size" QUOIN_SCRIPT="focus:;wait:300;${script};shot:$OUT/$name.png;wait:30;exit:" timeout "$LIMIT" "$BIN" "$@" "$FILE" >/dev/null 2>&1
   python3 - "$OUT/$name.png" <<'PY' || fail=1
 import struct, sys
 p = sys.argv[1]

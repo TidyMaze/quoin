@@ -1,4 +1,4 @@
-# csvedit: global UX (owner: ux-global). Tokens: tokens.toml (checked by check_contrast.py)
+# quoin: global UX (owner: ux-global). Tokens: tokens.toml (checked by check_contrast.py)
 
 Principles: strict by default, never silently fix data; first screen at once; keyboard first; status is never colour alone (colour + icon + word).
 UI strings are French; keys are English (`status.strict`), stored in `i18n/fr.toml`, `en.toml` later.
@@ -98,7 +98,7 @@ Dark (default, follows OS), light, auto. Tokens only; no hard-coded colours. Hig
 ## 8. Empty / first run
 ```
 +--------------------------------------------+
-|        csvedit                             |
+|        quoin                             |
 |  Déposez un fichier ici ou                 |
 |  [Ouvrir un fichier...]  Mod-O             |
 |  Récents: ventes.csv  clients.tsv          |

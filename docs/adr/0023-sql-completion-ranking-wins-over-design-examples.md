@@ -10,7 +10,7 @@ design/sql-join.md 7.1 gives example candidate lists for completion cases C1-C20
 
 ## Decision
 
-The implementation in csvedit-query::completion follows the rules, not the example lists, on six cases:
+The implementation in quoin-query::completion follows the rules, not the example lists, on six cases:
 - C3 and C13 list `note` where the doc listed `status` (strict alphabetical order after frequency).
 - C5 and C8 hide aggregates such as `avg(` in WHERE, because they are illegal there.
 - C11 drops `*` after `o.` in an ON clause.
@@ -18,4 +18,4 @@ The implementation in csvedit-query::completion follows the rules, not the examp
 
 ## Consequences
 
-The design examples for these six cases are out of step with the code and should be corrected by design. Tests: crates/csvedit-query/tests/completion.rs (37 tests). Owner confirmation: not recorded (accepted by the lead).
+The design examples for these six cases are out of step with the code and should be corrected by design. Tests: crates/quoin-query/tests/completion.rs (37 tests). Owner confirmation: not recorded (accepted by the lead).

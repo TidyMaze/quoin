@@ -1,0 +1,27 @@
+[package]
+name = "quoin-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "quoin"
+path = "src/main.rs"
+
+[features]
+default = []
+# query/join/diff and Parquet export (pulls DuckDB, bundled: slow first build)
+sql = ["dep:quoin-query", "quoin-export/sql"]
+duckdb-bundled = ["sql", "quoin-query/duckdb-bundled", "quoin-export/duckdb-bundled"]
+
+[dependencies]
+quoin-core = { path = "../quoin-core" }
+clap = { version = "4", features = ["derive"] }
+regex = "1"
+serde_json = "1"
+tempfile = "3"
+quoin-query = { path = "../quoin-query", optional = true }
+quoin-export = { path = "../quoin-export" }
+
+[dev-dependencies]
+tempfile = "3"

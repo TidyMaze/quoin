@@ -1,0 +1,27 @@
+[package]
+name = "quoin-export"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+# Parquet and query-result export (pulls DuckDB, bundled: slow first build)
+sql = ["dep:quoin-query"]
+duckdb-bundled = ["sql", "quoin-query/duckdb-bundled"]
+
+[dependencies]
+quoin-core = { path = "../quoin-core" }
+quoin-query = { path = "../quoin-query", optional = true }
+libc = "0.2"
+serde_json = { version = "1", features = ["preserve_order"] }
+rust_xlsxwriter = "0.9"
+
+[dev-dependencies]
+tempfile = "3"
+calamine = "0.34"
+duckdb = { version = "1" }
+
+[[test]]
+name = "export"
+required-features = ["sql"]

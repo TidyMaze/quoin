@@ -2,7 +2,7 @@
 Values from design/tokens.toml. Order = impact per effort. Keep everything in the KEEP list (indexing banner, Partiel, cache %, join picker, U+202F, right-aligned numbers, contrast >= 3:1 UI / 4.5:1 text, ASCII glyphs only: use egui_phosphor `ph::` icons, never U+2192 or warning-sign chars).
 
 ## 1. Fonts and type scale (fonts.rs, app.rs:116 `App::new`)
-- Bundle Inter (OFL, Regular + SemiBold) as Proportional first; IBM Plex Mono (OFL, Regular) as Monospace first. Files in crates/csvedit-gui/assets/fonts/ + OFL txt next to them (as NotoEmoji). Keep fallbacks, emoji and Phosphor after them.
+- Bundle Inter (OFL, Regular + SemiBold) as Proportional first; IBM Plex Mono (OFL, Regular) as Monospace first. Files in crates/quoin-gui/assets/fonts/ + OFL txt next to them (as NotoEmoji). Keep fallbacks, emoji and Phosphor after them.
 - In `App::new` set `style.text_styles`: Small 11, Body 13, Button 13, Heading 16, Monospace 13 (grid cell = FONT 13, mono, tabular).
 - `style.spacing`: item_spacing (8,4) [s3,s2], button_padding (10,4), interact_size.y 28 (density.normal.button), menu_margin 4.
 - Do not use large text in menus/tabs: today everything renders at one big mono size.

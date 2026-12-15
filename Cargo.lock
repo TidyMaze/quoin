@@ -1229,136 +1229,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "csvedit-ai"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "futures-util",
- "keyring",
- "proptest",
- "regex",
- "reqwest",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "thiserror 2.0.21",
- "time",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "csvedit-cli"
-version = "0.1.0"
-dependencies = [
- "clap",
- "csvedit-core",
- "csvedit-export",
- "csvedit-query",
- "regex",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "csvedit-control"
-version = "0.1.0"
-dependencies = [
- "csvedit-core",
- "csvedit-export",
- "csvedit-query",
- "libc",
- "regex",
- "schemars",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "csvedit-core"
-version = "0.1.0"
-dependencies = [
- "encoding_rs",
- "libc",
- "memchr",
- "memmap2",
- "proptest",
- "rayon",
- "regex",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "csvedit-export"
-version = "0.1.0"
-dependencies = [
- "calamine",
- "csvedit-core",
- "csvedit-query",
- "duckdb",
- "libc",
- "rust_xlsxwriter",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "csvedit-gui"
-version = "0.1.0"
-dependencies = [
- "csvedit-ai",
- "csvedit-control",
- "csvedit-core",
- "csvedit-export",
- "csvedit-query",
- "eframe",
- "egui-phosphor",
- "egui_dock",
- "egui_kittest",
- "egui_plot",
- "libc",
- "notify",
- "png 0.17.16",
- "regex",
- "rfd",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "toml 0.9.12+spec-1.1.0",
- "wgpu",
-]
-
-[[package]]
-name = "csvedit-mcp"
-version = "0.1.0"
-dependencies = [
- "csvedit-control",
- "csvedit-core",
- "rmcp",
- "schemars",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "csvedit-query"
-version = "0.1.0"
-dependencies = [
- "csvedit-core",
- "duckdb",
- "libc",
- "tempfile",
-]
-
-[[package]]
 name = "ctutils"
 version = "0.4.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4221,6 +4091,136 @@ dependencies = [
  "socket2",
  "tracing",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "quoin-ai"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "keyring",
+ "proptest",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "quoin-cli"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "quoin-core",
+ "quoin-export",
+ "quoin-query",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "quoin-control"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "quoin-core",
+ "quoin-export",
+ "quoin-query",
+ "regex",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "quoin-core"
+version = "0.1.0"
+dependencies = [
+ "encoding_rs",
+ "libc",
+ "memchr",
+ "memmap2",
+ "proptest",
+ "rayon",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "quoin-export"
+version = "0.1.0"
+dependencies = [
+ "calamine",
+ "duckdb",
+ "libc",
+ "quoin-core",
+ "quoin-query",
+ "rust_xlsxwriter",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "quoin-gui"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "egui-phosphor",
+ "egui_dock",
+ "egui_kittest",
+ "egui_plot",
+ "libc",
+ "notify",
+ "png 0.17.16",
+ "quoin-ai",
+ "quoin-control",
+ "quoin-core",
+ "quoin-export",
+ "quoin-query",
+ "regex",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "toml 0.9.12+spec-1.1.0",
+ "wgpu",
+]
+
+[[package]]
+name = "quoin-mcp"
+version = "0.1.0"
+dependencies = [
+ "quoin-control",
+ "quoin-core",
+ "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "quoin-query"
+version = "0.1.0"
+dependencies = [
+ "duckdb",
+ "libc",
+ "quoin-core",
+ "tempfile",
 ]
 
 [[package]]

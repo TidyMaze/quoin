@@ -159,3 +159,4 @@
 09:17 T29 cache: tests/cache.rs 6 tests written after cache.rs (NOT seen red before code); mutated tidy (stale delete, LRU cap): 2 tests red, restored green
 09:22 T29 GUI: cache_status.rs 3 tests seen red (unresolved import) then green; real app shot 63 percent on 10gb. budget tests: 2 moved to own binaries (budget_open, budget_free), 4 runs stable
 09:24 full suites: gui/query/core/mcp green; mcp coverage needed reasons for new pub fns (added), fonts.rs test fixed for epaint TexturesDelta drop (was failing at HEAD, not seen red by me after the fix beyond the before/after run)
+12:48 T30 rename csvedit->quoin: crates/bin/env/paths/docs by script; test-first: tests/config_legacy.rs (2) red = E0599 load_from missing, then green (old ~/.config/csvedit read when new absent); release.yml written, not run, no tag; mcp coverage reasons for model:fit_width/type_label/is_numeric_col/fit_columns were missing (seen red after rename, fixed)

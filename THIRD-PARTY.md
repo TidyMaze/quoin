@@ -5,10 +5,10 @@ quoin is licensed GPL-3.0 (see LICENSE). It is built from the crates below; each
 Other bundled material:
 
 - DuckDB (MIT, https://duckdb.org), compiled in with `--features duckdb-bundled` through `libduckdb-sys`; the system library is used in development builds.
-- Noto Emoji font (SIL Open Font License 1.1), `crates/csvedit-gui/assets/fonts/NotoEmoji-Regular.ttf`, licence text in `NotoEmoji-OFL.txt` next to it.
-- Inter (SIL Open Font License 1.1, variable font), `crates/csvedit-gui/assets/fonts/Inter-var.ttf`, licence text in `OFL-Inter.txt` next to it.
-- IBM Plex Mono Regular (SIL Open Font License 1.1), `crates/csvedit-gui/assets/fonts/IBMPlexMono-Regular.ttf`, licence text in `OFL-IBMPlexMono.txt` next to it.
-- egui's own default fonts (`epaint_default_fonts`, which include Ubuntu-Light under the Ubuntu Font Licence 1.0) are NOT built into the binary: `eframe` is used without its `default_fonts` feature and the app installs Inter, IBM Plex Mono, Noto Emoji and Phosphor itself (`crates/csvedit-gui/src/fonts.rs`).
+- Noto Emoji font (SIL Open Font License 1.1), `crates/quoin-gui/assets/fonts/NotoEmoji-Regular.ttf`, licence text in `NotoEmoji-OFL.txt` next to it.
+- Inter (SIL Open Font License 1.1, variable font), `crates/quoin-gui/assets/fonts/Inter-var.ttf`, licence text in `OFL-Inter.txt` next to it.
+- IBM Plex Mono Regular (SIL Open Font License 1.1), `crates/quoin-gui/assets/fonts/IBMPlexMono-Regular.ttf`, licence text in `OFL-IBMPlexMono.txt` next to it.
+- egui's own default fonts (`epaint_default_fonts`, which include Ubuntu-Light under the Ubuntu Font Licence 1.0) are NOT built into the binary: `eframe` is used without its `default_fonts` feature and the app installs Inter, IBM Plex Mono, Noto Emoji and Phosphor itself (`crates/quoin-gui/src/fonts.rs`).
 
 ## Licences in use
 

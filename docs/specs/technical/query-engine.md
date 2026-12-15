@@ -1,9 +1,9 @@
 # Query engine
 
-ADRs: 0008, 0016. Code: `crates/csvedit-query/src/{lib,analytics}.rs`, `completion/`.
+ADRs: 0008, 0016. Code: `crates/quoin-query/src/{lib,analytics}.rs`, `completion/`.
 
 ## Gate
-Feature `sql` (default off) on csvedit-cli, csvedit-export, csvedit-control, csvedit-mcp, csvedit-gui. Only the query agent builds DuckDB (TEAM-BRIEF). The default build has 0 `libduckdb-sys` in `cargo build -v` / `cargo tree` (TDD 19:22). Without the feature: `Unsupported` replies.
+Feature `sql` (default off) on quoin-cli, quoin-export, quoin-control, quoin-mcp, quoin-gui. Only the query agent builds DuckDB (TEAM-BRIEF). The default build has 0 `libduckdb-sys` in `cargo build -v` / `cargo tree` (TDD 19:22). Without the feature: `Unsupported` replies.
 
 ## Loading
 Strict validator first: a table with errors is refused (`strict_refusal_on_bad_file`). A clean file is registered as a VIEW over `read_csv` (no copy); an edited unsaved table goes through an appender (lenient ragged pads with NULL); empty string stays empty. Typed view `t_typed` = TRY_CAST per our `ColType` (non-conforming cell = NULL). A SQL table name is a safe identifier derived from the tab name.

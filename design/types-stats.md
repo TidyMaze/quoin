@@ -7,7 +7,7 @@ Pareto: P1 = header type + type errors + inspector (80 % of value); P2 = overrid
 2. Strict: a cell that does not parse as the column type is an ERROR MARK, never coerced, never silently dropped from stats (counted apart).
 3. Ambiguity is never guessed: `01/02/2026` with both orders possible => type "date ?" and the user picks the format. Same for `1,234` (decimal or thousands).
 4. Detection = first 100k rows sync (grid is typed at once), then full scan in background (see 3). Type may change when the scan finishes: header shows "≈" until then, and a type already set by the owner is never changed by detection.
-5. Overrides live in the session; sidecar `<file>.csvedit.json` next to the CSV (lead decision), written ONLY when the user sets something worth keeping (type overrides, locale, key constraints, frozen/hidden columns); never touches the CSV bytes. Setting "stocker les réglages de vue dans les données de l'app" for read-only folders. Checkbox "Mémoriser pour ce fichier" in the type menu controls it per override.
+5. Overrides live in the session; sidecar `<file>.quoin.json` next to the CSV (lead decision), written ONLY when the user sets something worth keeping (type overrides, locale, key constraints, frozen/hidden columns); never touches the CSV bytes. Setting "stocker les réglages de vue dans les données de l'app" for read-only folders. Checkbox "Mémoriser pour ce fichier" in the type menu controls it per override.
 6. Types feed: sort kind (API `SortKind`), alignment (numbers right, mono), stats, `TRY_CAST` in generated SQL.
 
 ## 2. Types and detection

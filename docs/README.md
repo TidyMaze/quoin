@@ -16,7 +16,7 @@ Status in the specs comes only from evidence (test present, TDD.md line, qa repo
 [TEAM-BRIEF](../TEAM-BRIEF.md), [API](../API.md), [TDD](../TDD.md), [README-mcp](../README-mcp.md), [design/](../design/), [qa/perf-results.md](../qa/perf-results.md).
 
 ## CSV views (for quoin)
-[acceptance.csv](acceptance.csv) (id,area,criterion,test,status,evidence) and [adr.csv](adr.csv) (id,title,status,date,deciders): generated from the specs; validate with `target-cli/release/csvedit validate docs/acceptance.csv`.
+[acceptance.csv](acceptance.csv) (id,area,criterion,test,status,evidence) and [adr.csv](adr.csv) (id,title,status,date,deciders): generated from the specs; validate with `target-cli/release/quoin validate docs/acceptance.csv`.
 
 ## Decision log
 [CHANGELOG-decisions.md](CHANGELOG-decisions.md), append-only.

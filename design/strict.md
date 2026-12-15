@@ -99,7 +99,7 @@ Triggered by `OpenError::DelimiterUnconfirmed{proposed}` (file does not open unt
 ```
 - Proposal preselected but dialog always shown, default button = proposal, Enter confirms (keyboard path 1 key). Preview re-renders on each change (debounced 150 ms, first 200 lines). Never remembered silently; optional checkbox `Retenir pour ce fichier` (stored per path).
 - UTF-16: text `Fichier UTF-16 (BOM détecté). Le mode strict n'ouvre que l'UTF-8.` Buttons `Utiliser UTF-16 (LE|BE)` (sets `encoding`) and `Annuler`. No "ignorer".
-- CLI parity: `csvedit validate` prints the same hint; GUI string keys shared.
+- CLI parity: `quoin validate` prints the same hint; GUI string keys shared.
 
 ## 8. Copy (FR, key EN). Keys `strict.<key>`
 | key | FR |

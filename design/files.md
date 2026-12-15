@@ -1,4 +1,4 @@
-# csvedit — UX of files (v0.1, 2026-12-13)
+# quoin — UX of files (v0.1, 2026-12-13)
 
 Owner: ui-ux. Scope: open, tabs, load, save, conflicts, recovery, export, settings. Style tokens from `design/Main.dc.html` (bg #14161a, bar #1a1d23, accent #6c8cff, ok #5fd4a0, text #d9dde4, muted #8a919e; IBM Plex). `tokens.toml`/`global.md` absent at writing: re-check, tokens there win.
 Strings: English key -> French. Pareto order = section order (P1 sections 1-5, P2 6-8, P3 9-10).
@@ -13,7 +13,7 @@ Strings: English key -> French. Pareto order = section order (P1 sections 1-5, P
 ## 1. First run / empty window (P1)
 ```
 +--------------------------------------------------------------+
-| csvedit                                          [Réglages]  |
+| quoin                                          [Réglages]  |
 |                                                              |
 |        +--------------------------------------------+        |
 |        |   Déposez un ou plusieurs fichiers ici      |        |
@@ -122,7 +122,7 @@ status: Indexation 38 %  · 4,1 M lignes · 1,2 Go/3,1 Go · 410 Mo/s   [Annuler
 - **Crash recovery** on next launch, before the empty window:
 ```
 + Restaurer la session ? ---------------------------------+
-| csvedit s'est arrêté. 2 fichiers ont des modifications   |
+| quoin s'est arrêté. 2 fichiers ont des modifications   |
 | non enregistrées:                                        |
 | [x] orders.csv   12 modifs   il y a 3 min   (disque: inchangé) |
 | [x] refunds.csv   4 modifs   il y a 3 min   (disque: MODIFIÉ ⚠) |
@@ -168,7 +168,7 @@ Export JSON  ▓▓▓▓▓░░░░░ 52 %  540 Mo/1,0 Go  310 Mo/s  reste
 - Keys: `export.title`, `export.scope.view|selection|all`, `export.preview`, `export.estimate`, `export.cancel`, `export.done`.
 
 ## 8. Settings: themes and keymap (P2)
-Ctrl+, opens a tab "Réglages" (not a modal; a normal tab, so it can sit in split next to a file). Left list: Général, Apparence, Raccourcis, Fichiers, Avancé. Right pane = form. A toggle `Éditer le TOML` shows `~/.config/csvedit/config.toml` in a text pane (same file; the form is the view).
+Ctrl+, opens a tab "Réglages" (not a modal; a normal tab, so it can sit in split next to a file). Left list: Général, Apparence, Raccourcis, Fichiers, Avancé. Right pane = form. A toggle `Éditer le TOML` shows `~/.config/quoin/config.toml` in a text pane (same file; the form is the view).
 - Live reload: file watched; on valid change the UI updates in <200 ms; invalid TOML -> banner "config.toml ligne 12: valeur inconnue" with the previous config kept; never crashes, never resets.
 - Apparence: theme [Sombre / Clair / Contraste élevé / Système]; font size 11-20 (default 13); row height compact/normal/large; cell font mono toggle. Theme cards show a 4-row mini grid. Custom theme = `[theme.custom]` colour keys; the UI shows contrast ratio per text/bg pair; **below 4,5:1 (3:1 large) shows a warning badge, does not block** (owner decides thresholds).
 - Raccourcis: table (Action | Raccourci | Contexte | Conflit), search box on top (focus on open), click row -> "Appuyez sur la combinaison…" capture, Esc cancels, Backspace clears, `Réinitialiser`. Conflict: row turns warning colour with text `Conflit avec « Fermer l'onglet »` and [Garder les deux / Remplacer]; a conflict never saves silently. (Vim mode and the Vim preset removed, owner 2026-12-13: ADR 0029.) Presets: Défaut, Excel.

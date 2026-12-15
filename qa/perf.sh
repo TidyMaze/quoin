@@ -3,8 +3,8 @@ export LC_ALL=C
 # Usage: qa/perf.sh [binary] [files...]   default files: data/200mb.csv data/1gb.csv ; 3 runs each ; appends to qa/perf-results.md
 # Run ALONE (no builds, agents, dev servers). Load average is recorded; load1>2 marks the block "LOADED".
 Q="$(cd "$(dirname "$0")" && pwd)"; BIN="${1:-}"
-if [ -z "$BIN" ]; then for c in "$Q/../target/release/csvedit"; do [ -x "$c" ] && BIN="$c"; done; fi
-[ -x "$BIN" ] || { echo "no release binary (perf needs target/release/csvedit)"; exit 2; }
+if [ -z "$BIN" ]; then for c in "$Q/../target/release/quoin"; do [ -x "$c" ] && BIN="$c"; done; fi
+[ -x "$BIN" ] || { echo "no release binary (perf needs target/release/quoin)"; exit 2; }
 shift; FILES=("$@"); [ ${#FILES[@]} -eq 0 ] && FILES=("$Q/data/200mb.csv" "$Q/data/1gb.csv")
 R="$Q/perf-results.md"; LOAD=$(sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}')
 [ "${FORCE:-}" != 1 ] && awk "BEGIN{exit !($LOAD>=3)}" && { echo "machine not quiet: load1=$LOAD (>=3); set FORCE=1 to run anyway"; exit 3; }

@@ -1,7 +1,7 @@
 # Export
 
 Purpose: write a table or a query result as CSV, TSV, JSON, JSONL, Markdown, SQL INSERT, XLSX, Parquet.
-Design: [../../../design/files.md](../../../design/files.md) section 7. ADR: 0008. Crate: csvedit-export (Parquet needs `sql`).
+Design: [../../../design/files.md](../../../design/files.md) section 7. ADR: 0008. Crate: quoin-export (Parquet needs `sql`).
 
 ## Behaviour
 Strict refusal on a file with errors. CSV export re-imports with embedded CRLF. JSON keeps column order and CRLF, duplicate header names do not lose columns. SQL output is injection-safe, MySQL dialect escapes backslash and uses backticks; NUL and empty header refused. XLSX limit overflows are errors, never silent truncation. TSV export refuses cells with TAB/newline (control). Overwrite is refused in control `save_as`/`export`.
