@@ -94,7 +94,7 @@ fn table() -> BTreeMap<String, C> {
     // ---- query (DuckDB; tools answer `unsupported` in a build without the `sql` feature)
     for f in ["query", "query_limit", "spawn_query", "open", "register", "typed_view", "copy_select_to"] { put(&format!("query:{f}"), Tool("sql_query")); }
     put("query:group_by", Tool("group_by")); put("query:pivot", Tool("pivot")); put("query:join", Tool("join")); put("query:stats", Tool("table_stats")); put("query:diff", Tool("diff_files"));
-    for f in ["lit", "qi", "unique_names", "from_env", "from_env_with", "free_space", "with_limits", "limits", "setting", "load_path", "columns", "total_rows", "page", "table_name", "db", "copy_to", "copy_to_sized", "try_result", "wait", "cancel"] {
+    for f in ["lit", "qi", "unique_names", "from_env", "from_env_with", "free_space", "from_engine", "with_limits", "limits", "setting", "load_path", "columns", "total_rows", "page", "table_name", "db", "copy_to", "copy_to_sized", "try_result", "wait", "cancel"] {
         put(&format!("query:{f}"), Not("internal to quoin-query (limits, paging and cancellation are handled by sql_query)"));
     }
     // ---- export

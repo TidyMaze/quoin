@@ -39,3 +39,17 @@ fn query_sees_inferred_types_in_t_typed_and_t_stays_text() {
     let o = run(&["query", &f, "SELECT typeof(price) FROM t LIMIT 1", "--format", "csv"]);
     assert!(out(&o).contains("VARCHAR"), "{}", out(&o));
 }
+
+#[cfg(feature = "sql")]
+#[test]
+fn query_hitting_the_spill_cap_says_so_in_french_with_cap_and_folder() {
+    let (d, f) = file(b"a,b\n1,2\n3,4\n");
+    let tmp = d.path().join("spill");
+    let o = Command::new(env!("CARGO_BIN_EXE_quoin")).args(["query", &f, "SELECT s, count(*) AS n FROM (SELECT repeat('x', 200) || i AS s FROM range(1000000) r(i)) GROUP BY s ORDER BY n DESC, s"])
+        .env("QUOIN_SQL_MEMORY_MB", "32").env("QUOIN_SQL_MAX_TEMP_MB", "1").env("QUOIN_SQL_TEMP_DIR", &tmp).output().unwrap();
+    assert!(!o.status.success());
+    let e = String::from_utf8_lossy(&o.stderr);
+    assert!(e.contains("Espace disque insuffisant pour les fichiers temporaires"), "{e}");
+    assert!(e.contains("plafond 1 Mio") && e.contains("Gio") && e.contains(tmp.to_str().unwrap()), "{e}");
+    assert!(!e.contains("failed to offload"), "{e}");
+}
