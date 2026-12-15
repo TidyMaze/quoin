@@ -9,6 +9,7 @@ default = []
 # Parquet and query-result export (pulls DuckDB, bundled: slow first build)
 sql = ["dep:quoin-query"]
 duckdb-bundled = ["sql", "quoin-query/duckdb-bundled"]
+duckdb-download = ["sql", "quoin-query/duckdb-download"]
 
 [dependencies]
 quoin-core = { path = "../quoin-core" }

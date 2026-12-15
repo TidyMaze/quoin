@@ -227,6 +227,8 @@ impl Db {
         if g.is_none() {
             let mut l = limits.clone();
             l.temp_dir = l.temp_dir.join("shared");
+            #[cfg(duckdb_static_ext)]
+            static_ext::register();
             let conn = Connection::open_in_memory()?;
             let mem = l.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
             let free_mb = free_space(&l.temp_dir).map_or(u64::MAX, |f| f >> 20);
@@ -249,6 +251,8 @@ impl Db {
         // one spill directory per Db: dropping one instance must never delete another's files
         static N: AtomicUsize = AtomicUsize::new(0);
         limits.temp_dir = limits.temp_dir.join(format!("db{}", N.fetch_add(1, Ordering::Relaxed)));
+        #[cfg(duckdb_static_ext)]
+        static_ext::register();
         let conn = Connection::open_in_memory()?;
         let mem = limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
         let free_mb = free_space(&limits.temp_dir).map_or(u64::MAX, |f| f >> 20);
@@ -758,5 +762,29 @@ impl Overlay {
         }
         if !self.loose.is_empty() { out = format!("{out} UNION ALL SELECT * FROM {tn}") }
         Ok(format!("CREATE VIEW {} AS {out}", qi(name)))
+    }
+}
+
+/// Official static DuckDB archives keep the extensions out of libduckdb_static.a: each one exports
+/// `duckdb_extension_<name>_describe` and the application registers it once, before the first database is opened.
+#[cfg(duckdb_static_ext)]
+mod static_ext {
+    use std::os::raw::c_void;
+    unsafe extern "C" {
+        fn duckdb_register_static_extension(describe: *const c_void) -> i32;
+        fn duckdb_extension_core_functions_describe(d: *mut c_void) -> i32;
+        fn duckdb_extension_parquet_describe(d: *mut c_void) -> i32;
+        fn duckdb_extension_json_describe(d: *mut c_void) -> i32;
+        fn duckdb_extension_icu_describe(d: *mut c_void) -> i32;
+        fn duckdb_extension_autocomplete_describe(d: *mut c_void) -> i32;
+    }
+    pub fn register() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| unsafe {
+            for (name, f) in [("core_functions", duckdb_extension_core_functions_describe as unsafe extern "C" fn(*mut c_void) -> i32), ("parquet", duckdb_extension_parquet_describe), ("json", duckdb_extension_json_describe), ("icu", duckdb_extension_icu_describe), ("autocomplete", duckdb_extension_autocomplete_describe)] {
+                let rc = duckdb_register_static_extension(f as *const c_void);
+                if rc != 0 { eprintln!("quoin: static DuckDB extension {name} failed to register ({rc})") }
+            }
+        });
     }
 }

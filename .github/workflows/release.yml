@@ -1,7 +1,7 @@
 name: release
 
-# Runs only when a version tag (v*) is pushed. Builds macOS x86_64 (Intel) binaries with DuckDB bundled
-# and attaches them, plus a tarball, to the GitHub Release of that tag.
+# Runs only when a version tag (v*) is pushed. Builds macOS x86_64 (Intel) binaries against DuckDB's official static libs
+# (no C++ compile) and attaches the two standalone binaries and a tarball to the GitHub Release of that tag.
 on:
   push:
     tags: ["v*"]
@@ -16,23 +16,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Build quoin (CLI)
-        run: cargo build --release -p quoin-cli --features duckdb-bundled
-      - name: Build quoin-gui
-        run: cargo build --release -p quoin-gui --features duckdb-bundled
-      - name: Package
-        run: |
-          set -euo pipefail
-          name="quoin-${GITHUB_REF_NAME}-macos-x86_64"
-          mkdir -p "dist/$name"
-          cp target/release/quoin target/release/quoin-gui "dist/$name/"
-          cp README.md LICENSE THIRD-PARTY.md "dist/$name/"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
-          cp target/release/quoin target/release/quoin-gui dist/
-          echo "ASSET=dist/$name.tar.gz" >> "$GITHUB_ENV"
+      # DuckDB is not compiled: qa/release-build.sh downloads the official static archives of DuckDB 2.0.1 (sha256 pinned below),
+      # links them into one standalone binary each, runs the checks (--version, a t_typed sum, no non-system library) and packages.
+      # The sha256 is the GitHub asset digest of duckdb-static-libs-osx-amd64.tar.gz in release v2.0.1 of duckdb/duckdb.
+      - name: Build, check and package
+        run: qa/release-build.sh amd64 c4458122a44182f8e790d2b1e731139d7f8437ce0b14fe5a0e461612979db76b "$GITHUB_REF_NAME"
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" dist/quoin dist/quoin-gui "$ASSET" --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/quoin dist/quoin-gui dist/quoin-"$GITHUB_REF_NAME"-macos-amd64.tar.gz --clobber

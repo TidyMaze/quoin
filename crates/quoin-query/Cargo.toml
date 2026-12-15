@@ -8,6 +8,8 @@ license.workspace = true
 default = []
 # compile DuckDB into the binary (release/publish); default dev builds link the system libduckdb
 duckdb-bundled = ["duckdb/bundled"]
+# link the official prebuilt libduckdb.dylib (downloaded at build time, shipped next to the binaries) instead of compiling DuckDB
+duckdb-download = ["duckdb/download-lib"]
 
 [dependencies]
 quoin-core = { path = "../quoin-core" }

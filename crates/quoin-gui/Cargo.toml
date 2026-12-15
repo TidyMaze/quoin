@@ -41,6 +41,7 @@ default = ["sql"]
 # SQL panel over DuckDB (built only by the query agent: bundled DuckDB is slow to compile)
 sql = ["dep:quoin-query", "quoin-export/sql"]
 duckdb-bundled = ["sql", "quoin-query/duckdb-bundled", "quoin-export/duckdb-bundled"]
+duckdb-download = ["sql", "quoin-query/duckdb-download", "quoin-export/duckdb-download"]
 # Attached mode: a private Unix socket lets an agent (quoin-mcp) read, and with the per-tab switch edit, the open tabs. Off unless config `control = true`.
 control = ["dep:quoin-control"]
 ai = ["dep:quoin-ai", "dep:tokio", "dep:tokio-util"]

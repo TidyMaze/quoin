@@ -13,6 +13,7 @@ path = "src/main.rs"
 default = ["sql"]
 sql = ["quoin-control/sql"]
 duckdb-bundled = ["sql", "quoin-control/duckdb-bundled"]
+duckdb-download = ["sql", "quoin-control/duckdb-download"]
 
 [dependencies]
 quoin-control = { path = "../quoin-control" }
