@@ -1,6 +1,6 @@
 name: release
 
-# Runs only when a version tag (v*) is pushed. Builds macOS arm64 binaries with DuckDB bundled
+# Runs only when a version tag (v*) is pushed. Builds macOS x86_64 (Intel) binaries with DuckDB bundled
 # and attaches them, plus a tarball, to the GitHub Release of that tag.
 on:
   push:
@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 jobs:
-  macos-arm64:
-    runs-on: macos-latest
+  macos-x86_64:
+    runs-on: macos-13
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -23,7 +23,7 @@ jobs:
       - name: Package
         run: |
           set -euo pipefail
-          name="quoin-${GITHUB_REF_NAME}-macos-arm64"
+          name="quoin-${GITHUB_REF_NAME}-macos-x86_64"
           mkdir -p "dist/$name"
           cp target/release/quoin target/release/quoin-gui "dist/$name/"
           cp README.md LICENSE THIRD-PARTY.md "dist/$name/"
