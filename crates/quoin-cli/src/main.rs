@@ -138,7 +138,7 @@ fn run() -> Result<u8, String> {
             report(&t, &i.file, 1000);
             if t.is_read_only() { println!("{}: {} error(s) [{}]", i.file.display(), t.error_count(), t.mode_label()); Ok(1) }
             else {
-                println!("{}: ok, {} rows x {} fields [{}]", i.file.display(), t.nrows(), t.ncols(), t.mode_label());
+                println!("{}: ok, {} rows x {} fields [{}]", i.file.display(), t.nrows() - t.header_rows(), t.ncols(), t.mode_label());
                 let s = t.sniff_delimiter();
                 if !i.sniff && s != t.dialect().delim { println!("hint: delimiter '{}' looks likelier, rerun with --delimiter {}", s as char, if s == b'\t' { "tab".to_string() } else { (s as char).to_string() }) }
                 Ok(0)
@@ -153,7 +153,7 @@ fn run() -> Result<u8, String> {
             if json {
                 let mut v = json!({"file": i.file.display().to_string(), "bytes": size, "encoding": t.encoding().name(), "mode": t.mode_label(),
                     "delimiter": (d.delim as char).to_string(), "quote": d.quote.map(|q| (q as char).to_string()), "header": d.header,
-                    "rows": t.nrows(), "fields": t.ncols(), "eol": {"lf": c[0], "crlf": c[1], "cr": c[2]}, "final_newline": t.has_final_newline(),
+                    "rows": t.nrows() - t.header_rows(), "fields": t.ncols(), "eol": {"lf": c[0], "crlf": c[1], "cr": c[2]}, "final_newline": t.has_final_newline(),
                     "comment_lines": t.comment_lines(), "errors": t.error_count(), "lossy": t.is_lossy()});
                 if let Some(cs) = &cols {
                     v["columns"] = Value::Array(cs.iter().map(|s| json!({"name": s.name, "type": s.ty.name(), "count": s.count, "empty": s.empty,
@@ -162,7 +162,7 @@ fn run() -> Result<u8, String> {
                 println!("{v}");
             } else {
                 println!("file       {}\nsize       {size} bytes\nencoding   {}\nmode       {}\ndelimiter  {:?}  quote {:?}\nheader     {}\nrows       {}\nfields     {}\neol        LF {} CRLF {} CR {}  final newline: {}\nerrors     {}",
-                    i.file.display(), t.encoding().name(), t.mode_label(), d.delim as char, d.quote.map(|q| q as char), d.header, t.nrows(), t.ncols(), c[0], c[1], c[2], t.has_final_newline(), t.error_count());
+                    i.file.display(), t.encoding().name(), t.mode_label(), d.delim as char, d.quote.map(|q| q as char), d.header, t.nrows() - t.header_rows(), t.ncols(), c[0], c[1], c[2], t.has_final_newline(), t.error_count());
                 for s in cols.iter().flatten() { println!("  {:<20} {:<6} n={} empty={} distinct={}{} min={:?} max={:?} mean={:?}", s.name, s.ty.name(), s.count, s.empty, s.distinct, if s.distinct_capped { "+" } else { "" }, s.min, s.max, s.mean) }
             }
             Ok(0)

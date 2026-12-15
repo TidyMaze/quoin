@@ -76,7 +76,10 @@ target/release/quoin-gui big.csv            # --light for the light theme
 target/release/quoin validate data.csv      # every error as FILE:LINE:COL, exit 1 if any
 target/release/quoin info data.csv --stats
 target/release/quoin query data.csv "SELECT city, count(*) FROM t GROUP BY city"
+target/release/quoin query data.csv "SELECT city, sum(price) FROM t_typed GROUP BY city"
 ```
+
+In `query`, `t` has every column as text; `t_typed` has the same columns cast to the types quoin infers (numbers, dates, booleans; a cell that does not fit becomes NULL), so use it for `sum`, `avg` and comparisons. `info` and `validate` count data rows, the header line is not a row.
 
 The command line also has `convert`, `sort`, `join`, `diff`, `export`, `edit`, `select` and `filter`; `quoin --help` lists them.
 

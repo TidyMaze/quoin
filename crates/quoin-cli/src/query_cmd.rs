@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 #[derive(Args, Clone)]
 pub struct QueryArgs {
     #[command(flatten)] i: Input,
-    /// A read-only SQL statement over the table `t` (columns are the header names, all VARCHAR).
+    /// A read-only SQL statement over `t` (columns are the header names, all VARCHAR) or `t_typed` (same columns cast to the inferred types: BIGINT, DOUBLE, BOOLEAN, DATE, TIMESTAMP; a cell that does not fit is NULL). Use `t_typed` for sum, avg, comparisons and date maths.
     sql: Option<String>,
     /// Per-column statistics instead of SQL.
     #[arg(long)] stats: bool,
@@ -74,6 +74,19 @@ fn agg_of(s: &str) -> Result<Agg, String> {
     Ok(match s { "count" => Agg::Count, "sum" => Agg::Sum, "avg" | "mean" => Agg::Avg, "min" => Agg::Min, "max" => Agg::Max, "count_distinct" | "distinct" => Agg::CountDistinct, "median" => Agg::Median, "stddev" => Agg::Stddev, "first" => Agg::First, "last" => Agg::Last, _ => return Err(format!("unknown aggregate {s:?} (count|sum|avg|min|max|count_distinct|median|stddev|first|last)")) })
 }
 
+/// Types for `t_typed`: the sidecar override (type, number locale, date format) when there is one, else the type detected over the first 50 000 rows.
+#[cfg(feature = "sql")]
+fn column_specs(t: &Table, file: &Path) -> Vec<quoin_core::TypeSpec> {
+    let side = quoin_core::Sidecar::load(file).ok().flatten();
+    let names = t.header_names();
+    (0..t.ncols()).map(|c| {
+        if let Some(Ok(sp)) = side.as_ref().and_then(|s| names.get(c).and_then(|n| s.type_of(n))) { return sp }
+        let mut st = t.stats_state(c, None);
+        t.stats_step(&mut st, 50_000);
+        quoin_core::TypeSpec::auto(st.snapshot().ty)
+    }).collect()
+}
+
 fn load(i: &Input) -> Result<(Table, PathBuf), String> { Ok((open_clean(i)?, i.file.clone())) }
 
 /// Write a result in a text format, or to a file for the binary ones. `from` lets Parquet reuse the table path.
@@ -107,6 +120,7 @@ mod sql_cmds {
     pub fn query(a: &QueryArgs) -> Result<u8, String> {
         let (t, path) = load(&a.i)?;
         let db = Db::open(&t, Some(&path)).map_err(e)?;
+        db.typed_view_spec("t", &column_specs(&t, &path)).map_err(e)?;
         let mut r = if a.stats { db.stats("t") }
             else if let Some(g) = &a.group_by {
                 let mut aggs = vec![];

@@ -57,7 +57,7 @@ fn info_stats_json_has_types_and_numbers() {
     let o = run(&["info", &f, "--json", "--stats"]);
     assert!(o.status.success());
     let v: serde_json::Value = serde_json::from_str(&out(&o)).unwrap();
-    assert_eq!((v["rows"].as_u64(), v["fields"].as_u64(), v["errors"].as_u64()), (Some(4), Some(5), Some(0)));
+    assert_eq!((v["rows"].as_u64(), v["fields"].as_u64(), v["errors"].as_u64()), (Some(3), Some(5), Some(0)));
     let cols = v["columns"].as_array().unwrap();
     let ty: Vec<&str> = cols.iter().map(|c| c["type"].as_str().unwrap()).collect();
     assert_eq!(ty, ["int", "float", "date", "bool", "text"]);
@@ -69,7 +69,7 @@ fn info_stats_json_has_types_and_numbers() {
 fn info_stats_text_lists_each_column_and_without_stats_has_none() {
     let (_d, f) = file(b"i,t\n1,a\n2,b\n");
     let t = out(&run(&["info", &f, "--stats"]));
-    assert!(t.contains("rows       3") && t.contains("int") && t.contains("n=2"), "{t}");
+    assert!(t.contains("rows       2") && t.contains("int") && t.contains("n=2"), "{t}");
     let v: serde_json::Value = serde_json::from_str(&out(&run(&["info", &f, "--json"]))).unwrap();
     assert!(v.get("columns").is_none());
 }
