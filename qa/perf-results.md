@@ -236,3 +236,47 @@ One process, 10gb.csv, QUOIN_OP=group,pivot_prev,pivot_csv,pq_sel,pq_all,diff,jo
 
 ## T29 Parquet cache, 10gb.csv, one op per process under timeout 300 (2026-12-14, load 2-5 so labelled loaded)
 Op times (s), CSV vs cached Parquet (cache dir in scratch): group+median 56 vs 69 (cached run includes the one conversion), pivot preview 100 vs 54, pivot csv 73 vs 39, parquet 1M rows 0.65 vs 4.4, parquet whole file 25 vs 15, join 124 vs 98, diff over 5 min both (killed at 300 s). Parquet file 1.95 GB. Peak RSS (max resident) per process 281-684 MB. The conversion took about 70 s within the first process (total 151 s). Diff is measured on 1gb.csv instead: 25.5 s, peak 852 MB. Not done: a standalone timing of the conversion; GUI status-bar progress.
+
+## 2026-12-15T21:14Z T15 quiet-machine run (gui agent; only agent running, load1 recorded before each run)
+Build: release quoin-gui (default features, system Homebrew DuckDB 2.0.1, binary 22 980 784 B), commit 78b701b + uncommitted T35 files. Egui 0.38 + egui_dock. Scripted runs: QUOIN_TIMING=1, 300 PageDown frames, scripts need no vsync so wall ms is the frame loop, not the 60 Hz display. Every run under timeout 300. Medians of 3 runs (GUI) or 2 runs (ops); load1 2.1-3.4 (rows above 3.0 marked loaded). Page cache warm except the first run of each file (200mb first run: win+gpu ready 299.7 ms, 1gb first run: index done 836 ms; medians below exclude that outlier effect).
+### 1. GUI open and scroll (3 runs each, median)
+| file | load1 | win+gpu ready ms | first grid frame ms | index done ms | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB |
+|---|---|---|---|---|---|---|---|---|
+| 200mb.csv | 2.15 | 100.5 | 111.1 | 200.7 | 0.40/0.73 | 0.53/0.86 | 259 | 178 |
+| 1gb.csv | 2.15-2.29 | 98.8 | 112.6 | 603.7 | 0.09/0.71 | 0.19/0.83 | 271 | 180 |
+### 2. egui 0.33 vs 0.38
+Not run: the repository history starts after the 0.38 upgrade (first commit 13 Dec 22:20) and the sources use 0.38 APIs, so only qa/Cargo.lock.egui-0.33 exists, without the 0.33 source to build. The 0.33 numbers stay the old LOADED rows (cpu p99 1.8 ms, RSS 381 MB on 10gb).
+### 3. egui_dock cost, 1gb.csv, 3 runs each for closed and stats panel, 1 run for the others
+| state | load1 | cpu ms p50/p99 | wall ms p50/p99 | max RSS MB | footprint MB | cells per frame |
+|---|---|---|---|---|---|---|
+| bottom panel closed | 2.19-3.06 | 0.09/0.71 | 0.19/0.82 | 271 | 179 | 203 |
+| stats panel docked (3 runs) | 2.19-3.06 | 0.09/0.57 | 0.19/0.66 | 273 | 200 | 91 |
+| group-by panel docked (1 run) | 2.89 | 0.09/0.54 | 0.19/0.64 | 273 | 184 | 91 |
+| sql panel (1 run) | 2.89 | 0.09/0.71 | 0.19/0.83 | 273 | 178 | 203 (footprint as closed: probably not docked at the bottom by panel:sql; not verified) |
+Docked panels shrink the grid (91 cells per frame instead of 203), which is why p99 is lower; per cell the cost is the same, the dock adds no measurable frame cost. Footprint +5 to +21 MB with a panel open.
+### 4. DuckDB memory and time per SQL op (tests/panels_sql_big.rs, ONE op per process, /usr/bin/time -l; time = op itself, wall in brackets includes open+index)
+1gb.csv (14 460 000 rows), 2 runs, system DuckDB, parquet cache off:
+| op | load1 | op time s | wall s | max RSS MB |
+|---|---|---|---|---|
+| open + index only | 2.5 | - | 0.9 | 50 |
+| group-by count + exact median | 2.4 | 3.2 | 3.7 | 413 |
+| pivot preview | 2.3 | 7.5 | 8.0 | 290 |
+| pivot to csv | 2.3 | 6.4 | 6.9 | 262 |
+| parquet 1M-row selection | 2.3 | 0.5 | 1.0 | 481 |
+| parquet whole file (197 MB) | 2.3 | 2.4 | 2.9 | 303 |
+| diff vs itself | 2.3 | - | 21.9 | 479 |
+| join vs itself | 2.5 | - | 7.3 | 428 |
+10gb.csv (142 460 000 rows), parquet cache ON (cache dir in scratch), 2 runs except cold group:
+| op | load1 | op time s | wall s | max RSS MB |
+|---|---|---|---|---|
+| open + index only | 2.3-2.6 | - | 15.1 / 22.7 | 40 |
+| group-by + median, cold (conversion included, loaded) | 3.0 | 49.9 | 71.7 | 546 |
+| same, cached (load 3.0-3.35, slightly loaded) | 3.0-3.35 | 25.6 | 40.5 | 465 |
+| parquet 1M-row selection | 2.6-2.8 | 0.6-0.7 | 17.9 | 372 |
+| parquet whole file (1.94 GB) | 2.4-2.9 | 13.5 | 33.0 | 424 |
+| pivot preview | 2.6 | 51.7-54.0 | 72.7 | 123 |
+| pivot to csv | 2.1-2.2 | 39.1-41.3 | 63.0 | 92 |
+| join vs itself | 2.3-2.6 | FAILED twice (rc 101) | 54-63 | 524-540 at the failure |
+| diff | not run: over 5 min (known, 686 s / 328 s in older sections) |
+Join failure: "Out of Memory Error: failed to offload data block of size 256.0 KiB (13.1 GiB/13.1 GiB used)... 'max_temp_directory_size'". The spill cap is free disk minus 10 GiB; with 24-25 GiB free it is 13.1 GiB and the 10 GB join needs more (T29 ran it, 98 s, when more disk was free). An engine error, not a crash; not an RSS problem.
+Not done: GUI open/scroll on 10gb.csv (the lead asked for 200mb and 1gb), diff on 10gb, a clean 0.33 build.
