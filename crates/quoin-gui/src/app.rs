@@ -100,6 +100,7 @@ pub struct App {
     drag_tab: Option<usize>,
     cancel_job: bool,
     shot: Option<(String, bool)>,
+    shot_since: Option<std::time::Instant>,
     script: std::collections::VecDeque<String>,
     script_wait: u32,
     script_shots: Vec<String>,
@@ -143,7 +144,7 @@ impl App {
             bar_col_scope: false, errors_open: true, char_w: 7.8, page_rows: 30, watcher, watched: HashSet::new(), watch_rx, watch_tx,
             last_title: String::new(), last_disk_check: Instant::now(), timing: Timing::new(t0), cfg_error, quit_ok: false, drag_tab: None, cancel_job: false,
             script: std::env::var("QUOIN_SCRIPT").map(|v| v.split(';').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()).unwrap_or_default(), script_wait: 0, script_shots: vec![],
-            shot: std::env::var("QUOIN_SHOT").ok().map(|p| (p, false)),
+            shot: std::env::var("QUOIN_SHOT").ok().map(|p| (p, false)), shot_since: None,
         };
         app.timing.log("App::new (window + gpu ready)");
         {
@@ -863,7 +864,7 @@ impl eframe::App for App {
             "focus" => self.force_focus = true,
             "text" => raw.events.push(egui::Event::Text(arg.to_string())),
             "paste" => raw.events.push(egui::Event::Paste(arg.replace("\\t", "\t").replace("\\n", "\n"))),
-            "shot" => { self.shot = Some((arg.to_string(), false)); self.timing.grid_frames.push(0.0) }
+            "shot" => { self.shot = Some((arg.to_string(), false)); self.shot_since = Some(std::time::Instant::now()); self.timing.grid_frames.push(0.0) }
             "filter" => { if let Some(d) = self.ws.cur() { self.timing.log(&format!("script: start filter {arg}")); let _ = d.start_filter(arg, None); } }
             "find" => { if let Some(d) = self.ws.cur() { self.timing.log(&format!("script: start find {arg}")); let _ = d.start_find(arg, true); } }
             "sort" => { if let Some(d) = self.ws.cur() { self.timing.log("script: start sort col 2 numeric"); let _ = d.start_sort(arg.parse().unwrap_or(0), SortKind::Numeric, false); } }
@@ -896,7 +897,11 @@ impl eframe::App for App {
                 raw.events.push(egui::Event::PointerButton { pos: egui::pos2(x, y), button: egui::PointerButton::Primary, pressed: false, modifiers: egui::Modifiers::NONE });
             }
             "waitjob" => { if self.ws.docs.iter().any(|d| d.is_busy() || d.is_indexing()) { self.script.push_front(step.clone()) } }
-            "exit" => { self.timing.report(); std::process::exit(0) }
+            "exit" => match crate::script_shot::exit_decision(self.shot.is_some(), self.shot_since.map(|t| t.elapsed()), std::time::Duration::from_secs(15)) {
+                crate::script_shot::ExitDecision::Now => { self.timing.report(); std::process::exit(0) }
+                crate::script_shot::ExitDecision::Wait => self.script.push_front(step.clone()),
+                crate::script_shot::ExitDecision::Fail(m) => { eprintln!("quoin: {m}"); std::process::exit(1) }
+            },
             _ => {
                 let key = if cmd == "key" { arg } else { cmd };
                 let (mods, k) = key.rsplit_once('+').map_or(("", key), |(m, k)| (m, k));
@@ -996,11 +1001,7 @@ impl eframe::App for App {
             if !*asked && self.timing.grid_frames.len() > 6 { *asked = true; ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(|im| { *SHOT_SLOT.lock().unwrap() = Some(im) }))) }
             let img = SHOT_SLOT.lock().unwrap().take();
             if let Some(img) = img {
-                if let Ok(f) = std::fs::File::create(&path) {
-                    let mut enc = png::Encoder::new(std::io::BufWriter::new(f), img.width() as u32, img.height() as u32);
-                    enc.set_color(png::ColorType::Rgba); enc.set_depth(png::BitDepth::Eight);
-                    if let Ok(mut w) = enc.write_header() { let _ = w.write_image_data(&img.pixels().iter().flat_map(|c| c.to_array()).collect::<Vec<u8>>()); }
-                }
+                if let Err(m) = crate::script_shot::write_png(path, &img) { eprintln!("quoin: {m}"); std::process::exit(1) }
                 self.timing.log("screenshot saved"); self.shot = None;
             }
             ctx.request_repaint();

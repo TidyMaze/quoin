@@ -8,6 +8,7 @@ pub mod keymap;
 pub mod model;
 pub mod theme;
 pub mod rowset;
+pub mod script_shot;
 pub mod panels;
 #[cfg(feature = "ai")]
 pub mod ai_flow;
