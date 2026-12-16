@@ -47,7 +47,24 @@ impl Dock {
     pub fn shows_tab_bar(&self) -> bool { self.state.iter_all_tabs().any(|(_, t)| *t != DockTab::Grid) }
     pub fn show<V: TabViewer<Tab = DockTab>>(&mut self, ui: &mut egui::Ui, viewer: &mut V) {
         let mut style = Style::from_egui(ui.style().as_ref());
+        // redesign B+C (ADR 0032): the bottom group is a flat tab strip (36 px) on the panel background, active tab in fg and strong, others muted
+        let dark = ui.visuals().dark_mode;
+        let p = crate::theme::Palette::of(if dark { crate::keymap::Theme::Dark } else { crate::keymap::Theme::Light });
+        style.tab_bar.height = crate::theme::layout::BOTTOM_TAB_H;
+        style.tab_bar.bg_fill = p.bottom_bg; style.tab_bar.hline_color = p.border_subtle; style.tab_bar.corner_radius = egui::CornerRadius::ZERO;
+        for (s, fg) in [(&mut style.tab.active, p.text), (&mut style.tab.focused, p.text), (&mut style.tab.active_with_kb_focus, p.text), (&mut style.tab.focused_with_kb_focus, p.text), (&mut style.tab.inactive, p.dim), (&mut style.tab.inactive_with_kb_focus, p.dim), (&mut style.tab.hovered, p.text)] {
+            s.bg_fill = p.bottom_bg; s.outline_color = egui::Color32::TRANSPARENT; s.text_color = fg; s.corner_radius = egui::CornerRadius::ZERO;
+        }
+        style.tab.tab_body.bg_fill = p.bottom_bg; style.tab.tab_body.stroke = egui::Stroke::NONE;
+        style.tab.hline_below_active_tab_name = true;
+        style.separator.color_idle = p.border_subtle;
         if !self.shows_tab_bar() { style.tab_bar.height = 0.0; style.tab_bar.hline_color = egui::Color32::TRANSPARENT; style.tab_bar.inner_margin = egui::Margin::ZERO }
-        DockArea::new(&mut self.state).style(style).show_close_buttons(true).show_inside(ui, viewer);
+        // the grid's own leaf never shows a tab bar: the file tabs above already name it (only the bottom strip has tabs)
+        for node in self.state.main_surface_mut().iter_mut() {
+            if node.is_leaf() { let only_grid = node.tabs().is_some_and(|t| t.iter().all(|x| *x == DockTab::Grid)); node.set_tab_bar_hidden(only_grid) }
+        }
+        style.tab.tab_body.hidden_tab_bar_drag_height = Some(0.0);
+        style.buttons.show_tab_bar_color = egui::Color32::TRANSPARENT; style.buttons.show_tab_bar_active_color = egui::Color32::TRANSPARENT; style.buttons.show_tab_bar_size = 0.0;
+        DockArea::new(&mut self.state).style(style).show_close_buttons(true).show_leaf_collapse_buttons(false).show_leaf_close_all_buttons(false).hidable_tab_bars(true).show_inside(ui, viewer);
     }
 }

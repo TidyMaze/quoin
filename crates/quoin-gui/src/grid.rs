@@ -5,7 +5,7 @@ use crate::theme::Palette;
 use quoin_core::SortKind;
 use eframe::egui::{self, Align2, Color32, CursorIcon, FontId, Key, Modifiers, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
 
-pub const ROW_H: f32 = 24.0;
+pub const ROW_H: f32 = 32.0; // tokens [layout] grid_row_v2 (redesign B+C)
 pub const HEADER_H: f32 = 36.0;
 pub const GROUP_H: f32 = 20.0;
 pub const BAR: f32 = 14.0;
@@ -103,7 +103,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
             for i in first..last {
                 let y = body.top() + (i - first) as f32 * ROW_H - y_off;
                 let cell = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w, ROW_H));
-                if i % 2 == 1 { painter.rect_filled(cell, 0.0, p.bg_alt); }
+                if i == cur.0 { painter.rect_filled(cell, 0.0, p.accent_bg); } // redesign: the cursor row is tinted, no zebra
                 if i >= sel.0.0 && i <= sel.1.0 && j >= sel.0.1 && j <= sel.1.1 { painter.rect_filled(cell, 0.0, p.sel_fill); }
                 let t = doc.cell_preview(i, j, maxc);
                 cells += 1;
@@ -113,7 +113,6 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
                     else { painter.text(Pos2::new(x + 5.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::LEFT_TOP, t, font.clone(), p.text); }
                 }
             }
-            painter.line_segment([Pos2::new(x + w, body.top()), Pos2::new(x + w, body.bottom())], Stroke::new(1.0, p.grid));
         }
     };
     pass(&body_painter, false, doc);
@@ -131,13 +130,22 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
         body_painter.rect_stroke(Rect::from_min_size(Pos2::new(x, y), Vec2::new(doc.col_width(cur.1), ROW_H)), 0.0, Stroke::new(2.0, p.cursor), StrokeKind::Inside);
     }
 
+    // bad rows (redesign): the number goes to the error colour (gutter below) and a named bad field gets a wavy underline in error_line
+    let marks = doc.error_marks(first, last);
+    for &(i, f) in &marks {
+        let Some(j) = f.filter(|j| vis.contains(j)) else { continue };
+        let x = col_x(doc, &lay, j, &offs); let w = doc.col_width(j);
+        let y = body.top() + (i - first) as f32 * ROW_H - y_off + (ROW_H + FONT) / 2.0 + 1.0;
+        let pts: Vec<Pos2> = (0..=((w - 10.0) / 3.0).max(1.0) as usize).map(|k| Pos2::new(x + 5.0 + k as f32 * 3.0, y + if k % 2 == 0 { 0.0 } else { 2.0 })).collect();
+        body_painter.add(egui::Shape::line(pts, Stroke::new(1.0, p.error_line)));
+    }
     // ---- gutter ----
     let gp = ui.painter_at(Rect::from_min_max(Pos2::new(rect.left(), body.top()), Pos2::new(body.left(), body.bottom())));
     gp.rect_filled(Rect::from_min_max(Pos2::new(rect.left(), body.top()), Pos2::new(body.left(), body.bottom())), 0.0, p.gutter_bg);
     for i in first..last {
         let y = body.top() + (i - first) as f32 * ROW_H - y_off;
         let active = i >= sel.0.0 && i <= sel.1.0;
-        gp.text(Pos2::new(body.left() - 8.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::RIGHT_TOP, (doc.trow(i) + 1 - doc.table().header_rows()).to_string(), font.clone(), if active { p.accent } else { p.dim });
+        gp.text(Pos2::new(body.left() - 8.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::RIGHT_TOP, (doc.trow(i) + 1 - doc.table().header_rows()).to_string(), font.clone(), if marks.iter().any(|m| m.0 == i) { p.error } else if active { p.accent } else { p.dim });
     }
     // gutter click: select row
     let gutter_rect = Rect::from_min_max(Pos2::new(rect.left(), body.top()), Pos2::new(body.left(), body.bottom()));
@@ -437,7 +445,7 @@ pub fn auto_scroll() -> Option<f64> {
 fn _unused(_: Color32) {}
 
 /// `text` cut with an ellipsis so that it is at most `max_w` wide in the proportional font of `size` (header names are not monospace).
-fn ellipsize(ctx: &egui::Context, text: &str, size: f32, max_w: f32) -> String {
+pub(crate) fn ellipsize(ctx: &egui::Context, text: &str, size: f32, max_w: f32) -> String {
     let width = |s: &str| ctx.fonts_mut(|f| f.layout_no_wrap(s.to_string(), FontId::proportional(size), Color32::WHITE).size().x);
     if width(text) <= max_w { return text.to_string() }
     let chars: Vec<char> = text.chars().collect();

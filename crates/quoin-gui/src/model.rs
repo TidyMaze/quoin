@@ -218,6 +218,22 @@ impl Doc {
         let ty = self.col_type(j);
         crate::panels::typing::Choice::word(ty)
     }
+    /// The effective type of view column `j` (side bar icon and type word).
+    pub fn col_kind(&mut self, j: usize) -> quoin_core::ColType { self.col_type(j) }
+    /// Error marks of view rows `first..last` (grid: bad row number, underlined field): (view row, view column of the bad field).
+    pub fn error_marks(&self, first: usize, last: usize) -> Vec<(usize, Option<usize>)> {
+        let t = self.tr();
+        let errs = t.errors();
+        if errs.is_empty() { return vec![] }
+        let mut out = vec![];
+        for i in first..last.min(self.nrows()) {
+            let tr = self.trow(i);
+            for e in errs.iter().filter(|e| e.row == Some(tr)) {
+                out.push((i, e.field.and_then(|f| self.cols.order.iter().position(|&o| o == f))));
+            }
+        }
+        out
+    }
     pub fn is_numeric_col(&mut self, j: usize) -> bool { matches!(self.col_type(j), quoin_core::ColType::Int | quoin_core::ColType::Float) }
     fn col_type(&mut self, j: usize) -> quoin_core::ColType {
         let c = self.tcol(j);

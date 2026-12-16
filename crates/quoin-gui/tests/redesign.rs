@@ -1,0 +1,41 @@
+//! Redesign B+C (T39, ADR 0032): the data the new layout shows.
+use quoin_core::OpenOptions;
+use quoin_gui::model::Doc;
+
+fn open(text: &str) -> (tempfile::TempDir, Doc) {
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("t.csv");
+    std::fs::write(&p, text).unwrap();
+    let d = Doc::open(&p, &OpenOptions::default()).unwrap();
+    (dir, d)
+}
+
+/// The grid marks a bad row: its number in the error colour, and the bad field underlined when the error names one.
+#[test]
+fn row_marks_name_the_bad_rows_in_view_and_their_field() {
+    let (_d, doc) = open("a,b\n1,2\n3,4,5\n6,7\n");
+    let marks = doc.error_marks(0, doc.nrows());
+    assert!(!marks.is_empty(), "the 3-field row is an error");
+    assert!(marks.iter().all(|(i, _)| *i == 1), "only view row 1 (the '3,4,5' record) is marked: {marks:?}");
+    let (_d, ok) = open("a,b\n1,2\n");
+    assert!(ok.error_marks(0, ok.nrows()).is_empty());
+}
+
+/// The side bar lists the open file's folder: CSV/TSV files only, sorted, the open file included.
+#[test]
+fn folder_files_lists_csv_and_tsv_siblings_sorted() {
+    let dir = tempfile::tempdir().unwrap();
+    for n in ["b.tsv", "a.csv", "notes.txt", "c.CSV"] { std::fs::write(dir.path().join(n), "x\n1\n").unwrap() }
+    std::fs::create_dir(dir.path().join("sub.csv")).unwrap();
+    let names: Vec<String> = quoin_gui::sidebar::folder_files(&dir.path().join("a.csv")).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    assert_eq!(names, ["a.csv", "b.tsv", "c.CSV"]);
+}
+
+/// A column's icon in the side bar follows its type (mockup: # integer, 1.2 decimal, D date, Aa text).
+#[test]
+fn column_type_icons() {
+    use quoin_gui::sidebar::type_icon;
+    let (_d, mut doc) = open("id,price,day,name,ok\n1,2.5,2026-01-02,Ann,true\n2,3.0,2026-01-03,Bob,false\n");
+    let icons: Vec<&str> = (0..doc.ncols()).map(|j| type_icon(doc.col_kind(j))).collect();
+    assert_eq!(icons, ["#", "1.2", "D", "Aa", "T/F"]);
+}

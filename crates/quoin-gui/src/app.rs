@@ -104,6 +104,8 @@ pub struct App {
     script: std::collections::VecDeque<String>,
     script_wait: u32,
     script_shots: Vec<String>,
+    /// Side bar: (open file, its folder's CSV/TSV files, read at): re-read every 3 s or when the open file changes.
+    side_files: Option<(PathBuf, Vec<PathBuf>, Instant)>,
 }
 
 impl App {
@@ -138,7 +140,7 @@ impl App {
             ai,
             #[cfg(feature = "sql")]
             sql_script: None,
-            force_focus: false,
+            force_focus: false, side_files: None,
             #[cfg(feature = "sql")]
             sql: (None, false),
             dock: Dock::new(), registry: crate::panels::Registry::default(), ws: Workspace::default(), res: Resolver::new(cfg), pal: Palette::of(theme), theme, open_rx, open_tx, loading: vec![], dialog: None, bar: None, bar_text: String::new(),
@@ -446,15 +448,17 @@ impl App {
                 let dirty = d.is_dirty();
                 let name = d.title(); let name = name.strip_suffix(" *").unwrap_or(&name).to_string();
                 let fg = if active { pal.text } else { pal.dim };
-                let galley = ui.painter().layout_no_wrap(name, egui::FontId::proportional(13.0), fg);
+                let galley = ui.painter().layout_no_wrap(name, egui::FontId::proportional(13.5), fg);
                 let mod_g = dirty.then(|| ui.painter().layout_no_wrap(t("tab.modified").to_string(), egui::FontId::proportional(11.0), pal.dim));
-                let w = 12.0 + galley.size().x + mod_g.as_ref().map_or(0.0, |g| 18.0 + g.size().x) + 8.0 + 16.0 + 8.0;
-                let (rect, r) = ui.allocate_exact_size(egui::vec2(w, 32.0), egui::Sense::click_and_drag());
+                let w = 14.0 + galley.size().x + mod_g.as_ref().map_or(0.0, |g| 18.0 + g.size().x) + 8.0 + 16.0 + 8.0;
+                let (rect, r) = ui.allocate_exact_size(egui::vec2(w, crate::theme::layout::TAB_H), egui::Sense::click_and_drag());
                 let hover = r.hovered();
                 let p = ui.painter();
-                if active { p.rect_filled(rect, 0.0, pal.bg); p.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), 2.0)), 0.0, pal.accent); }
-                else if hover { p.rect_filled(rect, 0.0, pal.bg_hover); }
-                let mut x = rect.left() + 12.0;
+                // redesign B+C: the active tab is a sheet joined to the page (rounded top, subtle outline, no bottom edge)
+                let cr = egui::CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 };
+                if active { p.rect_filled(rect, cr, pal.bg); let s = egui::Stroke::new(1.0, pal.border_subtle); p.line(vec![rect.left_bottom(), rect.left_top() + egui::vec2(0.0, 8.0), rect.left_top() + egui::vec2(8.0, 0.0), rect.right_top() - egui::vec2(8.0, 0.0), rect.right_top() + egui::vec2(0.0, 8.0), rect.right_bottom()], s); }
+                else if hover { p.rect_filled(rect, cr, pal.bg_hover); }
+                let mut x = rect.left() + 14.0;
                 p.galley(egui::pos2(x, rect.center().y - galley.size().y / 2.0), galley.clone(), fg);
                 x += galley.size().x;
                 if let Some(g) = mod_g { x += 8.0; p.circle_filled(egui::pos2(x + 3.0, rect.center().y), 3.0, pal.warn); x += 10.0; p.galley(egui::pos2(x, rect.center().y - g.size().y / 2.0), g, pal.dim); }
@@ -472,6 +476,108 @@ impl App {
         if let Some((a, b)) = swap { let d = self.ws.docs.remove(a); self.ws.docs.insert(b, d); self.ws.active = b }
         if let Some(i) = select { self.ws.active = i }
         if let Some(i) = close { self.close_tab(i) }
+    }
+
+    /// Left side bar (redesign B+C, ADR 0032): app mark, the open file's folder (CSV/TSV), then its columns with type icon and word.
+    fn ui_sidebar(&mut self, ui: &mut egui::Ui) {
+        use crate::theme::layout as l;
+        let pal = self.pal;
+        ui.spacing_mut().item_spacing.y = 3.0;
+        ui.horizontal(|ui| {
+            ui.add_space(8.0);
+            let (r, _) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), egui::Sense::hover());
+            ui.painter().rect_filled(r, 6.0, pal.accent_strong);
+            ui.painter().text(r.center(), Align2::CENTER_CENTER, "q", egui::FontId::proportional(14.0), pal.on_accent_strong);
+            ui.add_space(4.0);
+            ui.label(RichText::new("quoin").strong().color(pal.text));
+        });
+        ui.add_space(10.0);
+        let canon = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let cur_path = self.ws.docs.get(self.ws.active).and_then(|d| d.path().map(|p| canon(p)));
+        if let Some(cp) = &cur_path {
+            let stale = self.side_files.as_ref().is_none_or(|(p, _, at)| p != cp || at.elapsed() > Duration::from_secs(3));
+            if stale { self.side_files = Some((cp.clone(), crate::sidebar::folder_files(cp), Instant::now())) }
+        } else { self.side_files = None }
+        let mut open: Option<PathBuf> = None;
+        if let (Some(cp), Some((_, files, _))) = (&cur_path, &self.side_files) {
+            let folder = cp.parent().and_then(|d| d.file_name()).map_or(String::new(), |n| n.to_string_lossy().into_owned());
+            ui.horizontal(|ui| { ui.add_space(8.0); ui.label(RichText::new(folder).size(12.0).strong().color(pal.dim)); });
+            for f in files.iter().take(12) {
+                let is_cur = f == cp;
+                let name = f.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned());
+                let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), l::SIDEBAR_ITEM_H), egui::Sense::click());
+                if is_cur || resp.hovered() { ui.painter().rect_filled(r, 6.0, pal.bg_hover); }
+                ui.painter().text(egui::pos2(r.left() + 8.0, r.center().y), Align2::LEFT_CENTER, ph::TABLE, egui::FontId::new(15.0, egui::FontFamily::Name("icons".into())), if is_cur { pal.accent } else { pal.dim });
+                ui.painter().text(egui::pos2(r.left() + 31.0, r.center().y), Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), pal.text);
+                if resp.clicked() && !is_cur { open = Some(f.clone()) }
+            }
+        }
+        if let Some(p) = open {
+            match self.ws.docs.iter().position(|d| d.path().map(|x| canon(x)) == Some(p.clone())) { Some(i) => self.ws.active = i, None => { let ctx = ui.ctx().clone(); self.start_open(&ctx, p, OpenOptions::default()) } }
+        }
+        let Some(d) = self.ws.docs.get_mut(self.ws.active) else { return };
+        if d.is_sorting() { return }
+        ui.add_space(14.0);
+        ui.horizontal(|ui| { ui.add_space(8.0); ui.label(RichText::new(t("side.columns")).size(12.0).strong().color(pal.dim)); });
+        let cur_col = d.cursor().1;
+        let mut pick: Option<usize> = None;
+        egui::ScrollArea::vertical().id_salt("side_cols").auto_shrink([false, false]).show_rows(ui, l::SIDEBAR_COL_H + 3.0, d.ncols(), |ui, range| {
+            for j in range {
+                let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), l::SIDEBAR_COL_H), egui::Sense::click());
+                if j == cur_col || resp.hovered() { ui.painter().rect_filled(r, 6.0, pal.bg_hover); }
+                let icon = crate::sidebar::type_icon(d.col_kind(j));
+                let word = d.type_label(j);
+                let p = ui.painter();
+                p.text(egui::pos2(r.left() + 8.0, r.center().y), Align2::LEFT_CENTER, icon, egui::FontId::monospace(11.0), pal.dim);
+                let ww = p.layout_no_wrap(word, egui::FontId::proportional(12.0), pal.dim);
+                let name_w = r.width() - 42.0 - ww.size().x - 12.0;
+                let name = crate::grid::ellipsize(ui.ctx(), &d.header(j), 13.0, name_w);
+                p.text(egui::pos2(r.left() + 42.0, r.center().y), Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), pal.text);
+                p.galley(egui::pos2(r.right() - 8.0 - ww.size().x, r.center().y - ww.size().y / 2.0), ww, pal.dim);
+                if resp.clicked() { pick = Some(j) }
+            }
+        });
+        if let Some(j) = pick { d.select_col(j); d.reveal = true }
+    }
+
+    /// File header (redesign B+C): file name as a title, chips (Strict, encoding · delimiter · line ends, rows), then Filter / Group / Stats.
+    fn ui_file_header(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        use crate::theme::layout as l;
+        let pal = self.pal;
+        let Some(d) = self.ws.docs.get(self.ws.active) else { return };
+        let mut act: Option<Action> = None; let mut toggle: Option<&'static str> = None;
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 8.0;
+            let name = d.title(); let name = name.strip_suffix(" *").unwrap_or(&name).to_string();
+            ui.label(RichText::new(name).size(l::HEADER_TITLE).strong().color(pal.text));
+            ui.add_space(8.0);
+            let chip = |ui: &mut egui::Ui, text: String, fg: egui::Color32, bg: egui::Color32, strong: bool| {
+                egui::Frame::new().fill(bg).corner_radius(l::CHIP_H / 2.0).inner_margin(egui::Margin::symmetric(10, 4)).show(ui, |ui| {
+                    let rt = RichText::new(text).size(12.0).color(fg); ui.label(if strong { rt.strong() } else { rt });
+                }).response
+            };
+            let (icon, word, fg, bg) = match d.badge() {
+                Badge::Strict => (ph::CHECK, t("st.strict").to_string(), pal.ok, pal.ok_bg),
+                Badge::StrictErrors(n) => (ph::X_CIRCLE, format!("{} \u{b7} {}", t("st.strict"), if n == 1 { t("st.problem1").to_string() } else { tf("st.problems", &[("n", fmt_n(n))]) }), pal.error, pal.error_bg),
+                Badge::Indexing(p) => (ph::CIRCLE_NOTCH, format!("{} \u{b7} {} {p} %", t("st.strict"), t("status.indexing")), pal.info, pal.info_bg),
+                Badge::Lenient(f) => (ph::WARNING, format!("{} ({f})", t("st.lenient")), pal.warn, pal.warn_bg),
+            };
+            chip(ui, format!("{icon} {word}"), fg, bg, true);
+            let tb = d.table();
+            let delim = match tb.dialect().delim { b',' => t("hdr.comma").to_string(), b';' => t("hdr.semicolon").to_string(), b'\t' => t("hdr.tab").to_string(), b'|' => t("hdr.pipe").to_string(), c => format!("'{}'", c as char) };
+            let fmt = format!("{} \u{b7} {delim} \u{b7} {}", tb.encoding().name(), tb.default_eol().name());
+            drop(tb);
+            chip(ui, fmt, pal.text, pal.chip_bg, false);
+            chip(ui, tf("hdr.rows", &[("n", fmt_n(d.nrows()))]), pal.text, pal.chip_bg, false);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let b = |ui: &mut egui::Ui, s: &str| ui.add(egui::Button::new(RichText::new(s).color(pal.dim)).frame(false).min_size(egui::vec2(0.0, 30.0))).clicked();
+                if b(ui, t("hdr.stats")) { toggle = Some("stats") }
+                if b(ui, t("hdr.group")) { toggle = Some("groupby") }
+                if b(ui, t("hdr.filter")) { act = Some(Action::Filter) }
+            });
+        });
+        if let Some(id) = toggle { self.registry.toggle(id); }
+        if let Some(a) = act { self.act(ctx, a) }
     }
 
     fn ui_bar(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
@@ -508,27 +614,27 @@ impl App {
         if d.is_sorting() { ui.horizontal(|ui| { ui.spinner(); ui.label(t("job.sort")); }); return }
         #[cfg(feature = "control")]
         let mut agent_cancel = false;
+        let mut open_problems = false;
         ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(12.0));
         ui.style_mut().visuals.override_text_color = Some(pal.dim);
-        ui.horizontal(|ui| {
-            // badge: a pill with colour + phosphor icon + words, never colour alone (design/pass-1.md item 4)
-            let (icon, label, fg, bg, tip) = match d.badge() {
-                Badge::Strict => (ph::SHIELD_CHECK, format!("{} \u{b7} 0 {}", t("status.strict"), t("status.error1")), pal.ok, pal.ok_bg, t("tip.strict_ok").to_string()),
-                Badge::StrictErrors(n) => (ph::X_CIRCLE, format!("{} \u{b7} {n} {} \u{b7} {}", t("status.strict"), t("status.errors"), t("status.readonly")), pal.error, pal.error_bg, t("tip.strict_err").to_string()),
-                Badge::Indexing(p) => (ph::CIRCLE_NOTCH, format!("{} \u{b7} {} {p} %", t("status.strict"), t("status.indexing")), pal.info, pal.info_bg, t("load.readonly").to_string()),
-                Badge::Lenient(f) => (ph::WARNING, format!("{} ({f})", t("status.lenient")), pal.warn, pal.warn_bg, format!("LENIENT({f})")),
+        ui.set_min_height(crate::theme::layout::STATUS_H - 10.0);
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = 18.0;
+            // redesign B+C: status = colour + icon + word, never colour alone
+            let (strict_txt, strict_col, tip) = match d.badge() {
+                Badge::Lenient(f) => (format!("{} {}", ph::WARNING, t("st.lenient")), pal.warn, format!("LENIENT({f})")),
+                Badge::Indexing(p) => (format!("{} {} {p} %", ph::CIRCLE_NOTCH, t("status.indexing")), pal.info, t("load.readonly").to_string()),
+                Badge::StrictErrors(_) => (format!("{} {}", ph::CHECK, t("st.strict")), pal.ok, t("tip.strict_err").to_string()),
+                Badge::Strict => (format!("{} {}", ph::CHECK, t("st.strict")), pal.ok, t("tip.strict_ok").to_string()),
             };
-            egui::Frame::new().fill(bg).corner_radius(12.0).inner_margin(egui::Margin::symmetric(8, 1)).show(ui, |ui| {
-                ui.label(RichText::new(format!("{icon} {label}")).color(fg).strong());
-            }).response.on_hover_text(tip);
+            ui.label(RichText::new(strict_txt).color(strict_col).strong()).on_hover_text(tip);
+            let ne = d.error_count();
+            if ne > 0 && ui.add(egui::Label::new(RichText::new(format!("{} {}", ph::X, if ne == 1 { t("st.problem1").to_string() } else { tf("st.problems", &[("n", fmt_n(ne))]) })).color(pal.error).strong()).sense(egui::Sense::click())).clicked() { open_problems = true }
             let t_ = d.table();
             let n = d.nrows();
-            ui.label(format!("{} {} \u{d7} {}{}", fmt_n(n), t("status.rows"), d.ncols(), if d.hidden_count() > 0 { tf("st.hidden", &[("n", d.hidden_count().to_string())]) } else { String::new() }));
-            ui.separator();
-            ui.label(format!("{}  {}  {}", match t_.dialect().delim { b'\t' => "TAB".to_string(), c => format!("'{}'", c as char) }, t_.encoding().name(), t_.default_eol().name()));
-            ui.separator();
+            if d.hidden_count() > 0 { ui.label(tf("st.hidden", &[("n", d.hidden_count().to_string())]).trim().to_string()); }
             let (r, c) = d.cursor();
-            if n > 0 { ui.label(tf("st.pos", &[("r", fmt_n(d.trow(r) + 1 - t_.header_rows())), ("c", (c + 1).to_string())])); }
+            if n > 0 { ui.label(tf("st.cell", &[("r", fmt_n(d.trow(r) + 1 - t_.header_rows())), ("col", d.header(c))])); }
             drop(t_);
             #[cfg(feature = "control")]
             if let Some(h) = self.control.as_ref().filter(|h| h.agent_connected()) {
@@ -560,10 +666,18 @@ impl App {
             if !d.status().is_empty() { ui.separator(); ui.label(RichText::new(d.status()).color(pal.dim)); }
             if let Some(e) = &self.cfg_error { ui.separator(); ui.label(RichText::new(e).color(pal.error)); }
             let edits = d.table().undo_depth();
-            if edits > 0 { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(format!("{} : {edits} {}", t("tab.modified"), if edits == 1 { t("st.edit1") } else { t("st.editn") })); }); }
+            let dirty = d.is_dirty();
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 18.0;
+                if dirty && edits > 0 { ui.label(RichText::new(format!("{} : {edits} {}", t("tab.modified"), if edits == 1 { t("st.edit1") } else { t("st.editn") })).color(pal.warn)); }
+                else if dirty { ui.label(RichText::new(t("tab.modified")).color(pal.warn)); }
+                else { ui.label(t("st.clean")); }
+                ui.label(t("st.bytes"));
+            });
         });
         #[cfg(feature = "control")]
         if agent_cancel { if let Some(h) = self.control.as_mut() { h.cancel_running() } }
+        if open_problems { self.errors_open = true }
     }
 
     fn ui_banner(&mut self, root: &mut egui::Ui) {
@@ -600,7 +714,7 @@ impl App {
     fn dock_title(&self, tab: DockTab) -> String {
         match tab {
             DockTab::Grid => t("tab.grid").to_string(), // the file name is in the app tab row (design/pass-1.md item 2)
-            DockTab::Errors => t("errors.title").to_string(),
+            DockTab::Errors => { let n = self.ws.docs.get(self.ws.active).map_or(0, |d| d.error_count()); format!("{}  {}", t("tab.problems"), fmt_n(n)) }
             DockTab::Sql => "SQL".into(),
             DockTab::Ai => format!("{}  {}", ph::SPARKLE, t("app.ai_btn")),
             DockTab::Panel(id) => self.registry.title(id).unwrap_or_else(|| id.to_string()),
@@ -958,11 +1072,15 @@ impl eframe::App for App {
             self.char_w = ctx.fonts_mut(|f| f.glyph_width(&egui::FontId::monospace(grid::FONT), 'M'));
         }
 
-        egui::Panel::top("menu").show(root, |ui| self.ui_menu(ctx, ui));
-        egui::Panel::top("tabs").show(root, |ui| self.ui_tabs(ui));
-        if self.bar.is_some() { egui::Panel::top("bar").show(root, |ui| self.ui_bar(ctx, ui)); }
+        // redesign B+C (ADR 0032): status bar across the window, side bar on the left, then menu, file tabs, banner, file header over the dock
+        let pal = self.pal;
+        egui::Panel::bottom("status").frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin::symmetric(16, 5)).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_status(ui));
+        egui::Panel::left("sidebar").exact_size(crate::theme::layout::SIDEBAR_W).resizable(false).frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin { left: 10, right: 10, top: 14, bottom: 8 }).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_sidebar(ui));
+        egui::Panel::top("menu").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 12, right: 12, top: 4, bottom: 0 })).show(root, |ui| self.ui_menu(ctx, ui));
+        egui::Panel::top("tabs").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 0 })).show(root, |ui| self.ui_tabs(ui));
         self.ui_banner(root);
-        egui::Panel::bottom("status").frame(egui::Frame::new().fill(self.pal.bg_panel).inner_margin(egui::Margin::symmetric(8, 3)).stroke(egui::Stroke::new(1.0, self.pal.grid))).show(root, |ui| self.ui_status(ui));
+        if self.ws.docs.get(self.ws.active).is_some_and(|d| !d.is_sorting()) { egui::Panel::top("file_header").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 24, right: 24, top: 14, bottom: 10 })).show(root, |ui| self.ui_file_header(ctx, ui)); }
+        if self.bar.is_some() { egui::Panel::top("bar").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 24, right: 24, top: 0, bottom: 8 })).show(root, |ui| self.ui_bar(ctx, ui)); }
         // lazily built panels, then the dock: flags (menu, banner, shortcuts) -> dock tabs, and back when the user closes a tab
         #[cfg(feature = "sql")]
         if self.sql.1 && self.sql.0.is_none() { match crate::sql_panel::SqlPanel::new() { Ok(p) => self.sql.0 = Some(p), Err(e) => { self.sql.1 = false; if let Some(d) = self.ws.cur() { d.set_status(tf("st.sql_err", &[("e", e.to_string())])) } } } }
@@ -975,10 +1093,9 @@ impl eframe::App for App {
         #[cfg(feature = "ai")]
         self.dock.sync(&DockTab::Ai, self.ai.as_ref().is_some_and(|(_, o)| *o));
         for id in self.registry.ids() { let want = self.registry.is_open(id); self.dock.sync(&DockTab::Panel(id), want); }
-        let pal = self.pal;
         let mut dock = std::mem::take(&mut self.dock);
         let mut out = GridOut::default();
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal.bg)).show(root, |ui| {
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal.bg).inner_margin(egui::Margin { left: 24, right: 0, top: 0, bottom: 0 })).show(root, |ui| {
             let mut v = AppViewer { app: self, out: GridOut::default() };
             dock.show(ui, &mut v);
             out = v.out;

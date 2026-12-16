@@ -1,40 +1,55 @@
-# quoin design tokens v1 (owner: ux-global). Check: python3 design/check_contrast.py
+# quoin design tokens v2 (owner: ux-global). Check: python3 design/check_contrast.py
+# v2 (2026-12-16, T39): colours from the redesign B+C mockups design/redesign/Hybrid.dc.html (light) and HybridDark.dc.html (dark).
+#   Not in the mockups, chosen to pass check_contrast: border (3:1 UI boundary; the mockups only draw decorative lines),
+#   fg_disabled, bg_raised (dark), chart_* (kept from v1), dark on_accent (#fff on the dark accent #4a9eff is 2.8:1, so text on
+#   the accent is dark; the mockup's white-on-blue Run button uses accent_strong + on_accent_strong instead).
 # Rule: status is never colour alone: always colour + icon + word (see global.md).
 [meta]
-version = 1
+version = 2
 font_ui = "Inter, system-ui, sans-serif"
 font_mono = "IBM Plex Mono, ui-monospace, monospace"
 
 [color.dark]
-bg_app = "#14161a"        # window, grid background
-bg_panel = "#1a1d23"      # tabs, toolbar, inspector, status bar
-bg_raised = "#232730"     # menus, palette, popovers
-bg_row_alt = "#171a1f"    # zebra
-bg_hover = "#2a2e36"
-border = "#6b7686"        # 3:1 UI boundary
-border_subtle = "#2a2e36" # decorative only
-fg = "#e6e9ee"
-fg_muted = "#aab1bd"
-fg_disabled = "#7b8290"   # exempt (disabled)
-accent = "#8fa8ff"        # focus ring, selection edge, links
-accent_bg = "#2a3a7a"     # selection fill (fg on it >= 4.5)
-on_accent = "#0d1226"
-strict = "#5fd4a0"        # STRICT badge text/icon
-strict_bg = "#12382a"
-lenient = "#f0c050"       # LENIENT badge (amber, shape: triangle)
-lenient_bg = "#3d2f08"
-error = "#ff9a9a"         # shape: circle-x
-error_bg = "#3a1d22"
-warning = "#f0c050"       # shape: triangle
-warning_bg = "#3d2f08"
-info = "#8fa8ff"          # shape: circle-i
-info_bg = "#1f2638"
-diff_add = "#7fd4c1"      # also marker "+"
-diff_add_bg = "#12382a"
-diff_del = "#ffb0b0"      # also marker "-"
-diff_del_bg = "#3a1d22"
-diff_mod = "#e6c07b"      # also marker "~"
-diff_mod_bg = "#3d2f08"
+bg_app = "#191919"        # window, grid background
+bg_panel = "#202020"      # side bar, status bar
+bg_raised = "#252525"     # menus, palette, popovers (not in mockup)
+bg_row_alt = "#1d1d1d"    # bottom panel background; zebra if any
+bg_hover = "#2c2c2c"      # hover, open file in the side bar
+bg_chip = "#2a2a2a"       # file header chips (encoding, rows)
+bg_bottom = "#1d1d1d"     # bottom panel (SQL / Problems / Stats / Compare)
+grid_line = "#2a2a2a"     # row separators (decorative)
+border = "#73726e"        # 3:1 UI boundary (not in mockup)
+border_subtle = "#2f2f2f" # decorative only: panel edges, tab outline
+fg = "#e6e6e3"
+fg_muted = "#9b9a97"
+fg_disabled = "#6e6d6a"   # exempt (disabled)
+accent = "#4a9eff"        # focus ring, selection outline, links, active file icon
+accent_hover = "#8fbfff"
+accent_bg = "#1f2a38"     # selected row fill (fg on it >= 4.5)
+on_accent = "#191919"     # text on accent (white fails on #4a9eff)
+accent_strong = "#2f6fd0" # filled buttons (Run), app mark
+on_accent_strong = "#ffffff"
+strict = "#6fd39f"        # STRICT chip text/icon, paid pill
+strict_bg = "#1d3b2c"
+lenient = "#f0c45a"       # LENIENT badge (amber, shape: triangle)
+lenient_bg = "#3b3016"
+error = "#ff9b9b"         # shape: circle-x; bad row number
+error_bg = "#3d1f1f"
+error_line = "#ff7b7b"    # wavy underline under a bad value
+warning = "#f0c45a"       # shape: triangle; pending pill
+warning_bg = "#3b3016"
+info = "#8fbfff"          # shape: circle-i; refunded pill
+info_bg = "#1c2f45"
+diff_add = "#6fd39f"      # also marker "+"
+diff_add_bg = "#1d3b2c"
+diff_del = "#ff9b9b"      # also marker "-"
+diff_del_bg = "#3d1f1f"
+diff_mod = "#f0c45a"      # also marker "~"
+diff_mod_bg = "#3b3016"
+syntax_keyword = "#c39bf0"
+syntax_function = "#4a9eff"
+syntax_string = "#6fd39f"
+syntax_comment = "#9b9a97"
 chart_1 = "#e69f00"
 chart_2 = "#56b4e9"
 chart_3 = "#009e73"
@@ -46,34 +61,45 @@ chart_8 = "#9aa1ad"
 
 [color.light]
 bg_app = "#ffffff"
-bg_panel = "#f6f7f9"
+bg_panel = "#f7f6f3"
 bg_raised = "#ffffff"
-bg_row_alt = "#f6f7f9"
-bg_hover = "#eceff3"
-border = "#6b7280"
-border_subtle = "#dfe2e8"
-fg = "#171a1f"
-fg_muted = "#4a5361"
-fg_disabled = "#9aa1ad"
-accent = "#2f4fc4"
-accent_bg = "#dbe3ff"
+bg_row_alt = "#fbfbfa"
+bg_hover = "#eceae7"        # mockup #e8e7e3: fg_muted on it is 4.38:1, nearest passing shade (4.51)
+bg_chip = "#f1f1ef"
+bg_bottom = "#fbfbfa"
+grid_line = "#f1f1ef"
+border = "#8a8884"        # not in mockup
+border_subtle = "#e9e9e7"
+fg = "#37352f"
+fg_muted = "#6b6a66"
+fg_disabled = "#a3a29e"
+accent = "#1d6abf"         # mockup #1f6fc5: accent text on bg_hover was 4.23:1 (panels_contrast), nearest passing shade 4.52
+accent_hover = "#14508f"
+accent_bg = "#f2f7fd"
 on_accent = "#ffffff"
-strict = "#0f5132"
-strict_bg = "#d8f3e3"
-lenient = "#6b4a00"
-lenient_bg = "#fff1c7"
-error = "#8a1c1c"
-error_bg = "#fde0e0"
-warning = "#6b4a00"
-warning_bg = "#fff1c7"
-info = "#2f4fc4"
-info_bg = "#dbe3ff"
-diff_add = "#0f5132"
-diff_add_bg = "#d8f3e3"
-diff_del = "#8a1c1c"
-diff_del_bg = "#fde0e0"
-diff_mod = "#6b4a00"
-diff_mod_bg = "#fff1c7"
+accent_strong = "#1f6fc5"
+on_accent_strong = "#ffffff"
+strict = "#1d6b45"
+strict_bg = "#dff3e8"
+lenient = "#7a5200"
+lenient_bg = "#fbf0d9"
+error = "#a32020"
+error_bg = "#fde8e8"
+error_line = "#c42b2b"
+warning = "#7a5200"
+warning_bg = "#fbf0d9"
+info = "#14508f"
+info_bg = "#e7f0fb"
+diff_add = "#1d6b45"
+diff_add_bg = "#dff3e8"
+diff_del = "#a32020"
+diff_del_bg = "#fde8e8"
+diff_mod = "#7a5200"
+diff_mod_bg = "#fbf0d9"
+syntax_keyword = "#7a3fb0"
+syntax_function = "#1f6fc5"
+syntax_string = "#1d6b45"
+syntax_comment = "#6b6a66"
 chart_1 = "#9a6a00"
 chart_2 = "#0b6aa8"
 chart_3 = "#007a5a"
@@ -92,8 +118,11 @@ text = [
  ["strict","strict_bg"],["lenient","lenient_bg"],["error","error_bg"],["warning","warning_bg"],["info","info_bg"],
  ["strict","bg_panel"],["lenient","bg_panel"],["error","bg_app"],["error","bg_panel"],["warning","bg_app"],["info","bg_app"],["accent","bg_app"],["accent","bg_panel"],
  ["diff_add","diff_add_bg"],["diff_del","diff_del_bg"],["diff_mod","diff_mod_bg"],
+ ["fg","bg_chip"],["fg_muted","bg_chip"],["fg_muted","bg_hover"],["fg","bg_bottom"],["fg_muted","bg_bottom"],["on_accent_strong","accent_strong"],["accent","accent_bg"],
+ ["syntax_keyword","bg_bottom"],["syntax_function","bg_bottom"],["syntax_string","bg_bottom"],["syntax_comment","bg_bottom"],["error","bg_row_alt"],["accent","bg_hover"],
 ]
-ui = [["chart_1","bg_app"],["chart_1","bg_panel"],["chart_2","bg_app"],["chart_2","bg_panel"],["chart_3","bg_app"],["chart_3","bg_panel"],["chart_4","bg_app"],["chart_4","bg_panel"],["chart_5","bg_app"],["chart_5","bg_panel"],["chart_6","bg_app"],["chart_6","bg_panel"],["chart_7","bg_app"],["chart_7","bg_panel"],["chart_8","bg_app"],["chart_8","bg_panel"],["border","bg_app"],["border","bg_panel"],["accent","bg_app"],["accent","bg_panel"]]
+ui = [["chart_1","bg_app"],["chart_1","bg_panel"],["chart_2","bg_app"],["chart_2","bg_panel"],["chart_3","bg_app"],["chart_3","bg_panel"],["chart_4","bg_app"],["chart_4","bg_panel"],["chart_5","bg_app"],["chart_5","bg_panel"],["chart_6","bg_app"],["chart_6","bg_panel"],["chart_7","bg_app"],["chart_7","bg_panel"],["chart_8","bg_app"],["chart_8","bg_panel"],["border","bg_app"],["border","bg_panel"],["accent","bg_app"],["accent","bg_panel"],["error_line","bg_app"],["border","bg_bottom"]]
+# v2: accent text on a hovered row (side bar) is checked by crates/quoin-gui/tests/panels_contrast.rs too
 
 [type]   # px at 100 % zoom; grid cell font = mono
 xs = 11
@@ -135,10 +164,18 @@ normal = { row = 24, pad_x = 8, button = 28 }   # default
 comfortable = { row = 32, pad_x = 10, button = 32 }
 
 [layout]
-tab_h = 32
+tab_h = 34             # v2: file tabs (redesign B+C); was 32
 toolbar_h = 36
 formula_h = 28
-status_h = 24
+status_h = 28          # v2: status bar; was 24
+sidebar_w = 240        # v2: left side bar (files, then columns); mockup 230-250
+sidebar_item_h = 30    # v2: file row in the side bar; column rows 26
+sidebar_col_h = 26
+header_title = 24      # v2: file name in the file header, px, bold
+chip_h = 24            # v2: header chips (Strict, encoding · delimiter · line ends, rows), radius 12
+bottom_panel_h = 280   # v2: bottom panel default height (SQL / Problems / Stats / Compare)
+bottom_tab_h = 36      # v2: bottom panel tab strip; active tab = 2px underline in fg
+grid_row_v2 = 32       # v2: mockup's roomy rows = density "comfortable"
 inspector_w = 280
 panel_min_h = 120
 min_window = [640, 400]

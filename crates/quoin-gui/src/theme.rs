@@ -10,26 +10,37 @@ pub struct Palette {
     pub sel_fill: Color32, pub cursor: Color32, pub accent: Color32, pub on_accent: Color32,
     pub error: Color32, pub error_bg: Color32, pub ok: Color32, pub ok_bg: Color32, pub warn: Color32, pub warn_bg: Color32, pub info: Color32, pub info_bg: Color32,
     pub match_fill: Color32,
+    // tokens v2 (redesign B+C, ADR 0032)
+    pub chip_bg: Color32, pub bottom_bg: Color32, pub border_subtle: Color32, pub accent_bg: Color32,
+    pub accent_strong: Color32, pub on_accent_strong: Color32, pub error_line: Color32,
+    pub syn_keyword: Color32, pub syn_function: Color32, pub syn_string: Color32, pub syn_comment: Color32,
 }
 fn h(s: u32) -> Color32 { Color32::from_rgb((s >> 16) as u8, (s >> 8) as u8, s as u8) }
 impl Palette {
+    /// Values of design/tokens.toml v2 (tests/theme_tokens.rs checks every one).
     pub fn of(t: Theme) -> Palette {
         match t {
             Theme::Dark => Palette {
-                bg: h(0x14161a), bg_alt: h(0x171a1f), bg_panel: h(0x1a1d23), bg_raised: h(0x232730), bg_hover: h(0x2a2e36),
-                text: h(0xe6e9ee), dim: h(0xaab1bd), grid: h(0x2a2e36), border: h(0x6b7686),
-                header_bg: h(0x1a1d23), header_text: h(0xe6e9ee), gutter_bg: h(0x1a1d23),
-                sel_fill: Color32::from_rgba_unmultiplied(0x2a, 0x3a, 0x7a, 200), cursor: h(0x8fa8ff), accent: h(0x8fa8ff), on_accent: h(0x0d1226),
-                error: h(0xff9a9a), error_bg: h(0x3a1d22), ok: h(0x5fd4a0), ok_bg: h(0x12382a), warn: h(0xf0c050), warn_bg: h(0x3d2f08), info: h(0x8fa8ff), info_bg: h(0x1f2638),
-                match_fill: Color32::from_rgba_unmultiplied(0xf0, 0xc0, 0x50, 60),
+                bg: h(0x191919), bg_alt: h(0x1d1d1d), bg_panel: h(0x202020), bg_raised: h(0x252525), bg_hover: h(0x2c2c2c),
+                text: h(0xe6e6e3), dim: h(0x9b9a97), grid: h(0x2a2a2a), border: h(0x73726e),
+                header_bg: h(0x191919), header_text: h(0x9b9a97), gutter_bg: h(0x191919),
+                sel_fill: Color32::from_rgba_unmultiplied(0x2f, 0x6f, 0xd0, 90), cursor: h(0x4a9eff), accent: h(0x4a9eff), on_accent: h(0x191919),
+                error: h(0xff9b9b), error_bg: h(0x3d1f1f), ok: h(0x6fd39f), ok_bg: h(0x1d3b2c), warn: h(0xf0c45a), warn_bg: h(0x3b3016), info: h(0x8fbfff), info_bg: h(0x1c2f45),
+                match_fill: Color32::from_rgba_unmultiplied(0xf0, 0xc4, 0x5a, 60),
+                chip_bg: h(0x2a2a2a), bottom_bg: h(0x1d1d1d), border_subtle: h(0x2f2f2f), accent_bg: h(0x1f2a38),
+                accent_strong: h(0x2f6fd0), on_accent_strong: h(0xffffff), error_line: h(0xff7b7b),
+                syn_keyword: h(0xc39bf0), syn_function: h(0x4a9eff), syn_string: h(0x6fd39f), syn_comment: h(0x9b9a97),
             },
             Theme::Light => Palette {
-                bg: h(0xffffff), bg_alt: h(0xf6f7f9), bg_panel: h(0xf6f7f9), bg_raised: h(0xffffff), bg_hover: h(0xeceff3),
-                text: h(0x171a1f), dim: h(0x4a5361), grid: h(0xdfe2e8), border: h(0x6b7280),
-                header_bg: h(0xf6f7f9), header_text: h(0x171a1f), gutter_bg: h(0xf6f7f9),
-                sel_fill: Color32::from_rgba_unmultiplied(0xdb, 0xe3, 0xff, 220), cursor: h(0x2f4fc4), accent: h(0x2f4fc4), on_accent: h(0xffffff),
-                error: h(0x8a1c1c), error_bg: h(0xfde0e0), ok: h(0x0f5132), ok_bg: h(0xd8f3e3), warn: h(0x6b4a00), warn_bg: h(0xfff1c7), info: h(0x2f4fc4), info_bg: h(0xdbe3ff),
+                bg: h(0xffffff), bg_alt: h(0xfbfbfa), bg_panel: h(0xf7f6f3), bg_raised: h(0xffffff), bg_hover: h(0xeceae7),
+                text: h(0x37352f), dim: h(0x6b6a66), grid: h(0xf1f1ef), border: h(0x8a8884),
+                header_bg: h(0xffffff), header_text: h(0x6b6a66), gutter_bg: h(0xffffff),
+                sel_fill: Color32::from_rgba_unmultiplied(0x1f, 0x6f, 0xc5, 40), cursor: h(0x1d6abf), accent: h(0x1d6abf), on_accent: h(0xffffff),
+                error: h(0xa32020), error_bg: h(0xfde8e8), ok: h(0x1d6b45), ok_bg: h(0xdff3e8), warn: h(0x7a5200), warn_bg: h(0xfbf0d9), info: h(0x14508f), info_bg: h(0xe7f0fb),
                 match_fill: Color32::from_rgba_unmultiplied(0xff, 0xd0, 0x40, 110),
+                chip_bg: h(0xf1f1ef), bottom_bg: h(0xfbfbfa), border_subtle: h(0xe9e9e7), accent_bg: h(0xf2f7fd),
+                accent_strong: h(0x1f6fc5), on_accent_strong: h(0xffffff), error_line: h(0xc42b2b),
+                syn_keyword: h(0x7a3fb0), syn_function: h(0x1f6fc5), syn_string: h(0x1d6b45), syn_comment: h(0x6b6a66),
             },
         }
     }
@@ -74,7 +85,7 @@ pub fn button_if<'a>(main: bool, label: impl Into<String>, p: &Palette) -> egui:
 
 /// The one primary action of a dialog or panel (design/pass-1.md item 5): accent fill, no stroke, strong text. Everything else stays the secondary style.
 pub fn primary<'a>(label: impl Into<String>, p: &Palette) -> egui::Button<'a> {
-    egui::Button::new(egui::RichText::new(label.into()).color(p.on_accent).strong()).fill(p.accent).stroke(egui::Stroke::NONE).corner_radius(6.0).min_size(egui::vec2(0.0, 28.0))
+    egui::Button::new(egui::RichText::new(label.into()).color(p.on_accent_strong).strong()).fill(p.accent_strong).stroke(egui::Stroke::NONE).corner_radius(6.0).min_size(egui::vec2(0.0, 28.0))
 }
 
 /// Type scale of design/pass-1.md: Small 11, Body 13, Button 13, Heading 16, Monospace 13.
@@ -83,4 +94,17 @@ pub fn set_text_styles(style: &mut egui::Style) {
     for (t, size, f) in [(T::Small, 11.0, F::Proportional), (T::Body, 13.0, F::Proportional), (T::Button, 13.0, F::Proportional), (T::Heading, 16.0, F::Proportional), (T::Monospace, 13.0, F::Monospace)] {
         style.text_styles.insert(t, FontId::new(size, f));
     }
+}
+
+/// Layout sizes of the redesign B+C (design/tokens.toml [layout] v2, ADR 0032), logical px.
+pub mod layout {
+    pub const TAB_H: f32 = 34.0;
+    pub const STATUS_H: f32 = 28.0;
+    pub const SIDEBAR_W: f32 = 240.0;
+    pub const SIDEBAR_ITEM_H: f32 = 30.0;
+    pub const SIDEBAR_COL_H: f32 = 26.0;
+    pub const HEADER_TITLE: f32 = 24.0;
+    pub const CHIP_H: f32 = 24.0;
+    pub const BOTTOM_PANEL_H: f32 = 280.0;
+    pub const BOTTOM_TAB_H: f32 = 36.0;
 }
