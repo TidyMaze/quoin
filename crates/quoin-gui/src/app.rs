@@ -146,7 +146,7 @@ impl App {
             dock: Dock::new(), registry: crate::panels::Registry::default(), ws: Workspace::default(), res: Resolver::new(cfg), pal: Palette::of(theme), theme, open_rx, open_tx, loading: vec![], dialog: None, bar: None, bar_text: String::new(),
             bar_col_scope: false, errors_open: true, char_w: 7.8, page_rows: 30, watcher, watched: HashSet::new(), watch_rx, watch_tx,
             last_title: String::new(), last_disk_check: Instant::now(), timing: Timing::new(t0), cfg_error, quit_ok: false, drag_tab: None, cancel_job: false,
-            script: std::env::var("QUOIN_SCRIPT").map(|v| v.split(';').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect()).unwrap_or_default(), script_wait: 0, script_shots: vec![],
+            script: crate::script_shot::parse(&std::env::var("QUOIN_SCRIPT").unwrap_or_default()), script_wait: 0, script_shots: vec![],
             shot: std::env::var("QUOIN_SHOT").ok().map(|p| (p, false)), shot_since: None,
         };
         app.timing.log("App::new (window + gpu ready)");
@@ -160,6 +160,13 @@ impl App {
         for f in files { app.start_open(&cc.egui_ctx, f, OpenOptions::default()) }
         app
     }
+
+    /// Headless runs (T41): the QUOIN_SCRIPT steps, given directly instead of through the environment.
+    pub fn set_script(&mut self, script: &str) { self.script = crate::script_shot::parse(script); self.script_wait = 0 }
+    /// The script has no step left and no screenshot is pending.
+    pub fn script_idle(&self) -> bool { self.script.is_empty() && self.shot.is_none() }
+    /// Script steps that were not understood (unknown key names).
+    pub fn script_errors(&self) -> &[String] { &self.script_shots }
 
     fn start_open(&mut self, ctx: &egui::Context, path: PathBuf, opts: OpenOptions) {
         if let Some(i) = self.ws.docs.iter().position(|d| d.path() == Some(path.as_path())) { if opts.allow == Allow::default() { self.ws.active = i; return } }

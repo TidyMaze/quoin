@@ -22,6 +22,9 @@ pub fn starts_in_background(script: Option<&str>, background: Option<&str>) -> b
     script.is_some_and(|s| !s.trim().is_empty()) || background.is_some_and(|b| b == "1")
 }
 
+/// QUOIN_SCRIPT text -> steps (`;`-separated, trimmed, empty ones dropped).
+pub fn parse(script: &str) -> std::collections::VecDeque<String> { script.split(';').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect() }
+
 pub fn write_png(path: &str, img: &ColorImage) -> Result<(), String> {
     let f = std::fs::File::create(path).map_err(|e| format!("screenshot {path}: {e}"))?;
     let mut enc = png::Encoder::new(std::io::BufWriter::new(f), img.width() as u32, img.height() as u32);

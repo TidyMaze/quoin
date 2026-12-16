@@ -1,0 +1,44 @@
+//! T41: the whole app in an egui_kittest Harness (wgpu offscreen): no window, no focus, works with the screen locked.
+//! Driven by the same steps as QUOIN_SCRIPT (click:x,y, keys, text:, wait:, sleep:, panel:, sql:, shot:path.png). `exit:` ends the run.
+#![allow(dead_code)]
+use eframe::egui;
+use egui_kittest::Harness;
+use quoin_gui::{app::App, keymap::{Config, Theme}};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+/// The full app on `files`, logical size `w` x `h`, `ppp` pixels per point (2.0 = README shots).
+pub fn app(files: &[PathBuf], w: f32, h: f32, ppp: f32, theme: Theme) -> Harness<'static, App> {
+    let mut cfg = Config::default();
+    cfg.theme = theme;
+    let files = files.to_vec();
+    Harness::builder().with_size(egui::vec2(w, h)).with_pixels_per_point(ppp).with_step_dt(1.0 / 60.0).wgpu()
+        .with_theme(if theme == Theme::Dark { egui::Theme::Dark } else { egui::Theme::Light })
+        .build_eframe(move |cc| App::new(cc, files, cfg, None, Instant::now()))
+}
+
+/// Run `script` to its end (or until `exit:`), feeding each step through the app's own script hook. Err after `limit`.
+pub fn drive(h: &mut Harness<'static, App>, script: &str, limit: Duration) -> Result<(), String> {
+    let script: String = script.split(';').map(str::trim).take_while(|s| *s != "exit:" && *s != "exit").collect::<Vec<_>>().join(";");
+    h.state_mut().set_script(&script);
+    let t = Instant::now();
+    loop {
+        let mut raw = h.input().clone();
+        let ctx = h.ctx.clone();
+        eframe::App::raw_input_hook(h.state_mut(), &ctx, &mut raw);
+        *h.input_mut() = raw;
+        h.step();
+        if let Some(e) = h.state().script_errors().first() { return Err(e.clone()) }
+        if h.state().script_idle() { return Ok(()) }
+        if t.elapsed() > limit { return Err(format!("script not finished after {} s", limit.as_secs())) }
+    }
+}
+
+/// A folder named `data` holding `name` with `body` (the side bar shows the folder name: never a temp name).
+pub fn data_file(root: &Path, name: &str, body: &str) -> PathBuf {
+    let d = root.join("data");
+    std::fs::create_dir_all(&d).unwrap();
+    let p = d.join(name);
+    std::fs::write(&p, body).unwrap();
+    p
+}
