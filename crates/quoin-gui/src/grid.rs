@@ -304,7 +304,10 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
         let y = if header { htop } else { body.top() + (row as f32 - first as f32) * ROW_H - y_off };
         let in_view = header || (row >= first && row < last);
         if in_view {
-            edit_overlay(ui, doc, p, Pos2::new(x, y), doc.col_width(col).max(180.0), header, out);
+            // T55: a numeric cell is right-aligned, so its (wider) editor shares the cell's right edge and right-aligns its text
+            let (cw, w) = (doc.col_width(col), doc.col_width(col).max(180.0));
+            let right = !header && doc.is_numeric_col(col);
+            edit_overlay(ui, doc, p, Pos2::new(if right { x + cw - w } else { x }, y), w, header, right, out);
         } else { doc.reveal = true; }
     }
 }
@@ -349,7 +352,7 @@ fn cell_menu(ui: &mut egui::Ui, out: &mut GridOut) {
     }
 }
 
-fn edit_overlay(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, pos: Pos2, w: f32, header: bool, out: &mut GridOut) {
+fn edit_overlay(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, pos: Pos2, w: f32, header: bool, align_right: bool, out: &mut GridOut) {
     let ctx = ui.ctx().clone();
     let id = egui::Id::new("cell_editor");
     let mut text = doc.edit_text().unwrap_or("").to_string();
@@ -404,7 +407,13 @@ fn edit_overlay(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, pos: Pos2, w: f32
     let mut clicked: Option<usize> = None;
     egui::Area::new(id.with("area")).order(egui::Order::Foreground).fixed_pos(pos).show(&ctx, |ui| {
         egui::Frame::NONE.fill(p.bg).stroke(Stroke::new(2.0, p.cursor)).show(ui, |ui| {
-            let te = egui::TextEdit::multiline(&mut text).id(id).font(FontId::monospace(FONT)).desired_width(w - 4.0).desired_rows(1).margin(Vec2::new(4.0, 3.0)).frame(egui::Frame::NONE).min_size(Vec2::new(w - 4.0, h - 4.0));
+            // T55: left-aligned text starts 12 px in, like the cell (minus the 2 px frame); a numeric cell's text ends
+            // 12 px from the right edge, so its left margin is what the text leaves (simpler than TextEdit's align, whose box hugs the text)
+            let left = if align_right {
+                let tw = ui.painter().layout_no_wrap(text.clone(), FontId::monospace(FONT), p.text).size().x;
+                (w - 2.0 - CELL_PAD - tw).round().clamp(CELL_PAD - 2.0, 127.0)
+            } else { CELL_PAD - 2.0 };
+            let te = egui::TextEdit::multiline(&mut text).id(id).font(FontId::monospace(FONT)).desired_width(w - 4.0).desired_rows(1).frame(egui::Frame::NONE.inner_margin(egui::Margin { left: left as i8, right: 4, top: ((ROW_H - FONT) / 2.0 - 2.5) as i8, bottom: 3 })) /* T55: text where the cell drew it: 12 px pad minus the 2 px frame; .margin() is ignored with a custom frame */.min_size(Vec2::new(w - 4.0, h - 4.0));
             let out = te.show(ui);
             let r = &out.response;
             // T53: the editor is named after its column (screen readers, kittest's check)

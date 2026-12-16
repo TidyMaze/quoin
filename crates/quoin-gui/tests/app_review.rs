@@ -229,3 +229,35 @@ fn every_input_widget_has_an_accessible_name() {
     for w in headless::unnamed(&hh) { bad.push(format!("cell editor: {w}")) }
     assert!(bad.is_empty(), "{} unnamed input widget(s):\n{}", bad.len(), bad.join("\n"));
 }
+
+/// T55: the cell editor's text starts exactly where the cell's text was (same 12 px padding, same line): no jump on edit.
+#[test]
+fn editing_a_cell_does_not_move_its_text() {
+    quoin_core::lang::set_lang(quoin_core::lang::Lang::En);
+    let dir = tempfile::tempdir().unwrap();
+    let f = headless::data_file(dir.path(), "orders.csv", &body().replace(",refunded,extra\n", ",refunded\n"));
+    let mut hh = headless::app(&[f], 1440.0, 900.0, 1.0, Theme::Light);
+    // cursor on row 1, customer ("Camille Durand"); clean file, no banner: the cell spans x 492-626, y 172-204 (review_cell_editor_light.png)
+    headless::drive(&mut hh, "wait:10;right;right;wait:10", Duration::from_secs(60)).unwrap();
+    // text pixels: dark and neutral (the accent outline is blue, the caret only appears at the end of the text)
+    let ink = |hh: &mut egui_kittest::Harness<'static, quoin_gui::app::App>, xs: std::ops::Range<u32>| {
+        let img = hh.render().unwrap();
+        let mut pts = vec![];
+        for y in 175..202u32 { for x in xs.clone() { let c = img.get_pixel(x, y).0; if c[0] < 120 && c[1] < 120 && c[2] < 120 && c[0].abs_diff(c[2]) < 30 { pts.push((x, y)) } } }
+        let x0 = pts.iter().map(|p| p.0).min().expect("no text in the cell");
+        // vertical centre of the first letter's columns (away from the caret)
+        let ys: Vec<u32> = pts.iter().filter(|p| p.0 < x0 + 6).map(|p| p.1).collect();
+        (x0, (ys.iter().min().unwrap() + ys.iter().max().unwrap()) / 2)
+    };
+    let before = ink(&mut hh, 495..620);
+    headless::drive(&mut hh, "f2;wait:10", Duration::from_secs(60)).unwrap();
+    let after = ink(&mut hh, 495..620);
+    assert!(before.0.abs_diff(after.0) <= 1 && before.1.abs_diff(after.1) <= 1, "text moved on edit: cell (x {}, y {}) -> editor (x {}, y {})", before.0, before.1, after.0, after.1);
+    hh.snapshot("review_cell_editor_light");
+    // a numeric cell is right-aligned: its editor keeps the text on the right ("129.90", amount spans x 712-792)
+    headless::drive(&mut hh, "escape;right;right;wait:10", Duration::from_secs(60)).unwrap();
+    let before = ink(&mut hh, 700..800);
+    headless::drive(&mut hh, "f2;wait:10", Duration::from_secs(60)).unwrap();
+    let after = ink(&mut hh, 700..800);
+    assert!(before.0.abs_diff(after.0) <= 1 && before.1.abs_diff(after.1) <= 1, "numeric text moved on edit: cell (x {}, y {}) -> editor (x {}, y {})", before.0, before.1, after.0, after.1);
+}
