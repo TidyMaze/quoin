@@ -28,12 +28,16 @@ pub fn popup_width(item_widths: &[f32], window_w: f32) -> f32 {
 }
 
 /// Redesign B+C (ADR 0032): status-like columns (enumerations) show each value as a labelled pill.
+/// Cell padding on each side (mockup td: padding 0 12px): left text, pills and right-aligned numbers keep it from the cell edge.
+pub const CELL_PAD: f32 = 12.0;
+/// How many characters a cell of width `w` shows before "…" (after its padding).
+pub fn max_chars(w: f32, char_w: f32) -> usize { (((w - 2.0 * CELL_PAD) / char_w) as usize).max(1) }
 pub fn is_pill_col(t: quoin_core::ColType) -> bool { t == quoin_core::ColType::Enum }
 /// Horizontal span of a bad value's wavy line: under the text (or the whole pill), 5 px in from the cell, never past it.
 pub fn wavy_span(cell_x: f32, cell_w: f32, text_w: f32, pill: bool) -> (f32, f32) {
-    let x0 = cell_x + 5.0;
+    let x0 = cell_x + CELL_PAD;
     let want = if pill { text_w + 16.0 } else { text_w };
-    (x0, (x0 + want).min(cell_x + cell_w - 5.0).max(x0 + 3.0))
+    (x0, (x0 + want).min(cell_x + cell_w - CELL_PAD).max(x0 + 3.0))
 }
 
 pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mut GridOut) {
@@ -109,7 +113,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
             let x = col_x(doc, &lay, j, &offs);
             let w = doc.col_width(j);
             if frozen_pass { painter.rect_filled(Rect::from_min_max(Pos2::new(x, body.top()), Pos2::new(x + w, body.bottom())), 0.0, p.bg); }
-            let maxc = (((w - 10.0) / char_w) as usize).max(1);
+            let maxc = max_chars(w, char_w);
             for i in first..last {
                 let y = body.top() + (i - first) as f32 * ROW_H - y_off;
                 let cell = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w, ROW_H));
@@ -122,13 +126,13 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
                     if pills.get(&j).copied().unwrap_or(false) {
                         // labelled pill (mockup: 12 px text, 4 px radius, 1 px x 8 px padding): the word carries the meaning, the fill only groups
                         let g = painter.layout_no_wrap(t, FontId::proportional(12.0), p.text);
-                        let pw = (g.size().x + 16.0).min(w - 8.0);
-                        let pr = Rect::from_min_size(Pos2::new(x + 5.0, y + (ROW_H - 20.0) / 2.0), Vec2::new(pw, 20.0));
+                        let pw = (g.size().x + 16.0).min(w - 2.0 * CELL_PAD);
+                        let pr = Rect::from_min_size(Pos2::new(x + CELL_PAD, y + (ROW_H - 20.0) / 2.0), Vec2::new(pw, 20.0));
                         painter.rect_filled(pr, 4.0, p.chip_bg);
                         painter.with_clip_rect(pr.intersect(painter.clip_rect())).galley(Pos2::new(pr.left() + 8.0, pr.center().y - g.size().y / 2.0), g, p.text);
                     }
-                    else if numeric.get(&j).copied().unwrap_or(false) { painter.text(Pos2::new(x + w - 8.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::RIGHT_TOP, t, font.clone(), p.text); }
-                    else { painter.text(Pos2::new(x + 5.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::LEFT_TOP, t, font.clone(), p.text); }
+                    else if numeric.get(&j).copied().unwrap_or(false) { painter.text(Pos2::new(x + w - CELL_PAD, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::RIGHT_TOP, t, font.clone(), p.text); }
+                    else { painter.text(Pos2::new(x + CELL_PAD, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::LEFT_TOP, t, font.clone(), p.text); }
                 }
             }
         }
@@ -156,9 +160,9 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
         let y = body.top() + (i - first) as f32 * ROW_H - y_off + (ROW_H + FONT) / 2.0 + 1.0;
         // under the value only (mockup: text-decoration on the value); an empty bad field keeps a short mark
         let pill = pills.get(&j).copied().unwrap_or(false);
-        let t = doc.cell_preview(i, j, (((w - 10.0) / char_w) as usize).max(1));
+        let t = doc.cell_preview(i, j, max_chars(w, char_w));
         let tw = if t.is_empty() { 12.0 } else { body_painter.layout_no_wrap(t, if pill { FontId::proportional(12.0) } else { font.clone() }, p.text).size().x };
-        let (x0, x1) = if numeric.get(&j).copied().unwrap_or(false) && !pill { let r = x + w - 8.0; ((r - tw).max(x + 5.0), r) } else { wavy_span(x, w, tw, pill) };
+        let (x0, x1) = if numeric.get(&j).copied().unwrap_or(false) && !pill { let r = x + w - CELL_PAD; ((r - tw).max(x + CELL_PAD), r) } else { wavy_span(x, w, tw, pill) };
         let pts: Vec<Pos2> = (0..=((x1 - x0) / 3.0).max(1.0) as usize).map(|k| Pos2::new(x0 + k as f32 * 3.0, y + if k % 2 == 0 { 0.0 } else { 2.0 })).collect();
         body_painter.add(egui::Shape::line(pts, Stroke::new(1.0, p.error_line)));
     }
@@ -200,7 +204,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
             let name = ellipsize(ui.ctx(), &doc.header_label(j), 13.0, w - 14.0);
             // two lines (design/pass-1.md item 3): the name, then its type in small dim text; a numeric column is right-aligned like its cells
             let right = doc.is_numeric_col(j);
-            let ax = if right { x + w - 8.0 } else { x + 6.0 };
+            let ax = if right { x + w - CELL_PAD } else { x + CELL_PAD };
             let anchor = if right { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
             pp.text(Pos2::new(ax, htop + 4.0), anchor, name, FontId::proportional(13.0), if active { p.accent } else if blank { p.dim } else { p.header_text });
             let ty = if doc.is_indexing() { format!("{}?", doc.type_label(j)) } else { doc.type_label(j) };

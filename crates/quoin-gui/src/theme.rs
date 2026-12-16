@@ -103,8 +103,6 @@ pub mod layout {
     pub const SIDEBAR_W: f32 = 240.0;
     /// Below this window width the side bar folds away (design review item 4): the grid keeps the room; files stay in the tabs.
     pub const SIDEBAR_FOLD_W: f32 = 720.0;
-    /// Below this width the file header puts Filter / Group / Stats on their own row instead of the right end.
-    pub const HEADER_WRAP_W: f32 = 760.0;
     pub const SIDEBAR_ITEM_H: f32 = 30.0;
     pub const SIDEBAR_COL_H: f32 = 26.0;
     pub const HEADER_TITLE: f32 = 24.0;

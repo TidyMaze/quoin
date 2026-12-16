@@ -42,10 +42,24 @@ fn review_bad_row_dark() { shot(Theme::Dark, 1440.0, 900.0, "wait:10;down;down;r
 fn review_stats_dark() { shot(Theme::Dark, 1440.0, 900.0, "wait:10;down;right;right;right;right;panel:stats;wait:30", "review_stats_dark") }
 #[test]
 fn review_compare_dark() { shot(Theme::Dark, 1440.0, 900.0, "wait:10;panel:diff;wait:30", "review_compare_dark") }
+/// Review item 4 (amended to 1024 x 700, desktop): the header keeps one row when it fits, Filter / Group / Stats on the title's row.
 #[test]
-fn review_narrow_360_light() { shot(Theme::Light, 360.0, 780.0, "wait:10;down;wait:10", "review_narrow_360_light") }
+fn at_1024_the_header_keeps_one_row() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let (hh, _d) = run(Theme::Light, 1024.0, 700.0, "wait:10");
+    let bbox = |n: egui_kittest::Node<'_>| n.accesskit_node().bounding_box().unwrap();
+    let chip = hh.query_all(egui_kittest::kittest::by().predicate(|n| n.value().is_some_and(|v| v.contains("409 rows")))).map(|n| bbox(n)).next().expect("rows chip");
+    let filter = hh.query_all_by_label("Filter").map(|n| bbox(n)).find(|r| r.y0 > 60.0).expect("Filter button");
+    let (cy, fy) = ((chip.y0 + chip.y1) / 2.0, (filter.y0 + filter.y1) / 2.0);
+    assert!((cy - fy).abs() < 4.0, "Filter (y {fy}) is not on the chips' row (y {cy})");
+    assert!(filter.x0 > chip.x1, "Filter sits left of the chips");
+}
 #[test]
-fn review_narrow_375_light() { shot(Theme::Light, 375.0, 812.0, "wait:10;down;wait:10", "review_narrow_375_light") }
+fn review_1024_light() { shot(Theme::Light, 1024.0, 700.0, SQL_SCRIPT, "review_1024_light") }
+#[test]
+fn review_800_light() { shot(Theme::Light, 800.0, 600.0, SQL_SCRIPT, "review_800_light") }
+/// Bad row in view, cursor on it, SQL tab open next to Problems with a group-by result.
+const SQL_SCRIPT: &str = "wait:10;down;down;right;sql:SELECT city, count(*) AS orders, sum(TRY_CAST(amount AS DOUBLE)) AS total FROM orders GROUP BY city ORDER BY total DESC;sleep:1500;wait:60";
 
 /// Review item 4: at phone widths nothing covers the grid or the status bar, the side bar folds away,
 /// and Filter / Group / Stats stay on screen.
@@ -137,3 +151,25 @@ fn problems_jump(theme: Theme, name: &str) {
 fn review_problems_jump_light() { problems_jump(Theme::Light, "review_problems_jump_light") }
 #[test]
 fn review_problems_jump_dark() { problems_jump(Theme::Dark, "review_problems_jump_dark") }
+
+/// Round 2 item 2: the Problems panel has no lone "x" button (the tab's own close does that job, with its tooltip).
+#[test]
+fn the_problems_panel_has_no_lone_x_button() {
+    use egui_kittest::kittest::Queryable;
+    let (hh, _d) = run(Theme::Light, 1440.0, 900.0, "wait:10");
+    assert_eq!(hh.query_all_by_label("x").count(), 0, "a lone x button is still in the Problems panel");
+}
+
+/// Round 2 item 3: with no file the main area is one flat surface: no empty tab row line, no lighter strip left of the content.
+#[test]
+fn the_empty_state_is_flat() {
+    quoin_core::lang::set_lang(quoin_core::lang::Lang::En);
+    let mut hh = headless::app(&[], 1440.0, 900.0, 1.0, Theme::Light);
+    for _ in 0..20 { hh.step() }
+    let img = hh.render().unwrap();
+    let px = |x: u32, y: u32| img.get_pixel(x, y).0;
+    let flat = px(900, 300);
+    for (x, y, what) in [(252, 400, "strip left of the content"), (252, 200, "strip left of the content"), (900, 53, "tab row line"), (900, 54, "tab row line"), (900, 52, "tab row line")] {
+        assert_eq!(px(x, y), flat, "empty state: {what} at ({x},{y})");
+    }
+}

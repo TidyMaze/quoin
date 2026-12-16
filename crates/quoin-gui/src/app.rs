@@ -565,8 +565,26 @@ impl App {
         let pal = self.pal;
         let Some(d) = self.ws.docs.get(self.ws.active) else { return };
         let mut act: Option<Action> = None; let mut toggle: Option<&'static str> = None;
-        // narrow window (design review item 4): title and chips wrap, Filter / Group / Stats get their own row
-        let narrow = ui.available_width() < l::HEADER_WRAP_W;
+        let name = d.title(); let name = name.strip_suffix(" *").unwrap_or(&name).to_string();
+        let (icon, word, fg, bg) = match d.badge() {
+            Badge::Strict => (ph::CHECK, t("st.strict").to_string(), pal.ok, pal.ok_bg),
+            Badge::StrictErrors(n) => (ph::X_CIRCLE, format!("{} \u{b7} {}", t("st.strict"), if n == 1 { t("st.problem1").to_string() } else { tf("st.problems", &[("n", fmt_n(n))]) }), pal.error, pal.error_bg),
+            Badge::Indexing(p) => (ph::CIRCLE_NOTCH, format!("{} \u{b7} {} {p} %", t("st.strict"), t("status.indexing")), pal.info, pal.info_bg),
+            Badge::Lenient(f) => (ph::WARNING, format!("{} ({f})", t("st.lenient")), pal.warn, pal.warn_bg),
+        };
+        let badge = format!("{icon} {word}");
+        let tb = d.table();
+        let delim = match tb.dialect().delim { b',' => t("hdr.comma").to_string(), b';' => t("hdr.semicolon").to_string(), b'\t' => t("hdr.tab").to_string(), b'|' => t("hdr.pipe").to_string(), c => format!("'{}'", c as char) };
+        let fmt = format!("{} \u{b7} {delim} \u{b7} {}", tb.encoding().name(), tb.default_eol().name());
+        drop(tb);
+        let rows = tf("hdr.rows", &[("n", fmt_n(d.nrows()))]);
+        // the header wraps only when its one-row width does not fit (design review item 4): chips move down, Filter / Group / Stats get their own row
+        let w = |s: &str, f: egui::FontId| ui.painter().layout_no_wrap(s.to_string(), f, pal.text).size().x;
+        let body = egui::TextStyle::Button.resolve(ui.style());
+        let need = w(&name, egui::FontId::proportional(l::HEADER_TITLE)) + 16.0
+            + [&badge, &fmt, &rows].iter().map(|c| w(c, egui::FontId::proportional(12.0)) + 28.0).sum::<f32>()
+            + [t("hdr.filter"), t("hdr.group"), t("hdr.stats")].iter().map(|b| w(b, body.clone()) + 8.0 + 2.0 * ui.spacing().button_padding.x).sum::<f32>() + 24.0;
+        let narrow = ui.available_width() < need;
         let mut buttons = |ui: &mut egui::Ui, act: &mut Option<Action>, toggle: &mut Option<&'static str>, rtl: bool| {
             let b = |ui: &mut egui::Ui, s: &str| ui.add(egui::Button::new(RichText::new(s).color(pal.dim)).frame(false).min_size(egui::vec2(0.0, 30.0))).clicked();
             let order: [(&str, u8); 3] = if rtl { [(t("hdr.stats"), 2), (t("hdr.group"), 1), (t("hdr.filter"), 0)] } else { [(t("hdr.filter"), 0), (t("hdr.group"), 1), (t("hdr.stats"), 2)] };
@@ -575,8 +593,7 @@ impl App {
         let row = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| { if narrow { ui.horizontal_wrapped(|ui| add(ui)); } else { ui.horizontal(|ui| add(ui)); } };
         row(ui, &mut |ui: &mut egui::Ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
-            let name = d.title(); let name = name.strip_suffix(" *").unwrap_or(&name).to_string();
-            ui.add(egui::Label::new(RichText::new(name).size(l::HEADER_TITLE).strong().color(pal.text)).truncate());
+            ui.add(egui::Label::new(RichText::new(name.clone()).size(l::HEADER_TITLE).strong().color(pal.text)).truncate());
             ui.add_space(8.0);
             let chip = |ui: &mut egui::Ui, text: String, fg: egui::Color32, bg: egui::Color32, strong: bool| {
                 // narrow window: a chip that does not fit starts the next row (a Frame is only sized after its content)
@@ -586,19 +603,9 @@ impl App {
                     let rt = RichText::new(text).size(12.0).color(fg); ui.add(egui::Label::new(if strong { rt.strong() } else { rt }).wrap_mode(egui::TextWrapMode::Extend));
                 }).response
             };
-            let (icon, word, fg, bg) = match d.badge() {
-                Badge::Strict => (ph::CHECK, t("st.strict").to_string(), pal.ok, pal.ok_bg),
-                Badge::StrictErrors(n) => (ph::X_CIRCLE, format!("{} \u{b7} {}", t("st.strict"), if n == 1 { t("st.problem1").to_string() } else { tf("st.problems", &[("n", fmt_n(n))]) }), pal.error, pal.error_bg),
-                Badge::Indexing(p) => (ph::CIRCLE_NOTCH, format!("{} \u{b7} {} {p} %", t("st.strict"), t("status.indexing")), pal.info, pal.info_bg),
-                Badge::Lenient(f) => (ph::WARNING, format!("{} ({f})", t("st.lenient")), pal.warn, pal.warn_bg),
-            };
-            chip(ui, format!("{icon} {word}"), fg, bg, true);
-            let tb = d.table();
-            let delim = match tb.dialect().delim { b',' => t("hdr.comma").to_string(), b';' => t("hdr.semicolon").to_string(), b'\t' => t("hdr.tab").to_string(), b'|' => t("hdr.pipe").to_string(), c => format!("'{}'", c as char) };
-            let fmt = format!("{} \u{b7} {delim} \u{b7} {}", tb.encoding().name(), tb.default_eol().name());
-            drop(tb);
-            chip(ui, fmt, pal.text, pal.chip_bg, false);
-            chip(ui, tf("hdr.rows", &[("n", fmt_n(d.nrows()))]), pal.text, pal.chip_bg, false);
+            chip(ui, badge.clone(), fg, bg, true);
+            chip(ui, fmt.clone(), pal.text, pal.chip_bg, false);
+            chip(ui, rows.clone(), pal.text, pal.chip_bg, false);
             if !narrow { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| buttons(ui, &mut act, &mut toggle, true)); }
         });
         if narrow { ui.horizontal(|ui| buttons(ui, &mut act, &mut toggle, false)); }
@@ -799,12 +806,11 @@ impl App {
         let groups = d.error_groups();
         let errs = d.errors();
         let total = d.error_count();
-        let mut jump: Option<usize> = None; let mut repair: Option<String> = None; let mut close = false;
+        let mut jump: Option<usize> = None; let mut repair: Option<String> = None;
         {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("\u{d7} {} {total}", t("errors.title"))).color(pal.error).strong());
                 if total > errs.len() { ui.label(RichText::new(format!("{} {} {total}", errs.len(), t("errors.truncated"))).color(pal.dim)); }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if ui.small_button("x").clicked() { close = true } });
             });
             ui.separator();
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
@@ -821,7 +827,6 @@ impl App {
                 }
             });
         }
-        if close { self.errors_open = false }
         if let Some(i) = jump { if let Some(d) = self.ws.cur() { d.jump_to_error(i); d.reveal = true } }
         if let Some(c) = repair { self.dialog = Some(Dialog::Repair(c)) }
     }
@@ -1104,7 +1109,8 @@ impl eframe::App for App {
         egui::Panel::bottom("status").exact_size(crate::theme::layout::STATUS_H).resizable(false).frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin::symmetric(16, 5)).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_status(ui));
         if ctx.content_rect().width() >= crate::theme::layout::SIDEBAR_FOLD_W { egui::Panel::left("sidebar").exact_size(crate::theme::layout::SIDEBAR_W).resizable(false).frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin { left: 10, right: 10, top: 14, bottom: 8 }).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_sidebar(ui)); }
         egui::Panel::top("menu").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 12, right: 12, top: 4, bottom: 0 })).show(root, |ui| self.ui_menu(ctx, ui));
-        egui::Panel::top("tabs").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 0 })).show(root, |ui| self.ui_tabs(ui));
+        // no file: no empty tab row (design review round 2 item 3)
+        if !self.ws.docs.is_empty() { egui::Panel::top("tabs").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 0 })).show(root, |ui| self.ui_tabs(ui)); }
         self.ui_banner(root);
         if self.ws.docs.get(self.ws.active).is_some_and(|d| !d.is_sorting()) { egui::Panel::top("file_header").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 24, right: 24, top: 14, bottom: 10 })).show(root, |ui| self.ui_file_header(ctx, ui)); }
         if self.bar.is_some() { egui::Panel::top("bar").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 24, right: 24, top: 0, bottom: 8 })).show(root, |ui| self.ui_bar(ctx, ui)); }
@@ -1122,7 +1128,9 @@ impl eframe::App for App {
         for id in self.registry.ids() { let want = self.registry.is_open(id); self.dock.sync(&DockTab::Panel(id), want); }
         let mut dock = std::mem::take(&mut self.dock);
         let mut out = GridOut::default();
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal.bg).inner_margin(egui::Margin { left: 24, right: 0, top: 0, bottom: 0 })).show(root, |ui| {
+        // the 24 px left inset frames the grid; with no file the empty state starts flush (design review round 2 item 3)
+        let inset = if self.ws.docs.is_empty() { 0 } else { 24 };
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(pal.bg).inner_margin(egui::Margin { left: inset, right: 0, top: 0, bottom: 0 })).show(root, |ui| {
             let mut v = AppViewer { app: self, out: GridOut::default() };
             dock.show(ui, &mut v);
             out = v.out;

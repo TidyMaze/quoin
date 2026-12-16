@@ -12,7 +12,7 @@ pub const MIN_COL_W: f32 = 30.0;
 pub const DEFAULT_COL_W: f32 = 140.0;
 /// Width of a column from the width of its name, of its type line and the number of characters of its widest visible cell.
 pub fn fit_width(name_w: f32, type_w: f32, max_chars: usize, char_w: f32) -> f32 {
-    (name_w.max(type_w + 8.0).max(max_chars as f32 * char_w) + 16.0).clamp(64.0, 320.0).round()
+    (name_w.max(type_w + 8.0).max(max_chars as f32 * char_w) + 2.0 * crate::grid::CELL_PAD).clamp(64.0, 320.0).ceil() // ceil: rounding down would cut the widest value to "…"
 }
 
 #[derive(Debug)]

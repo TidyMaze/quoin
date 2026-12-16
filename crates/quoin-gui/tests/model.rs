@@ -260,9 +260,11 @@ fn a_column_header_names_its_type_in_french_from_a_sample_and_follows_an_overrid
 #[test]
 fn column_widths_fit_the_content_within_64_and_320_and_a_user_resize_wins() {
     assert_eq!(fit_width(40.0, 30.0, 4, 8.0), 64.0, "short content: the floor");
-    assert_eq!(fit_width(40.0, 30.0, 10, 8.0), 96.0, "10 chars x 8 + 16");
-    assert_eq!(fit_width(100.0, 30.0, 2, 8.0), 116.0, "the header name decides");
-    assert_eq!(fit_width(40.0, 100.0, 2, 8.0), 124.0, "the type line + 8 decides");
+    // design review round 2 item 4: 12 px padding on each side of a cell (mockup td padding 0 12px), so values never touch
+    assert_eq!(fit_width(40.0, 30.0, 10, 8.0), 104.0, "10 chars x 8 + 2 x 12");
+    assert_eq!(fit_width(100.0, 30.0, 2, 8.0), 124.0, "the header name decides");
+    assert_eq!(fit_width(40.0, 100.0, 2, 8.0), 132.0, "the type line + 8 decides");
+    assert_eq!(quoin_gui::grid::CELL_PAD, 12.0);
     assert_eq!(fit_width(40.0, 30.0, 500, 8.0), 320.0, "the ceiling");
     let mut d = doc();
     let tw = |s: &str, size: f32| s.chars().count() as f32 * size * 0.5;

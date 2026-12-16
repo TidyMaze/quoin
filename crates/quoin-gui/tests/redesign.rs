@@ -36,9 +36,19 @@ fn a_ragged_row_underlines_its_last_field() {
 #[test]
 fn the_wavy_line_spans_the_value_not_the_cell() {
     use quoin_gui::grid::wavy_span;
-    assert_eq!(wavy_span(100.0, 200.0, 40.0, false), (105.0, 145.0), "plain text starts 5 px in");
-    assert_eq!(wavy_span(100.0, 200.0, 40.0, true), (105.0, 161.0), "a pill: its 8 px padding on both sides");
-    assert_eq!(wavy_span(100.0, 30.0, 400.0, false), (105.0, 125.0), "never past the cell (5 px inset)");
+    assert_eq!(wavy_span(100.0, 200.0, 40.0, false), (112.0, 152.0), "plain text starts 12 px in (cell padding)");
+    assert_eq!(wavy_span(100.0, 200.0, 40.0, true), (112.0, 168.0), "a pill: its 8 px padding on both sides");
+    assert_eq!(wavy_span(100.0, 50.0, 400.0, false), (112.0, 138.0), "never past the cell (12 px inset)");
+}
+
+/// Round 2 item 4 follow-up: a fitted column shows its widest value whole (no "…" from rounding the width down).
+#[test]
+fn a_fitted_width_holds_its_widest_value() {
+    use quoin_gui::{grid::max_chars, model::fit_width};
+    for cw in [7.0f32, 7.3, 7.8, 8.4] { for n in 4..40usize {
+        let w = fit_width(0.0, 0.0, n, cw);
+        if w < 320.0 { assert!(max_chars(w, cw) >= n, "{n} chars at {cw} px: width {w} shows only {}", max_chars(w, cw)) }
+    } }
 }
 
 /// The side bar lists the open file's folder: CSV/TSV files only, sorted, the open file included.
