@@ -9,7 +9,7 @@ A strict, fast CSV/TSV editor for very large files. Desktop app (Rust, egui on w
 - **Everything is undoable, nothing runs by surprise.** Find and replace shows a preview first and applies in one undo step. SQL, group-by, diff and the AI assistant never run on their own.
 - **English by default, French as an option.** Set `lang = "fr"` in the config file, start with `--lang fr`, or pick it in Settings.
 
-Status: version 0.1.2, macOS only (Apple Silicon and Intel), developed and tested there. Other platforms are not tested.
+Status: version 0.1.3, macOS only (Apple Silicon and Intel), developed and tested there. Other platforms are not tested.
 
 ## What it does
 
@@ -61,8 +61,8 @@ The desktop app on the same file peaked at 262-296 MB resident (load 13-14, one 
 
 Latest release: <https://github.com/TidyMaze/quoin/releases/latest>. Two archives:
 
-- `quoin-v0.1.2-macos-arm64.tar.gz` for Apple Silicon,
-- `quoin-v0.1.2-macos-amd64.tar.gz` for Intel Macs.
+- `quoin-v0.1.3-macos-arm64.tar.gz` for Apple Silicon,
+- `quoin-v0.1.3-macos-amd64.tar.gz` for Intel Macs.
 
 Each holds two standalone binaries, `quoin-gui` (the app) and `quoin` (the command line), plus the licence files. They link no library outside the system (DuckDB is inside), so there is nothing else to install.
 

@@ -4265,7 +4265,7 @@ dependencies = [
 
 [[package]]
 name = "quoin-ai"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "async-trait",
  "futures-util",
@@ -4285,7 +4285,7 @@ dependencies = [
 
 [[package]]
 name = "quoin-cli"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "clap",
  "quoin-core",
@@ -4298,7 +4298,7 @@ dependencies = [
 
 [[package]]
 name = "quoin-control"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "libc",
  "quoin-core",
@@ -4313,7 +4313,7 @@ dependencies = [
 
 [[package]]
 name = "quoin-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "encoding_rs",
  "libc",
@@ -4329,7 +4329,7 @@ dependencies = [
 
 [[package]]
 name = "quoin-export"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "calamine",
  "duckdb",
@@ -4343,7 +4343,7 @@ dependencies = [
 
 [[package]]
 name = "quoin-gui"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "eframe",
  "egui-phosphor",
@@ -4372,7 +4372,7 @@ dependencies = [
 
 [[package]]
 name = "quoin-mcp"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "quoin-control",
  "quoin-core",
@@ -4386,7 +4386,7 @@ dependencies = [
 
 [[package]]
 name = "quoin-query"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "duckdb",
  "libc",

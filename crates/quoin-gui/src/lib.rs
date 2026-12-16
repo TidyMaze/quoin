@@ -1,4 +1,5 @@
 pub mod app;
+pub mod cli;
 pub mod completion;
 pub mod dock;
 pub mod fonts;

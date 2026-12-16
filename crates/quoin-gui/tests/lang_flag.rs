@@ -1,21 +1,31 @@
-//! T38: the `--lang` flag of the GUI binary (the window itself is not opened for these cases).
-use std::process::Command;
+//! T38: the `--lang` flag of the GUI. Release v0.1.3: tested on the library's argument parser (quoin_gui::cli),
+//! never by spawning the binary, so a parser regression can never open a real window (headless rule, owner 2026-12-16).
+use quoin_core::lang::Lang;
+use quoin_gui::cli::{parse, Args, Parsed, USAGE};
+use quoin_gui::keymap::Theme;
 
-fn gui() -> Command { Command::new(env!("CARGO_BIN_EXE_quoin-gui")) }
+fn p(a: &[&str]) -> Parsed { parse(a.iter().map(|s| s.to_string())) }
 
 #[test]
 fn help_names_the_lang_flag() {
-    let o = gui().arg("--help").output().unwrap();
-    assert!(o.status.success());
-    assert!(String::from_utf8_lossy(&o.stdout).contains("--lang en|fr"), "{}", String::from_utf8_lossy(&o.stdout));
+    assert!(USAGE.contains("--lang en|fr"), "{USAGE}");
+    assert_eq!(p(&["--help"]), Parsed::Help);
+    assert_eq!(p(&["-h"]), Parsed::Help);
 }
 
 #[test]
 fn an_unknown_language_is_refused_before_any_window_opens() {
-    let home = tempfile::tempdir().unwrap();
     for args in [&["--lang", "de"][..], &["--lang=de"][..]] {
-        let o = gui().env("HOME", home.path()).args(args).output().unwrap();
-        assert_eq!(o.status.code(), Some(2), "{args:?}");
-        assert!(String::from_utf8_lossy(&o.stderr).contains("unknown language"), "{}", String::from_utf8_lossy(&o.stderr));
+        match p(args) {
+            Parsed::Error(msg, code) => { assert_eq!(code, 2, "{args:?}"); assert!(msg.contains("unknown language"), "{msg}") }
+            other => panic!("{args:?} gave {other:?}"),
+        }
     }
+}
+
+#[test]
+fn lang_theme_and_files_are_read() {
+    assert_eq!(p(&["--lang", "fr", "--dark", "a.csv"]), Parsed::Run(Args { lang: Some(Lang::Fr), theme: Some(Theme::Dark), files: vec!["a.csv".into()] }));
+    assert_eq!(p(&["--lang=en", "--light"]), Parsed::Run(Args { lang: Some(Lang::En), theme: Some(Theme::Light), files: vec![] }));
+    assert_eq!(p(&[]), Parsed::Run(Args::default()));
 }

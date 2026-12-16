@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 #[derive(Parser)]
-#[command(name = "quoin", version, about = "Strict-by-default CSV/TSV toolkit (RFC 4180 / IANA TSV). GUI shell: not done.")]
+#[command(name = "quoin", version, about = "Strict-by-default CSV/TSV toolkit (RFC 4180 / IANA TSV).")]
 struct Cli {
     /// Language of messages: `en` (default) or `fr`. Also read from the `QUOIN_LANG` environment variable.
     #[arg(long, global = true, value_name = "en|fr", value_parser = parse_lang)]
@@ -57,9 +57,9 @@ enum Cmd {
     /// Re-write; without --to the dialect is unchanged and bytes are identical.
     Convert { #[command(flatten)] i: Input, #[arg(long)] to: Option<String>, #[arg(long)] out_delim: Option<String>,
         #[arg(long)] no_escape: bool, #[arg(short, long)] output: Option<PathBuf> },
+    /// Sort rows by one column (-c; --numeric, --natural, --desc).
     Sort { #[command(flatten)] i: Input, #[arg(short, long)] column: String, #[arg(long)] numeric: bool, #[arg(long)] natural: bool,
         #[arg(long)] desc: bool, #[arg(short, long)] output: Option<PathBuf> },
-    /// Set cells (R:C=VALUE, 0-based, header is row 0) and save atomically; unedited cells keep their raw bytes. Without -o, edits in place.
     /// SQL (DuckDB) over the file as table `t`, or --stats / --group-by / --pivot; csv|json|jsonl|md|sql|xlsx|parquet output.
     Query(query_cmd::QueryArgs),
     /// Join two files on key columns (`--with FILE2 -k id`).
@@ -68,8 +68,11 @@ enum Cmd {
     Diff(query_cmd::DiffArgs),
     /// Export to json|jsonl|md|sql|csv|tsv|xlsx|parquet.
     Export(query_cmd::ExportArgs),
+    /// Set cells (R:C=VALUE, 0-based, header is row 0) and save atomically; unedited cells keep their raw bytes. Without -o, edits in place.
     Edit { #[command(flatten)] i: Input, #[arg(long = "set", required = true)] set: Vec<String>, #[arg(short, long)] output: Option<PathBuf> },
+    /// Keep only the named columns (-c, repeatable or comma list), optionally only the first --limit rows.
     Select { #[command(flatten)] i: Input, #[arg(short, long)] column: Vec<String>, #[arg(long)] limit: Option<usize>, #[arg(short, long)] output: Option<PathBuf> },
+    /// Keep the rows whose column (-c, or any column) matches --regex; --invert keeps the others.
     Filter { #[command(flatten)] i: Input, #[arg(short, long)] column: Option<String>, #[arg(long)] regex: String, #[arg(long)] invert: bool,
         #[arg(short, long)] output: Option<PathBuf> },
 }

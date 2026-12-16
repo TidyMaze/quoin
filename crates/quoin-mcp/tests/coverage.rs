@@ -119,6 +119,10 @@ fn table() -> BTreeMap<String, C> {
     }
     for f in ["new", "open", "open_lazy", "open_path", "add"] { put(&format!("model:{f}"), Tool("open_file")); }
     for f in ["nrows", "ncols", "trow", "tcol", "value", "header", "cell_preview", "preview", "copy_selection"] { put(&format!("model:{f}"), Tool("read_range")); }
+    // redesign B+C (T39, T44, T46, T52)
+    put("model:col_kind", Tool("column_settings")); put("model:error_marks", Tool("validate"));
+    put("model:header_label", Not("UI: the name shown for a header cell that is empty ('(field N, no name)'); the cell is unchanged and read_range returns it as is"));
+    for f in ["is_label_col", "toggle_label_col"] { put(&format!("model:{f}"), Not("UI: draws a column's values as pills (sidecar 'labels'); how a column looks, not data")); }
     for f in ["col_width", "set_col_width"] { put(&format!("model:{f}"), Not("pixel width of a column in the window: layout, not data")); }
     for f in ["frozen", "set_frozen", "hidden_count", "hide_col", "show_all_cols", "move_col_view"] { put(&format!("model:{f}"), Tool(if f.starts_with("set_") || matches!(f, "hide_col" | "show_all_cols" | "move_col_view") { "set_view_state" } else { "view_state" })); }
     for f in ["cursor", "selection", "in_selection", "move_cursor", "goto", "select_col", "select_all", "is_editing", "edit_text", "edit_target", "set_edit_text", "begin_edit", "begin_edit_header", "cancel_edit", "agent_busy", "set_agent_busy", "is_busy", "is_sorting", "job_kind", "job_progress", "cancel_job", "poll_jobs", "wait_job", "poll_index", "is_indexing", "index_progress", "external_touch", "acknowledge_disk", "last_search", "cur", "dirty_titles", "request_close", "column_completion_source"] {
