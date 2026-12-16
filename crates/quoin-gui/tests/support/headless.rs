@@ -1,5 +1,8 @@
 //! T41: the whole app in an egui_kittest Harness (wgpu offscreen): no window, no focus, works with the screen locked.
 //! Driven by the same steps as QUOIN_SCRIPT (click:x,y, keys, text:, wait:, sleep:, panel:, sql:, shot:path.png). `exit:` ends the run.
+//! Trap (ADR 0033): frames step at 1/60 s. kittest's default step_dt is 1/4 s, which puts a scripted press and release
+//! more than egui's 0.8 s click limit apart. Clicks are then silently lost: menus and combo boxes never open, with no error.
+//! Guarded by app_headless `a_script_click_is_a_click_headless`.
 #![allow(dead_code)]
 use eframe::egui;
 use egui_kittest::Harness;
