@@ -29,7 +29,7 @@ fn main() {
     let background = quoin_gui::script_shot::starts_in_background(std::env::var("QUOIN_SCRIPT").ok().as_deref(), std::env::var("QUOIN_BACKGROUND").ok().as_deref());
     let mut opts = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
-        viewport: eframe::egui::ViewportBuilder::default().with_active(!background).with_inner_size(std::env::var("QUOIN_SIZE").ok().and_then(|v| { let (w, h) = v.split_once('x')?; Some([w.parse().ok()?, h.parse().ok()?]) }).unwrap_or([1360.0, 860.0])).with_title("quoin").with_icon(icon).with_drag_and_drop(true),
+        viewport: quoin_gui::app::base_viewport().with_active(!background).with_inner_size(std::env::var("QUOIN_SIZE").ok().and_then(|v| { let (w, h) = v.split_once('x')?; Some([w.parse().ok()?, h.parse().ok()?]) }).unwrap_or([1360.0, 860.0])).with_icon(icon).with_drag_and_drop(true),
         ..Default::default()
     };
     // winit activates the app at launch (activateIgnoringOtherApps): a background run asks it not to, so the person at the machine keeps the keyboard.

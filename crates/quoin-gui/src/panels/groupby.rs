@@ -478,17 +478,17 @@ impl Panel for GroupByPanel {
             let frozen = b.state() == BuilderState::SqlDetached;
             ui.add_enabled_ui(!frozen, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(tp("groupby.keys"));
+                    let lab = ui.label(tp("groupby.keys")).id; // T53: the "+" combo is named by this label
                     for k in b.spec().keys.clone() { if ui.small_button(format!("{k} x")).clicked() { changed |= b.remove_key(&k) } }
-                    egui::ComboBox::from_id_salt("gb_addkey").selected_text("+").show_ui(ui, |ui| { for (i, (n, _)) in cols.iter().enumerate() { if ui.selectable_label(false, n).clicked() { self.add_key = i; changed |= b.add_key(n) } } });
+                    egui::ComboBox::from_id_salt("gb_addkey").selected_text("+").show_ui(ui, |ui| { for (i, (n, _)) in cols.iter().enumerate() { if ui.selectable_label(false, n).clicked() { self.add_key = i; changed |= b.add_key(n) } } }).response.labelled_by(lab);
                 });
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(tp("groupby.measures"));
+                    let lab = ui.label(tp("groupby.measures")).id; // T53: the "+" combo is named by this label
                     for (i, m) in b.spec().measures.clone().iter().enumerate() { if ui.small_button(format!("{} x", m.alias())).clicked() { changed |= b.remove_measure(i) } }
                     egui::ComboBox::from_id_salt("gb_addm").selected_text("+").show_ui(ui, |ui| {
                         if ui.selectable_label(false, tp("agg.count_rows")).clicked() { changed |= b.add_measure(Measure { kind: AggKind::CountRows, col: None }) }
                         for (n, t) in &cols { for k in offered(*t) { if ui.selectable_label(false, format!("{} {n}", tp(k.key()))).clicked() { changed |= b.add_measure(Measure { kind: k, col: Some(n.clone()) }) } } }
-                    });
+                    }).response.labelled_by(lab);
                 });
             });
             ui.separator();

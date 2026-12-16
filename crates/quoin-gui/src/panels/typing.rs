@@ -378,7 +378,11 @@ impl Panel for TypesPanel {
         if self.key_pick.len() != names.len() { self.key_pick = vec![false; names.len()] }
         let cur_key = doc.table().unique_key_names();
         if !cur_key.is_empty() { ui.label(RichText::new(tf("types.key.current", &[("k", cur_key.join(", "))])).color(p.ok)); }
-        ui.horizontal_wrapped(|ui| { for (i, n) in names.iter().enumerate() { crate::theme::check(ui, &mut self.key_pick[i], n); } });
+        ui.horizontal_wrapped(|ui| { for (i, n) in names.iter().enumerate() {
+            // a nameless column (ragged extra field) is labelled like in the grid, never an empty checkbox (T53)
+            let l = if n.is_empty() { crate::i18n::tf("hdr.no_name", &[("n", crate::i18n::int((i + 1) as u64))]) } else { n.clone() };
+            crate::theme::check(ui, &mut self.key_pick[i], l);
+        } });
         ui.horizontal(|ui| {
             let pick: Vec<String> = names.iter().enumerate().filter(|(i, _)| self.key_pick[*i]).map(|(_, n)| n.clone()).collect();
             if ui.add_enabled(!pick.is_empty() && self.key_job.is_none(), egui::Button::new(tp("types.key.declare"))).clicked() { self.key_msg = None; self.key_job = Some(spawn_declare_key(doc.table_arc(), pick)) }

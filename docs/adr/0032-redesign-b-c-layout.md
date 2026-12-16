@@ -42,3 +42,10 @@ Layout (tokens.toml [layout] v2)
 - Narrow windows: below 720 px (`layout::SIDEBAR_FOLD_W`) the side bar folds away; below 760 px (`HEADER_WRAP_W`) the file header wraps (chips stay on one line, Filter / Group / Stats on their own row); the menu bar wraps; the status note "Unchanged cells keep their bytes" is dropped when it would overlap (tests/app_review.rs `narrow_360/375_*`).
 - Keyboard focus: after Tab, the focused control gets a 2 px `accent` ring; a pointer press hides it (like CSS :focus-visible) (`tab_reaches_filter_and_shows_a_focus_ring`).
 - Open for the owner: pills are drawn on every enumeration column; the mockup shows them only on a status column.
+
+## Owner decisions after the review (2026-12-16 21:25 UTC, T52-T54)
+
+- Pills: only on columns the user marks with "Show as labels" in the column menu (right click on a header). No column is marked by default, whatever its type. The mark is saved in the sidecar (`labels`, column names) with the other column view settings. Pills stay neutral grey (tests/redesign.rs `enumeration_cells_are_pills`, tests/app_review.rs `the_column_menu_marks_a_column_as_labels`).
+- Accessibility: kittest's accessibility check is on again. The built-in check cannot exempt one node, so the harness runs the same check (`Harness::unnamed_widgets`) after every scripted run, and only egui_dock's splitter is exempt (no name API). The SQL editor, the cell editor, the group-by "+" lists and a nameless column's key checkbox now have names (`every_input_widget_has_an_accessible_name`).
+- Minimum window 900 x 600 (`app::base_viewport`, `layout::MIN_WINDOW`; `the_window_has_a_900_by_600_minimum`). Checked headless at that size (review_900x600_light.png).
+- Kept as they are: neutral grey pills, bottom tabs present only while their panel is open, no ⌘K hint.

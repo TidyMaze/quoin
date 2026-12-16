@@ -27,12 +27,10 @@ pub fn popup_width(item_widths: &[f32], window_w: f32) -> f32 {
     longest.min(window_w / 2.0).max(160.0)
 }
 
-/// Redesign B+C (ADR 0032): status-like columns (enumerations) show each value as a labelled pill.
 /// Cell padding on each side (mockup td: padding 0 12px): left text, pills and right-aligned numbers keep it from the cell edge.
 pub const CELL_PAD: f32 = 12.0;
 /// How many characters a cell of width `w` shows before "…" (after its padding).
 pub fn max_chars(w: f32, char_w: f32) -> usize { (((w - 2.0 * CELL_PAD) / char_w) as usize).max(1) }
-pub fn is_pill_col(t: quoin_core::ColType) -> bool { t == quoin_core::ColType::Enum }
 /// Horizontal span of a bad value's wavy line: under the text (or the whole pill), 5 px in from the cell, never past it.
 pub fn wavy_span(cell_x: f32, cell_w: f32, text_w: f32, pill: bool) -> (f32, f32) {
     let x0 = cell_x + CELL_PAD;
@@ -107,7 +105,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
     let mut cells = 0usize;
     let hdr_painter = ui.painter_at(Rect::from_min_max(Pos2::new(body.left(), rect.top()), Pos2::new(body.right(), body.top())));
     let numeric: std::collections::HashMap<usize, bool> = vis.iter().map(|&j| (j, doc.is_numeric_col(j))).collect();
-    let pills: std::collections::HashMap<usize, bool> = vis.iter().map(|&j| (j, !doc.is_indexing() && is_pill_col(doc.col_kind(j)))).collect();
+    let pills: std::collections::HashMap<usize, bool> = vis.iter().map(|&j| (j, doc.is_label_col(j)) /* T52: only columns the user marked */).collect();
     let mut pass = |painter: &egui::Painter, frozen_pass: bool, doc: &Doc| {
         for &j in vis.iter().filter(|&&j| (j < fz) == frozen_pass) {
             let x = col_x(doc, &lay, j, &offs);
@@ -324,6 +322,8 @@ fn header_menu(ui: &mut egui::Ui, doc: &mut Doc, j: usize, out: &mut GridOut) {
     if ui.button(crate::i18n::t("hm.freeze")).clicked() { doc.set_frozen(j + 1); ui.close() }
     if ui.button(crate::i18n::t("hm.unfreeze")).clicked() { doc.set_frozen(0); ui.close() }
     if ui.button(crate::i18n::t("hm.hide")).clicked() { doc.hide_col(j); ui.close() }
+    let mut labels = doc.is_label_col(j);
+    if ui.checkbox(&mut labels, crate::i18n::t("hm.labels")).on_hover_text(crate::i18n::t("hm.labels_tip")).changed() { doc.toggle_label_col(j); ui.close() }
     if doc.hidden_count() > 0 && ui.button(crate::i18n::tn("hm.show", doc.hidden_count())).clicked() { doc.show_all_cols(); ui.close() }
     if ui.button(crate::i18n::t("hm.left")).clicked() && j > 0 { doc.move_col_view(j, j - 1); ui.close() }
     if ui.button(crate::i18n::t("hm.right")).clicked() && j + 1 < doc.ncols() { doc.move_col_view(j, j + 1); ui.close() }
@@ -407,6 +407,9 @@ fn edit_overlay(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, pos: Pos2, w: f32
             let te = egui::TextEdit::multiline(&mut text).id(id).font(FontId::monospace(FONT)).desired_width(w - 4.0).desired_rows(1).margin(Vec2::new(4.0, 3.0)).frame(egui::Frame::NONE).min_size(Vec2::new(w - 4.0, h - 4.0));
             let out = te.show(ui);
             let r = &out.response;
+            // T53: the editor is named after its column (screen readers, kittest's check)
+            let name = crate::i18n::tf("cell.edit", &[("col", doc.header_label(doc.cursor().1))]);
+            ctx.accesskit_node_builder(r.id, |n| n.set_label(name));
             if !r.has_focus() && !r.lost_focus() { r.request_focus() }
             if r.changed() { doc.set_edit_text(text.clone()); doc.cmp_nav = false }
             if !header && text != doc.cmp_last {

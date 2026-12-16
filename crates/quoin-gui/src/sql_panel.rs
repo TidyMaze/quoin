@@ -117,6 +117,8 @@ impl SqlPanel {
             });
             let te = egui::TextEdit::multiline(&mut this.text).id(eid).code_editor().desired_rows(4).desired_width(f32::INFINITY);
             let out = te.show(ui);
+            // T53: the editor has an accessible name (screen readers, kittest's check)
+            ui.ctx().accesskit_node_builder(out.response.id, |n| n.set_label(crate::i18n::t("sql.editor")));
             let cur = out.cursor_range.map_or(this.text.chars().count(), |c| c.primary.index.into());
             let byte = this.text.char_indices().nth(cur).map_or(this.text.len(), |(b, _)| b);
             if !accepted && (out.response.changed() || (this.text.clone(), byte) != this.last_req) && out.response.has_focus() {

@@ -62,6 +62,9 @@ pub struct Sidecar {
     pub order: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<ColGroup>,
+    /// Columns the user marked "show as labels" (pills in the grid); none by default (owner 2026-12-16, T52).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub labels: Vec<String>,
 }
 fn is_zero(n: &usize) -> bool { *n == 0 }
 

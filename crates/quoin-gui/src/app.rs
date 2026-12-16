@@ -1000,6 +1000,12 @@ fn parse_key(name: &str) -> Option<Key> {
         "j" => Key::J, "k" => Key::K, "g" => Key::G, "i" => Key::I, "x" => Key::X, "v" => Key::V, "u" => Key::U, _ => return None })
 }
 
+/// The window settings every launch shares: title and the 900 x 600 minimum (T54). main.rs adds size, icon and focus.
+pub fn base_viewport() -> egui::ViewportBuilder {
+    let (w, h) = crate::theme::layout::MIN_WINDOW;
+    egui::ViewportBuilder::default().with_title("quoin").with_min_inner_size([w, h])
+}
+
 impl eframe::App for App {
     /// Scripted input for tests and screenshots: QUOIN_SCRIPT="down;down;text:abc;enter;key:cmd+z;wait:10;shot:/path.png".
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {

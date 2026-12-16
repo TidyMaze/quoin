@@ -81,7 +81,8 @@ pub enum DiskState { Same, Changed, Missing }
 
 /// Column view: order (table column indices, hidden ones absent), widths per table column, frozen count.
 #[derive(Clone, Debug)]
-pub struct ColView { order: Vec<usize>, widths: Vec<f32>, frozen: usize, ntable: usize, groups: Vec<Group> }
+pub struct ColView { order: Vec<usize>, widths: Vec<f32>, frozen: usize, ntable: usize, groups: Vec<Group>, /// table columns shown as labels (pills), T52
+    labels: Vec<usize> }
 /// A named set of table columns shown under one band over the headers; collapsed it keeps only a narrow stub per column.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group { pub name: String, pub cols: Vec<usize>, pub collapsed: bool }
@@ -93,10 +94,11 @@ pub struct GroupSpan { pub group: usize, pub name: String, pub j0: usize, pub j1
 pub struct ViewInfo { pub frozen: usize, pub hidden: Vec<String>, pub order: Vec<String>, pub groups: Vec<(String, Vec<String>)> }
 pub const COLLAPSED_W: f32 = 22.0;
 impl ColView {
-    pub fn new(n: usize) -> Self { ColView { order: (0..n).collect(), widths: vec![DEFAULT_COL_W; n], frozen: 0, ntable: n, groups: vec![] } }
+    pub fn new(n: usize) -> Self { ColView { order: (0..n).collect(), widths: vec![DEFAULT_COL_W; n], frozen: 0, ntable: n, groups: vec![], labels: vec![] } }
     fn insert_table_col(&mut self, at: usize, after_table: Option<usize>) {
         for o in self.order.iter_mut() { if *o >= at { *o += 1 } }
         for g in self.groups.iter_mut() { for c in g.cols.iter_mut() { if *c >= at { *c += 1 } } }
+        for c in self.labels.iter_mut() { if *c >= at { *c += 1 } }
         let pos = after_table.and_then(|t| self.order.iter().position(|&o| o == t)).map_or(self.order.len(), |p| p + 1);
         self.order.insert(pos, at);
         self.widths.insert(at, DEFAULT_COL_W);
@@ -108,6 +110,7 @@ impl ColView {
         self.widths.remove(at);
         for g in self.groups.iter_mut() { g.cols.retain(|&c| c != at); for c in g.cols.iter_mut() { if *c > at { *c -= 1 } } }
         self.groups.retain(|g| !g.cols.is_empty());
+        self.labels.retain(|&c| c != at); for c in self.labels.iter_mut() { if *c > at { *c -= 1 } }
         self.ntable -= 1;
         self.frozen = self.frozen.min(self.order.len());
     }
@@ -361,6 +364,14 @@ impl Doc {
         self.cols.groups.push(Group { name: name.to_string(), cols, collapsed: false });
         self.view_dirty = true;
     }
+    /// T52: display column `j` is drawn as labels (pills) because the user marked it; never by default.
+    pub fn is_label_col(&self, j: usize) -> bool { j < self.ncols() && self.cols.labels.contains(&self.tcol(j)) }
+    pub fn toggle_label_col(&mut self, j: usize) {
+        if j >= self.ncols() { return }
+        let c = self.tcol(j);
+        if let Some(i) = self.cols.labels.iter().position(|&x| x == c) { self.cols.labels.remove(i); } else { self.cols.labels.push(c) }
+        self.view_dirty = true;
+    }
     /// The group (index) display column `j` belongs to.
     pub fn group_at(&self, j: usize) -> Option<usize> { let c = self.tcol(j); self.cols.groups.iter().position(|g| g.cols.contains(&c)) }
 
@@ -381,6 +392,7 @@ impl Doc {
             } else { self.pending_key = Some(sc.unique_key.clone()) }
         }
         let _ = self.apply_view(Some(sc.frozen_cols), Some(hidden), Some(order), Some(groups));
+        self.cols.labels = sc.labels.iter().filter_map(|l| n.iter().position(|x| x == l)).collect();
         self.view_dirty = false;
     }
     /// True once after a view change that should be written to the sidecar.
@@ -395,6 +407,8 @@ impl Doc {
         sc.hidden = v.hidden;
         sc.order = if identity { vec![] } else { v.order };
         sc.groups = v.groups.into_iter().map(|(name, columns)| quoin_core::ColGroup { name, columns }).collect();
+        let names = self.col_names();
+        sc.labels = self.cols.labels.iter().filter_map(|&c| names.get(c).cloned()).collect();
         sc.save(&p).map_err(|e| e.to_string())
     }
 

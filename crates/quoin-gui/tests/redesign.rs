@@ -82,10 +82,26 @@ fn bottom_tabs_follow_the_mockup_order() {
 /// Status-like columns (enumerations) show their values as labelled pills; other columns stay plain text.
 #[test]
 fn enumeration_cells_are_pills() {
-    use quoin_core::ColType;
-    use quoin_gui::grid::is_pill_col;
-    assert!(is_pill_col(ColType::Enum));
-    for t in [ColType::Int, ColType::Float, ColType::Date, ColType::Datetime, ColType::Bool, ColType::Text, ColType::Empty] { assert!(!is_pill_col(t), "{t:?}") }
+    // T52 (owner 2026-12-16): pills only on columns the user marks; none by default, whatever the type
+    let mut body = "id,status\n".to_string();
+    for i in 0..300 { body.push_str(&format!("{i},{}\n", ["paid", "pending", "refunded"][i % 3])) }
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("t.csv");
+    std::fs::write(&p, &body).unwrap();
+    let mut doc = Doc::open(&p, &OpenOptions::default()).unwrap();
+    assert_eq!(doc.col_kind(1), quoin_core::ColType::Enum);
+    assert!(!doc.is_label_col(0) && !doc.is_label_col(1), "no column is shown as labels by default, not even an enumeration");
+    doc.toggle_label_col(1);
+    assert!(doc.is_label_col(1) && !doc.is_label_col(0));
+    assert!(doc.take_view_dirty(), "the mark is a view change (saved like the other column settings)");
+    doc.persist_view().unwrap();
+    let again = Doc::open(&p, &OpenOptions::default()).unwrap();
+    assert!(again.is_label_col(1), "the mark survives a reopen (sidecar)");
+    let mut doc = again;
+    doc.toggle_label_col(1);
+    assert!(!doc.is_label_col(1));
+    doc.persist_view().unwrap();
+    assert!(!Doc::open(&p, &OpenOptions::default()).unwrap().is_label_col(1), "unmarking is saved too");
 }
 
 /// T44: a column without a header name (a ragged row's extra field, or an empty name) is labelled, never blank.
@@ -101,4 +117,12 @@ fn a_column_without_a_name_gets_a_label() {
     assert_eq!(en, ["a", "(field 2, no name)", "c", "(field 4, no name)"]);
     assert_eq!(fr, ["a", "(champ 2, sans nom)", "c", "(champ 4, sans nom)"]);
     assert_eq!(doc.header(1), "", "the cell itself stays empty: only the label is filled in");
+}
+
+/// T54 (owner 2026-12-16): the window cannot be made smaller than 900 x 600.
+#[test]
+fn the_window_has_a_900_by_600_minimum() {
+    let v = quoin_gui::app::base_viewport();
+    assert_eq!(v.min_inner_size, Some(eframe::egui::vec2(900.0, 600.0)));
+    assert_eq!(quoin_gui::theme::layout::MIN_WINDOW, (900.0, 600.0));
 }

@@ -16,7 +16,8 @@ pub fn app(files: &[PathBuf], w: f32, h: f32, ppp: f32, theme: Theme) -> Harness
     cfg.theme = theme;
     let files = files.to_vec();
     Harness::builder().with_size(egui::vec2(w, h)).with_pixels_per_point(ppp).with_step_dt(1.0 / 60.0).wgpu()
-        // kittest's accessibility check fails on egui_dock's unnamed Splitter (third-party widget, open in the T41/T39 report to the lead)
+        // kittest's built-in check cannot exempt a node and egui_dock's Splitter has no name API: the same check runs in `drive` / `unnamed`
+        // with only that splitter exempt (T53, owner 2026-12-16)
         .with_accessibility_check(false)
         // no mouse arrow in the image: a real window shot (screencapture) never shows it
         .with_render_cursor(false)
@@ -24,8 +25,20 @@ pub fn app(files: &[PathBuf], w: f32, h: f32, ppp: f32, theme: Theme) -> Harness
         .build_eframe(move |cc| App::new(cc, files, cfg, None, Instant::now()))
 }
 
-/// Run `script` to its end (or until `exit:`), feeding each step through the app's own script hook. Err after `limit`.
+/// Input widgets with no accessible name (kittest's own check), egui_dock's splitter excepted: third-party, it offers no way to name it (T53).
+pub fn unnamed(h: &Harness<'static, App>) -> Vec<String> {
+    h.unnamed_widgets().into_iter().filter(|w| !w.starts_with("Splitter ")).collect()
+}
+
+/// Run `script` to its end (or until `exit:`), then check that every input widget on screen has an accessible name (T53).
 pub fn drive(h: &mut Harness<'static, App>, script: &str, limit: Duration) -> Result<(), String> {
+    drive_unchecked(h, script, limit)?;
+    let bad = unnamed(h);
+    if bad.is_empty() { Ok(()) } else { Err(format!("{} input widget(s) lack an accessible name:\n{}", bad.len(), bad.join("\n"))) }
+}
+
+/// Run `script` to its end (or until `exit:`), feeding each step through the app's own script hook. Err after `limit`.
+pub fn drive_unchecked(h: &mut Harness<'static, App>, script: &str, limit: Duration) -> Result<(), String> {
     let mut script: String = script.split(';').map(str::trim).take_while(|s| *s != "exit:" && *s != "exit").collect::<Vec<_>>().join(";");
     // end on a settled frame: no open, index or job still running, then a few frames so panel sizes catch up
     script.push_str(";waitjob;wait:5");

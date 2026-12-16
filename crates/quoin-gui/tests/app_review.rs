@@ -29,6 +29,16 @@ pub fn run(theme: Theme, w: f32, h: f32, script: &str) -> (egui_kittest::Harness
     (hh, dir)
 }
 
+/// Like `run` but without the accessibility assertion (the test above lists every offender at once).
+pub fn run_unchecked(theme: Theme, w: f32, h: f32, script: &str) -> (egui_kittest::Harness<'static, quoin_gui::app::App>, tempfile::TempDir) {
+    quoin_core::lang::set_lang(quoin_core::lang::Lang::En);
+    let dir = tempfile::tempdir().unwrap();
+    let f = headless::data_file(dir.path(), "orders.csv", &body());
+    let mut hh = headless::app(&[f], w, h, 1.0, theme);
+    headless::drive_unchecked(&mut hh, script, Duration::from_secs(120)).unwrap();
+    (hh, dir)
+}
+
 fn shot(theme: Theme, w: f32, h: f32, script: &str, name: &str) {
     let (mut hh, _d) = run(theme, w, h, script);
     hh.snapshot(name);
@@ -57,7 +67,7 @@ fn at_1024_the_header_keeps_one_row() {
 #[test]
 fn review_1024_light() { shot(Theme::Light, 1024.0, 700.0, SQL_SCRIPT, "review_1024_light") }
 #[test]
-fn review_800_light() { shot(Theme::Light, 800.0, 600.0, SQL_SCRIPT, "review_800_light") }
+fn review_900x600_light() { shot(Theme::Light, 900.0, 600.0, SQL_SCRIPT, "review_900x600_light") } // T54 minimum window
 /// Bad row in view, cursor on it, SQL tab open next to Problems with a group-by result.
 const SQL_SCRIPT: &str = "wait:10;down;down;right;sql:SELECT city, count(*) AS orders, sum(TRY_CAST(amount AS DOUBLE)) AS total FROM orders GROUP BY city ORDER BY total DESC;sleep:1500;wait:60";
 
@@ -172,4 +182,50 @@ fn the_empty_state_is_flat() {
     for (x, y, what) in [(252, 400, "strip left of the content"), (252, 200, "strip left of the content"), (900, 53, "tab row line"), (900, 54, "tab row line"), (900, 52, "tab row line")] {
         assert_eq!(px(x, y), flat, "empty state: {what} at ({x},{y})");
     }
+}
+
+/// T52: the column menu (right click on a header) toggles "Show as labels"; the mark goes to the sidecar with the column view.
+#[test]
+fn the_column_menu_marks_a_column_as_labels() {
+    use egui_kittest::kittest::Queryable;
+    use eframe::egui;
+    quoin_core::lang::set_lang(quoin_core::lang::Lang::En);
+    let dir = tempfile::tempdir().unwrap();
+    let f = headless::data_file(dir.path(), "orders.csv", &body());
+    let mut hh = headless::app(&[f.clone()], 1440.0, 900.0, 1.0, Theme::Light);
+    headless::drive(&mut hh, "wait:10", Duration::from_secs(60)).unwrap();
+    assert!(hh.query_by_label("Show as labels").is_none());
+    // the status header (review_bad_row_light.png: "status" at x 804-843, y 188)
+    let at = egui::pos2(820.0, 195.0);
+    hh.input_mut().events.push(egui::Event::PointerMoved(at));
+    hh.step();
+    hh.input_mut().events.push(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed: true, modifiers: egui::Modifiers::NONE });
+    hh.step();
+    hh.input_mut().events.push(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed: false, modifiers: egui::Modifiers::NONE });
+    for _ in 0..5 { hh.step() }
+    hh.get_by_label("Show as labels").click();
+    for _ in 0..10 { hh.step() }
+    let sc = std::fs::read_to_string(format!("{}.quoin.json", f.display())).expect("sidecar written");
+    assert!(sc.contains("\"labels\"") && sc.contains("\"status\""), "sidecar has no labels mark: {sc}");
+    hh.snapshot("review_labels_marked_light");
+}
+
+/// T53 (owner 2026-12-16): kittest's accessibility check is back on; only egui_dock's splitter (third-party, no name API) is exempt.
+/// Every panel state the app shows is checked here; `headless::drive` checks every scripted run too.
+#[test]
+fn every_input_widget_has_an_accessible_name() {
+    let mut bad = vec![];
+    for s in [SQL_SCRIPT, "wait:10;panel:stats;wait:20", "wait:10;panel:diff;wait:20", "wait:10;panel:groupby;wait:20", "wait:10;panel:replace;wait:20",
+              "wait:10;panel:export;wait:20", "wait:10;panel:settings;wait:20", "wait:10;panel:types;wait:20"] {
+        let (hh, _d) = run_unchecked(Theme::Light, 1440.0, 900.0, s);
+        for w in headless::unnamed(&hh) { bad.push(format!("{s}: {w}")) }
+    }
+    // the cell editor open: needs a file without errors (a file with a strict error is read-only)
+    quoin_core::lang::set_lang(quoin_core::lang::Lang::En);
+    let dir = tempfile::tempdir().unwrap();
+    let f = headless::data_file(dir.path(), "orders.csv", &body().replace(",refunded,extra\n", ",refunded\n"));
+    let mut hh = headless::app(&[f], 1440.0, 900.0, 1.0, Theme::Light);
+    headless::drive_unchecked(&mut hh, "wait:10;down;right;right;right;text:Pa;wait:10", Duration::from_secs(60)).unwrap();
+    for w in headless::unnamed(&hh) { bad.push(format!("cell editor: {w}")) }
+    assert!(bad.is_empty(), "{} unnamed input widget(s):\n{}", bad.len(), bad.join("\n"));
 }
