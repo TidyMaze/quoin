@@ -68,7 +68,7 @@ fn the_settings_buttons_stay_in_view_in_a_short_panel() {
     let mut d = doc("settings_short");
     let mut h = egui_kittest::Harness::builder().with_context_setup(|c| c.set_fonts(quoin_gui::fonts::definitions(false))).with_size(egui::vec2(560.0, 360.0)).build_ui(move |ui| { panel.ui(ui, &pal, Some(&mut d)); });
     h.run_steps(4);
-    for label in ["Enregistrer les réglages", "Annuler les changements"] {
+    for label in ["Save the settings", "Cancel the changes"] {
         let r = h.get_by_label(label).rect();
         assert!(r.max.y <= 360.0 && r.min.y >= 0.0, "{label} is out of the panel: {r:?}");
     }

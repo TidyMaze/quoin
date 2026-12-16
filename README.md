@@ -7,7 +7,7 @@ A strict, fast CSV/TSV editor for very large files. Desktop app (Rust, egui on w
 - **Strict by default.** RFC 4180 for CSV, IANA for TSV, UTF-8 only. A file with errors opens read-only and every error is listed with its line and column. Nothing is ever fixed silently, saving is refused while strict errors remain, and unedited cells keep their original bytes: a round trip without edits is byte-identical.
 - **Big files stay light.** The file is memory-mapped and indexed lazily; the first rows show immediately, edits live in an overlay and are written back by streaming. See [Measured numbers](#measured-numbers).
 - **Everything is undoable, nothing runs by surprise.** Find and replace shows a preview first and applies in one undo step. SQL, group-by, diff and the AI assistant never run on their own.
-- **The interface is French for now** (menus, panels, messages). Key names and the config file are English.
+- **English by default, French as an option.** Set `lang = "fr"` in the config file, start with `--lang fr`, or pick it in Settings.
 
 Status: version 0.1.2, macOS only (Apple Silicon and Intel), developed and tested there. Other platforms are not tested.
 
@@ -25,6 +25,7 @@ Status: version 0.1.2, macOS only (Apple Silicon and Intel), developed and teste
 | Export | csv, tsv, json, jsonl, markdown, sql, xlsx, parquet |
 | Keys | Every action is rebindable in the settings panel or in `~/.config/quoin/config.toml`; bindings have contexts (global, grid, cell editor, SQL editor, panel, dialog) and the most specific wins |
 | Themes | Dark and light |
+| Languages | English (default) and French |
 
 Screenshots: [grid](docs/screenshots/01-grid.png), [cell completion](docs/screenshots/02-cell-completion.png), [SQL](docs/screenshots/03-sql.png), [statistics](docs/screenshots/04-stats.png), [group by](docs/screenshots/05-groupby.png), [replace preview](docs/screenshots/06-replace.png), [light theme](docs/screenshots/07-light-groupby.png), [light SQL](docs/screenshots/08-light-sql.png), [a 10 GB file](docs/screenshots/09-big-file.png).
 
@@ -86,7 +87,7 @@ The sha256 values used for the releases are in `.github/workflows/release.yml` (
 The release binaries have no dependency on a DuckDB library (checked with `otool -L` by `qa/release-build.sh`) and use DuckDB v2.0.1. The SQL panel and the `query` command need the `sql` feature, which is on by default for the app.
 
 ```sh
-target/release/quoin-gui big.csv            # --light for the light theme
+target/release/quoin-gui big.csv            # --light for the light theme, --lang fr for French
 target/release/quoin validate data.csv      # every error as FILE:LINE:COL, exit 1 if any
 target/release/quoin info data.csv --stats
 target/release/quoin query data.csv "SELECT city, count(*) FROM t GROUP BY city"

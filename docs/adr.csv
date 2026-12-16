@@ -29,3 +29,4 @@ id,title,status,date,deciders
 0028,TASKS.csv at the repo root is the single task list,Accepted,2026-12-13,owner
 0029,Vim keys feature removed,Accepted,2026-12-13,owner
 0030,"Parquet cache for big CSV files",Accepted,2026-12-14,owner
+0031,"English interface by default, French as an option",Accepted,2026-12-16,owner

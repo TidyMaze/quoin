@@ -183,6 +183,7 @@ fn unique_key_declare_ok_persists_names_and_conflict_is_shown() {
 
 #[test]
 fn declared_key_refuses_a_duplicating_edit() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let mut t = tbl("id,v\n1,a\n2,b\n");
     declare_key(&mut t, &["id".into()]).unwrap();
     assert!(matches!(t.set_value(2, 0, "1"), Err(EditError::KeyConflict { .. })));
@@ -218,6 +219,7 @@ fn a_type_change_is_an_undo_step_in_order_with_cell_edits() {
 
 #[test]
 fn undo_and_redo_of_a_type_say_what_happened_and_the_sidecar_follows() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     use quoin_gui::model::Doc;
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("f.csv");

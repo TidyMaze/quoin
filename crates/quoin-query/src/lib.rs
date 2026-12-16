@@ -42,8 +42,15 @@ impl std::fmt::Display for QueryError {
             QueryError::TooManyPivotValues(n) => write!(f, "pivot column has {n} distinct values (max {})", crate::analytics::MAX_PIVOT),
             QueryError::NoSpace { need, free } => write!(f, "not enough free disk space: need about {} MB, {} MB free", need >> 20, free >> 20),
             QueryError::NoTempSpace { cap_mb, free_mb, from_disk, dir } => {
-                let free = match free_mb { Some(m) => format!(" (espace libre au départ : {}{})", fmt_size_fr(*m), if *from_disk { format!(", dont {} Gio sont toujours gardés", KEEP_FREE_MB >> 10) } else { String::new() }), None => String::new() };
-                write!(f, "Espace disque insuffisant pour les fichiers temporaires de cette opération : elle déborde sur disque au-delà du plafond {}{free}. Dossier : {dir}. Libérez de la place, filtrez le fichier d'abord ou choisissez une opération plus légère.", fmt_size_fr(*cap_mb))
+                let fr = quoin_core::lang::lang() == quoin_core::lang::Lang::Fr;
+                let keep = KEEP_FREE_MB >> 10;
+                if fr {
+                    let free = match free_mb { Some(m) => format!(" (espace libre au départ : {}{})", fmt_size(*m, true), if *from_disk { format!(", dont {keep} Gio sont toujours gardés") } else { String::new() }), None => String::new() };
+                    write!(f, "Espace disque insuffisant pour les fichiers temporaires de cette opération : elle déborde sur disque au-delà du plafond {}{free}. Dossier : {dir}. Libérez de la place, filtrez le fichier d'abord ou choisissez une opération plus légère.", fmt_size(*cap_mb, true))
+                } else {
+                    let free = match free_mb { Some(m) => format!(" (free space at start: {}{})", fmt_size(*m, false), if *from_disk { format!(", of which {keep} GiB are always kept") } else { String::new() }), None => String::new() };
+                    write!(f, "Not enough disk space for this operation's temporary files: it spills to disk beyond the cap of {}{free}. Folder: {dir}. Free some space, filter the file first or choose a lighter operation.", fmt_size(*cap_mb, false))
+                }
             }
             QueryError::Duck(s) => write!(f, "{s}"),
         }
@@ -66,7 +73,8 @@ fn note_spill(cap_mb: u64, free_mb: u64, configured_mb: u64, dir: &Path) {
     *SPILL.lock().unwrap() = Some((cap_mb, known.then_some(free_mb), known && cap_mb < configured_mb, dir.to_string_lossy().into_owned()))
 }
 /// Sizes for the user in French: Mio below 1 Gio, else Gio with one decimal.
-fn fmt_size_fr(mb: u64) -> String { if mb >= 1024 { format!("{:.1} Gio", mb as f64 / 1024.0) } else { format!("{mb} Mio") } }
+/// A size in MiB/GiB (`Mio`/`Gio` in French).
+fn fmt_size(mb: u64, fr: bool) -> String { let (m, g) = if fr { ("Mio", "Gio") } else { ("MiB", "GiB") }; if mb >= 1024 { format!("{:.1} {g}", mb as f64 / 1024.0) } else { format!("{mb} {m}") } }
 pub type Result<T> = std::result::Result<T, QueryError>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

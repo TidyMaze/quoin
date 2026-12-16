@@ -222,7 +222,7 @@ fn settings_commands_are_handed_to_the_app_which_answers() {
     let h = std::thread::spawn(move || {
         let mut c = RemoteController::connect(&s, &t, "test-agent").unwrap();
         let a = c.execute(Command::GetSettings);
-        let b = c.execute(Command::SetSettings { theme: Some("light".into()), keys: None, vim_removed: () });
+        let b = c.execute(Command::SetSettings { theme: Some("light".into()), lang: Some("fr".into()), keys: None, vim_removed: () });
         (a, b)
     });
     let mut seen = vec![];
@@ -230,7 +230,7 @@ fn settings_commands_are_handed_to_the_app_which_answers() {
         host.pump(&mut docs);
         if let Some(req) = host.pending_settings() {
             seen.push(matches!(req, SettingsReq::Get));
-            let page = SettingsPage { theme: "dark".into(), keys: Default::default(), actions: vec!["save".into()] };
+            let page = SettingsPage { theme: "dark".into(), lang: "en".into(), keys: Default::default(), actions: vec!["save".into()] };
             if matches!(req, SettingsReq::Get) { host.answer_settings(Ok(page)) } else { host.answer_settings(Err("the user declined".into())) }
         }
         std::thread::sleep(Duration::from_millis(2));

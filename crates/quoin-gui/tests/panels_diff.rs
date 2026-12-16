@@ -114,6 +114,7 @@ fn the_differences_export_as_a_strict_csv_for_a_new_tab() {
 /// The UI is French: every refusal text is French (the "DuckDB" name stays), none is the old English sentence.
 #[test]
 fn diff_errors_are_french() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     for (e, word) in [(DiffError::NoKey, "clé"), (DiffError::UnknownKey("zz".into()), "clé"), (DiffError::ColumnsDiffer, "colonnes"),
         (DiffError::DuplicateKey { side: Side::A, key: "1".into() }, "plusieurs fois"), (DiffError::ReadOnly(Side::B), "erreurs"),
         (DiffError::TooLarge { rows: 2_920_000, limit: 2_000_000 }, "lignes"), (DiffError::Cancelled, "annulé")] {
@@ -155,10 +156,11 @@ fn above_256_mib_the_join_asks_for_columns_and_the_sql_keeps_only_the_chosen_one
 
 #[test]
 fn a_join_that_runs_out_of_memory_says_so_in_french_and_names_the_way_out() {
-    let m = join_error_fr("Out of Memory Error: failed to pin block of size 256.0 KiB (572.0 MiB/572.2 MiB used)");
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
+    let m = join_error("Out of Memory Error: failed to pin block of size 256.0 KiB (572.0 MiB/572.2 MiB used)");
     assert!(m.contains("Mémoire insuffisante") && m.contains("colonnes"), "{m}");
     assert!(!m.contains("Out of Memory") && !m.contains("pin block"), "{m}");
-    let d = join_error_fr("No space left on device (max_temp_directory_size exceeded)");
+    let d = join_error("No space left on device (max_temp_directory_size exceeded)");
     assert!(d.contains("disque"), "{d}");
-    assert_eq!(join_error_fr("pick at least one key column"), "pick at least one key column", "other errors pass through");
+    assert_eq!(join_error("pick at least one key column"), "pick at least one key column", "other errors pass through");
 }

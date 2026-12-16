@@ -3,6 +3,7 @@ pub mod completion;
 pub mod dock;
 pub mod fonts;
 pub mod grid;
+pub mod en;
 pub mod i18n;
 pub mod keymap;
 pub mod model;

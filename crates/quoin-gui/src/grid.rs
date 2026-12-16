@@ -206,7 +206,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
                 let id = ui.id().with(("grp", s.group, j0));
                 let r = ui.interact(cell, id, Sense::click());
                 if r.clicked() { doc.toggle_group(s.group) }
-                r.on_hover_text(format!("{} ({})", s.name, if s.collapsed { "développer" } else { "réduire" })).context_menu(|ui| {
+                r.on_hover_text(format!("{} ({})", s.name, if s.collapsed { crate::i18n::t("grp.expand") } else { crate::i18n::t("grp.collapse") })).context_menu(|ui| {
                     if ui.button(crate::i18n::t("grp.ungroup")).clicked() { doc.ungroup(s.group); ui.close() }
                 });
             }
@@ -280,17 +280,17 @@ fn preview_str(s: &str, maxc: usize) -> String {
 }
 
 fn header_menu(ui: &mut egui::Ui, doc: &mut Doc, j: usize, out: &mut GridOut) {
-    if ui.button("Sort ascending (text)").clicked() { out.header_menu_sort = Some((j, false)); ui.close() }
-    if ui.button("Sort descending (text)").clicked() { out.header_menu_sort = Some((j, true)); ui.close() }
-    if ui.button("Sort numeric ascending").clicked() { let _ = doc.sort(j, SortKind::Numeric, false); ui.close() }
-    if ui.button("Sort natural ascending").clicked() { let _ = doc.sort(j, SortKind::Natural, false); ui.close() }
+    if ui.button(crate::i18n::t("hm.sort_asc")).clicked() { out.header_menu_sort = Some((j, false)); ui.close() }
+    if ui.button(crate::i18n::t("hm.sort_desc")).clicked() { out.header_menu_sort = Some((j, true)); ui.close() }
+    if ui.button(crate::i18n::t("hm.sort_num")).clicked() { let _ = doc.sort(j, SortKind::Numeric, false); ui.close() }
+    if ui.button(crate::i18n::t("hm.sort_nat")).clicked() { let _ = doc.sort(j, SortKind::Natural, false); ui.close() }
     ui.separator();
-    if ui.button("Freeze up to this column").clicked() { doc.set_frozen(j + 1); ui.close() }
-    if ui.button("Unfreeze").clicked() { doc.set_frozen(0); ui.close() }
-    if ui.button("Hide column").clicked() { doc.hide_col(j); ui.close() }
-    if doc.hidden_count() > 0 && ui.button(format!("Show {} hidden", doc.hidden_count())).clicked() { doc.show_all_cols(); ui.close() }
-    if ui.button("Move left").clicked() && j > 0 { doc.move_col_view(j, j - 1); ui.close() }
-    if ui.button("Move right").clicked() && j + 1 < doc.ncols() { doc.move_col_view(j, j + 1); ui.close() }
+    if ui.button(crate::i18n::t("hm.freeze")).clicked() { doc.set_frozen(j + 1); ui.close() }
+    if ui.button(crate::i18n::t("hm.unfreeze")).clicked() { doc.set_frozen(0); ui.close() }
+    if ui.button(crate::i18n::t("hm.hide")).clicked() { doc.hide_col(j); ui.close() }
+    if doc.hidden_count() > 0 && ui.button(crate::i18n::tf("hm.show", &[("n", doc.hidden_count().to_string())])).clicked() { doc.show_all_cols(); ui.close() }
+    if ui.button(crate::i18n::t("hm.left")).clicked() && j > 0 { doc.move_col_view(j, j - 1); ui.close() }
+    if ui.button(crate::i18n::t("hm.right")).clicked() && j + 1 < doc.ncols() { doc.move_col_view(j, j + 1); ui.close() }
     ui.separator();
     if let Some(gi) = doc.group_at(j) { if ui.button(crate::i18n::t("grp.ungroup")).clicked() { doc.ungroup(gi); ui.close() } }
     let id = ui.id().with("grp_name");
@@ -302,7 +302,7 @@ fn header_menu(ui: &mut egui::Ui, doc: &mut Doc, j: usize, out: &mut GridOut) {
     });
     ui.data_mut(|d| d.insert_temp(id, name));
     ui.separator();
-    if ui.button("Rename").clicked() { let _ = doc.begin_edit_header(j); ui.close() }
+    if ui.button(crate::i18n::t("hm.rename")).clicked() { let _ = doc.begin_edit_header(j); ui.close() }
 }
 
 fn cell_menu(ui: &mut egui::Ui, out: &mut GridOut) {
@@ -417,7 +417,7 @@ fn edit_overlay(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, pos: Pos2, w: f32
     if esc { doc.cancel_edit(); out.edit_ended = true }
     else if enter || tab {
         doc.set_edit_text(text);
-        if let Err(e) = doc.commit_edit() { doc.set_status(e.fr()) }
+        if let Err(e) = doc.commit_edit() { doc.set_status(e.text()) }
         out.edit_ended = true;
         if header { return }
         if tab { doc.move_cursor(0, 1, false) } else { doc.move_cursor(1, 0, false) }

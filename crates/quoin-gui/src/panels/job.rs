@@ -35,7 +35,7 @@ impl<T: Send + 'static> Job<T> {
 
 /// Shown by Replace, Compare and Group-by while the file is still being indexed: results cover only the rows indexed so far.
 pub fn indexing_note(indexing: bool, pct: f32) -> Option<String> {
-    indexing.then(|| format!("Indexation en cours : {:.0} %. Les résultats ne portent que sur les lignes déjà indexées.", (pct * 100.0).floor()))
+    indexing.then(|| crate::i18n::tf("job.indexing_note", &[("pct", format!("{:.0}", (pct * 100.0).floor()))]))
 }
 /// Actions that write or must be exact wait for the index to finish.
 pub fn indexing_block_reason(indexing: bool) -> Option<String> {

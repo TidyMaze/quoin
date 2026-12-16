@@ -162,10 +162,10 @@ impl JoinSpec {
     }
 }
 
-/// The text shown when a join fails: memory and disk limits in French with the way out (fewer columns, filter first).
-pub fn join_error_fr(e: &str) -> String {
-    if e.contains("Out of Memory") { "Mémoire insuffisante pour cette jointure : cochez moins de colonnes (la clé est toujours gardée) ou filtrez d'abord les fichiers.".into() }
-    else if e.contains("max_temp_directory_size") || e.contains("No space left") { "Espace disque insuffisant pour cette jointure (elle déborde sur disque) : cochez moins de colonnes ou libérez de la place.".into() }
+/// The text shown when a join fails: memory and disk limits in the current language with the way out (fewer columns, filter first).
+pub fn join_error(e: &str) -> String {
+    if e.contains("Out of Memory") { crate::i18n::t("err.join_oom").into() }
+    else if e.contains("max_temp_directory_size") || e.contains("No space left") { crate::i18n::t("err.join_disk").into() }
     else { e.to_string() }
 }
 
@@ -292,7 +292,7 @@ impl Panel for DiffPanel {
                     self.opening = Some(Job::spawn(move |_, _| {
                         let mut t = Table::open_lazy(&path, &quoin_core::OpenOptions { sniff: true, ..Default::default() }).map_err(|e| e.to_string())?;
                         t.wait_indexed();
-                        if t.is_read_only() { return Err(tf("diff.second_errors", &[("n", crate::i18n::fr_int(t.error_count() as u64))])) }
+                        if t.is_read_only() { return Err(tf("diff.second_errors", &[("n", crate::i18n::int(t.error_count() as u64))])) }
                         Ok((path, t))
                     }));
                 }
@@ -355,7 +355,7 @@ impl Panel for DiffPanel {
                     if ui.add_enabled(self.sql_job.is_none() && !doc.is_read_only() && !indexing, crate::theme::primary(tp("diff.join.run"), p)).clicked() {
                         let (a, ap, b2, bp, spec) = (doc.table_arc(), doc.path().map(|x| x.to_path_buf()), b.clone(), self.second.as_ref().map(|s| s.0.clone()), j.clone());
                         let out = std::env::temp_dir().join(format!("quoin-{}", std::process::id())).join("join.csv");
-                        self.sql_job = Some(Job::spawn(move |_, _| sql_join_to_csv(a, ap, b2, bp, &spec, out).map_err(|e| join_error_fr(&e))));
+                        self.sql_job = Some(Job::spawn(move |_, _| sql_join_to_csv(a, ap, b2, bp, &spec, out).map_err(|e| join_error(&e))));
                     }
                 }); ui.label(RichText::new(tp("diff.join.note")).small().color(p.dim)); }
                 Err(e) => { ui.colored_label(p.warn, e); }
@@ -371,14 +371,14 @@ impl Panel for DiffPanel {
                 let (sym, key) = status_label(s);
                 if ui.selectable_label(view.filter() == Some(s), format!("{sym} {} {n}", tp(key))).clicked() { let f = if view.filter() == Some(s) { None } else { Some(s) }; view.set_filter(f); self.cur = None }
             }
-            ui.label(RichText::new(tf("diff.same", &[("n", crate::i18n::fr_int(n_same as u64))])).color(p.dim));
+            ui.label(RichText::new(tf("diff.same", &[("n", crate::i18n::int(n_same as u64))])).color(p.dim));
             if ui.button(tp("diff.open")).clicked() {
                 let dir = std::env::temp_dir().join(format!("quoin-{}", std::process::id()));
                 let file = dir.join("differences.csv");
                 match std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&file, view.result().to_csv())) { Ok(()) => open = Some(file), Err(e) => self.err = Some(e.to_string()) }
             }
         });
-        if view.result().truncated { ui.label(RichText::new(tf("diff.truncated", &[("n", crate::i18n::fr_int(view.result().entries.len() as u64))])).small().color(p.warn)); }
+        if view.result().truncated { ui.label(RichText::new(tf("diff.truncated", &[("n", crate::i18n::int(view.result().entries.len() as u64))])).small().color(p.warn)); }
         let (prev, next) = ui.input(|i| (i.key_pressed(egui::Key::OpenBracket), i.key_pressed(egui::Key::CloseBracket)));
         let hover = ui.rect_contains_pointer(ui.max_rect());
         ui.horizontal(|ui| {

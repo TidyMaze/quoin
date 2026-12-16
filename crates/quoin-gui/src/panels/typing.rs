@@ -196,9 +196,9 @@ pub enum KeyProblem { Conflict { row: usize, other: usize }, UnknownColumn, NotR
 impl KeyProblem {
     pub fn text(&self) -> String {
         match self {
-            KeyProblem::Conflict { row, other } => format!("clé unique impossible : la ligne {row} répète la clé de la ligne {other}"),
-            KeyProblem::UnknownColumn => "colonne inconnue".into(),
-            KeyProblem::NotReady => "l'analyse du fichier n'est pas terminée".into(),
+            KeyProblem::Conflict { row, other } => crate::i18n::tf("err.kp_conflict", &[("row", row.to_string()), ("other", other.to_string())]),
+            KeyProblem::UnknownColumn => crate::i18n::t("err.kp_unknown").into(),
+            KeyProblem::NotReady => crate::i18n::t("err.kp_notready").into(),
             KeyProblem::Other(s) => s.clone(),
         }
     }
@@ -214,7 +214,7 @@ pub fn declare_key(t: &mut Table, names: &[String]) -> Result<(), KeyProblem> {
 }
 /// The French message of an edit refused by the key, for the cell editor; None for other errors.
 pub fn key_edit_message(e: &EditError) -> Option<String> {
-    match e { EditError::KeyConflict { row, other } => Some(format!("clé unique : la ligne {row} doublerait la clé de la ligne {other}")), _ => None }
+    match e { EditError::KeyConflict { row, other } => Some(crate::i18n::tf("err.key_edit", &[("row", row.to_string()), ("other", other.to_string())])), _ => None }
 }
 pub fn save_key_to_sidecar(csv: &Path, names: &[String]) -> Result<(), SidecarError> {
     let mut sc = Sidecar::load(csv)?.unwrap_or_default();
@@ -329,7 +329,7 @@ impl Panel for TypesPanel {
                 Err(e) => { ui.colored_label(p.warn, format!("! {e}")); }
             }
             if self.count.is_some() { ui.horizontal(|ui| { ui.spinner(); ui.label(tp("types.counting")) }); }
-            else if let Some(n) = self.count_result { ui.label(RichText::new(tf("types.errors_if", &[("n", crate::i18n::fr_int(n as u64))])).color(if n > 0 { p.warn } else { p.ok })); }
+            else if let Some(n) = self.count_result { ui.label(RichText::new(tf("types.errors_if", &[("n", crate::i18n::int(n as u64))])).color(if n > 0 { p.warn } else { p.ok })); }
             let ok = d.to_override().is_ok();
             let (mut apply, mut revert) = (false, false);
             ui.horizontal(|ui| {
@@ -360,7 +360,7 @@ impl Panel for TypesPanel {
         });
         let mut jump = None;
         if let Some(l) = &self.errors {
-            ui.label(RichText::new(tf("types.errors_total", &[("n", crate::i18n::fr_int(l.total() as u64))])).strong());
+            ui.label(RichText::new(tf("types.errors_total", &[("n", crate::i18n::int(l.total() as u64))])).strong());
             if l.total() == 0 { ui.label(RichText::new(tp("types.no_errors")).color(p.ok)); }
             egui::ScrollArea::vertical().max_height(160.0).id_salt("type_errors").show_rows(ui, 20.0, l.items().len(), |ui, range| {
                 for i in range { let e = &l.items()[i]; if ui.selectable_label(false, RichText::new(format!("{:>8}  {}", e.row, e.value)).monospace()).clicked() { jump = Some(e.row) } }

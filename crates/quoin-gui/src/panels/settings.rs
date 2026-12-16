@@ -31,6 +31,7 @@ impl SettingsState {
     pub fn context(&self) -> Context { self.ctx }
     pub fn set_context(&mut self, c: Context) { self.ctx = c; self.capture = None; self.pending = None }
     pub fn set_theme(&mut self, t: Theme) { self.cfg.theme = t }
+    pub fn set_lang(&mut self, l: quoin_core::lang::Lang) { self.cfg.lang = l }
     pub fn set_ai(&mut self, on: bool) { self.cfg.ai = on }
     pub fn set_control(&mut self, on: bool) { self.cfg.control = on }
 
@@ -198,6 +199,7 @@ impl Panel for SettingsPanel {
         egui::CollapsingHeader::new(tp("settings.general")).id_salt("settings_general").default_open(false).show(ui, |ui| {
         ui.heading(tp("settings.appearance"));
         ui.horizontal(|ui| { ui.selectable_value(&mut cfg.theme, Theme::Dark, tp("settings.dark")); ui.selectable_value(&mut cfg.theme, Theme::Light, tp("settings.light")); });
+        ui.horizontal(|ui| { ui.label(tp("settings.language")); ui.selectable_value(&mut cfg.lang, quoin_core::lang::Lang::En, tp("settings.language.en")); ui.selectable_value(&mut cfg.lang, quoin_core::lang::Lang::Fr, tp("settings.language.fr")); });
         ui.separator();
         ui.heading(tp("settings.optional"));
         crate::theme::check(ui, &mut cfg.ai, tp("settings.ai"));
@@ -205,7 +207,7 @@ impl Panel for SettingsPanel {
         crate::theme::check(ui, &mut cfg.control, tp("settings.control"));
         ui.label(RichText::new(tp("settings.control.note")).small().color(p.dim));
         });
-        self.st.set_theme(cfg.theme); self.st.set_ai(cfg.ai); self.st.set_control(cfg.control);
+        self.st.set_theme(cfg.theme); self.st.set_lang(cfg.lang); self.st.set_ai(cfg.ai); self.st.set_control(cfg.control);
         ui.separator();
         ui.horizontal(|ui| {
             ui.label(tp("settings.context"));

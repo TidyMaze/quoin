@@ -32,7 +32,7 @@ impl TableInfo {
     pub fn from_table_sampled(name: &str, t: &Table, sample_rows: usize) -> TableInfo { Self::build(name, t, sample_rows, Some(sample_rows)) }
     fn build(name: &str, t: &Table, sample_rows: usize, type_rows: Option<usize>) -> TableInfo {
         if t.is_read_only() {
-            return TableInfo { name: name.into(), columns: vec![], invalid: Some(format!("{} erreurs strictes", t.error_count())) };
+            return TableInfo { name: name.into(), columns: vec![], invalid: Some(if quoin_core::lang::lang() == quoin_core::lang::Lang::Fr { format!("{} erreurs strictes", t.error_count()) } else { format!("{} strict errors", t.error_count()) }) };
         }
         let stats = match type_rows { Some(n) => t.column_stats_limit(n).0, None => t.column_stats() };
         let names = t.header_names();
@@ -496,7 +496,7 @@ impl Engine {
             Ctx::Expr(clause) => {
                 let select_cols: Vec<String> = if *clause == Clause::Group { self.select_list_words(text, stmt) } else { vec![] };
                 if matches!(clause, Clause::Select) {
-                    let mut star = Candidate::new("*", Kind::Column); star.pinned = true; star.scope = 2; star.subseq = false; star.detail = "toutes les colonnes".into();
+                    let mut star = Candidate::new("*", Kind::Column); star.pinned = true; star.scope = 2; star.subseq = false; star.detail = if quoin_core::lang::lang() == quoin_core::lang::Lang::Fr { "toutes les colonnes" } else { "all columns" }.into();
                     out.push(star);
                 }
                 out.extend(self.column_cands(scope, Cat::Any, local, Some(*clause), &select_cols));

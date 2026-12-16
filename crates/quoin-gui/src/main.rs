@@ -5,16 +5,21 @@ fn main() {
     let t0 = Instant::now();
     let mut files = vec![];
     let mut cfg_override = (None::<()>, None::<quoin_gui::keymap::Theme>);
-    for a in std::env::args().skip(1) {
+    let mut lang_override = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        let a = match a.strip_prefix("--lang=") { Some(v) => { lang_override = Some(v.to_string()); continue } None => a };
         match a.as_str() {
+            "--lang" => lang_override = args.next(),
             "--light" => cfg_override.1 = Some(quoin_gui::keymap::Theme::Light),
             "--dark" => cfg_override.1 = Some(quoin_gui::keymap::Theme::Dark),
-            "-h" | "--help" => { println!("usage: quoin [--light|--dark] [FILE...]\nenv: QUOIN_TIMING=1 QUOIN_EXIT_AFTER=secs QUOIN_AUTOSCROLL=px_per_frame"); return }
+            "-h" | "--help" => { println!("usage: quoin [--light|--dark] [--lang en|fr] [FILE...]\nenv: QUOIN_TIMING=1 QUOIN_EXIT_AFTER=secs QUOIN_AUTOSCROLL=px_per_frame"); return }
             _ => files.push(std::path::PathBuf::from(a)),
         }
     }
     let (mut cfg, err) = Config::load();
     if let Some(t) = cfg_override.1 { cfg.theme = t }
+    if let Some(l) = lang_override { match quoin_core::lang::Lang::parse(&l) { Some(l) => cfg.lang = l, None => { eprintln!("quoin: unknown language {l:?} (en|fr)"); std::process::exit(2) } } }
     let icon = {
         let mut r = png::Decoder::new(std::io::Cursor::new(&include_bytes!("../assets/icon-256.png")[..])).read_info().expect("icon");
         let mut buf = vec![0; r.output_buffer_size()];

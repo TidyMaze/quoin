@@ -247,6 +247,7 @@ fn data_version_moves_on_edits_only() {
 
 #[test]
 fn a_column_header_names_its_type_in_french_from_a_sample_and_follows_an_override() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let mut d = doc();
     assert_eq!(d.type_label(0), "entier");
     assert_eq!(d.type_label(1), "texte");
@@ -279,6 +280,7 @@ fn column_widths_fit_the_content_within_64_and_320_and_a_user_resize_wins() {
 
 #[test]
 fn one_helper_gives_the_french_type_words_for_the_header_and_the_stats_panel() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     use quoin_core::ColType::*;
     let w = quoin_gui::panels::typing::Choice::word;
     assert_eq!([w(Int), w(Float), w(Text), w(Empty), w(Date), w(Bool)], ["entier", "décimal", "texte", "texte", "date", "booléen"]);

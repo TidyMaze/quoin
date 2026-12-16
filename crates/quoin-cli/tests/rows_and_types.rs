@@ -45,11 +45,32 @@ fn query_sees_inferred_types_in_t_typed_and_t_stays_text() {
 fn query_hitting_the_spill_cap_says_so_in_french_with_cap_and_folder() {
     let (d, f) = file(b"a,b\n1,2\n3,4\n");
     let tmp = d.path().join("spill");
-    let o = Command::new(env!("CARGO_BIN_EXE_quoin")).args(["query", &f, "SELECT s, count(*) AS n FROM (SELECT repeat('x', 200) || i AS s FROM range(1000000) r(i)) GROUP BY s ORDER BY n DESC, s"])
+    let o = Command::new(env!("CARGO_BIN_EXE_quoin")).args(["--lang", "fr", "query", &f, "SELECT s, count(*) AS n FROM (SELECT repeat('x', 200) || i AS s FROM range(1000000) r(i)) GROUP BY s ORDER BY n DESC, s"])
         .env("QUOIN_SQL_MEMORY_MB", "32").env("QUOIN_SQL_MAX_TEMP_MB", "1").env("QUOIN_SQL_TEMP_DIR", &tmp).output().unwrap();
     assert!(!o.status.success());
     let e = String::from_utf8_lossy(&o.stderr);
     assert!(e.contains("Espace disque insuffisant pour les fichiers temporaires"), "{e}");
     assert!(e.contains("plafond 1 Mio") && e.contains("Gio") && e.contains(tmp.to_str().unwrap()), "{e}");
     assert!(!e.contains("failed to offload"), "{e}");
+}
+
+/// T38: English is the default language of the CLI messages; `--lang fr` / `QUOIN_LANG=fr` switch to French.
+#[cfg(feature = "sql")]
+#[test]
+fn the_spill_cap_message_is_english_by_default_and_french_with_the_env_var() {
+    let (d, f) = file(b"a,b\n1,2\n3,4\n");
+    let tmp = d.path().join("spill");
+    let q = "SELECT s, count(*) AS n FROM (SELECT repeat('x', 200) || i AS s FROM range(1000000) r(i)) GROUP BY s ORDER BY n DESC, s";
+    let run = |lang: Option<&str>| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_quoin"));
+        c.args(["query", &f, q]).env("QUOIN_SQL_MEMORY_MB", "32").env("QUOIN_SQL_MAX_TEMP_MB", "1").env("QUOIN_SQL_TEMP_DIR", &tmp).env_remove("QUOIN_LANG");
+        if let Some(l) = lang { c.env("QUOIN_LANG", l); }
+        String::from_utf8_lossy(&c.output().unwrap().stderr).to_string()
+    };
+    let en = run(None);
+    assert!(en.contains("Not enough disk space for this operation's temporary files") && en.contains("cap of 1 MiB"), "{en}");
+    let fr = run(Some("fr"));
+    assert!(fr.contains("Espace disque insuffisant") && fr.contains("plafond 1 Mio"), "{fr}");
+    let bad = Command::new(env!("CARGO_BIN_EXE_quoin")).args(["--lang", "de", "info", &f]).output().unwrap();
+    assert!(!bad.status.success() && String::from_utf8_lossy(&bad.stderr).contains("unknown language"), "{}", String::from_utf8_lossy(&bad.stderr));
 }

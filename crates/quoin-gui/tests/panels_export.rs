@@ -132,6 +132,7 @@ fn xlsx_sheet_name_validation() {
 
 #[test]
 fn xlsx_over_the_row_limit_offers_a_limit_never_truncates() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     assert!(xlsx_rows_ok(1_048_575));
     let m = xlsx_rows_message(2_000_000).unwrap();
     assert!(m.contains("1\u{202f}048\u{202f}575") && m.contains("2\u{202f}000\u{202f}000"), "{m}");

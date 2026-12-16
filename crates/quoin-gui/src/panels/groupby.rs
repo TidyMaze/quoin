@@ -75,7 +75,7 @@ impl GroupBySpec {
 
 /// "41 valeurs non typées exclues": cells that do not parse as the column type are NULL in an aggregate.
 pub fn excluded_banner(n: usize) -> Option<String> {
-    match n { 0 => None, 1 => Some("1 valeur non typée exclue".into()), n => Some(format!("{n} valeurs non typées exclues")) }
+    match n { 0 => None, 1 => Some(crate::i18n::t("grp.untyped1").into()), n => Some(crate::i18n::tf("grp.untypedn", &[("n", crate::i18n::int(n as u64))])) }
 }
 
 // ---------- pivot ----------
@@ -340,8 +340,8 @@ impl GroupByPanel {
 
 /// The engine's out-of-memory error says "SET threads"; the owner needs what to do in the panel's own terms.
 pub fn friendly_error(e: &str) -> String {
-    if e.contains("max_temp_directory_size") { return "Espace disque temporaire insuffisant pour cette opération : elle déborde sur disque au-delà de la limite. Réduisez le fichier (filtre) ou choisissez une opération plus légère.".into() }
-    if e.contains("Out of Memory") { "Mémoire insuffisante pour cette opération sur un fichier de cette taille (la médiane et les valeurs distinctes ne passent pas sur disque) : retirez cette mesure ou filtrez d'abord le fichier.".into() } else { e.to_string() }
+    if e.contains("max_temp_directory_size") { return crate::i18n::t("err.group_tmp").into() }
+    if e.contains("Out of Memory") { crate::i18n::t("err.group_oom").into() } else { e.to_string() }
 }
 
 /// Run the statement (feature `sql`): the table is registered under its name in a private DuckDB and the first 100 rows come back.
@@ -571,7 +571,7 @@ impl Panel for GroupByPanel {
         }
         match &self.preview {
             Some(Ok(r)) => {
-                ui.label(RichText::new(tf("groupby.preview", &[("n", crate::i18n::fr_int(r.total as u64)), ("ms", r.ms.to_string())])).small().color(p.dim));
+                ui.label(RichText::new(tf("groupby.preview", &[("n", crate::i18n::int(r.total as u64)), ("ms", r.ms.to_string())])).small().color(p.dim));
                 egui::ScrollArea::both().max_height(200.0).id_salt("gb_prev").show(ui, |ui| {
                     let num: Vec<bool> = (0..r.columns.len()).map(|j| super::column_is_numeric(&r.rows, j)).collect();
                     let cell = |ui: &mut egui::Ui, right: bool, t: RichText| { let lay = if right { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) }; ui.with_layout(lay, |ui| { ui.set_min_width(110.0); ui.label(t) }); };

@@ -45,25 +45,27 @@ impl std::fmt::Display for GuiError {
             GuiError::Io(e) => write!(f, "{e}"),
             GuiError::Filtered => write!(f, "not available while a filter is active"),
             GuiError::Busy => write!(f, "a background job is running"),
-            GuiError::KeyBuilding => write!(f, "clé unique en cours de vérification : modification refusée pour l'instant"),
+            GuiError::KeyBuilding => write!(f, "unique key is being checked: edit refused for now"),
         }
     }
 }
 impl GuiError {
-    /// The French text for the status bar (`Display` stays English for the control/MCP side).
-    pub fn fr(&self) -> String {
+    /// The text for the status bar, in the current language (`Display` stays English for the control/MCP side).
+    pub fn text(&self) -> String {
+        use crate::i18n::{t, tf};
         match self {
-            GuiError::NeedPath => "pas de nom de fichier : utilisez Enregistrer sous".into(),
-            GuiError::Edit(EditError::ReadOnly(0)) => "lecture seule : l'index est encore en construction".into(),
-            GuiError::Edit(EditError::ReadOnly(n)) => format!("lecture seule : {n} erreur(s) à réparer d'abord"),
-            GuiError::Edit(EditError::KeyConflict { row, other }) => format!("clé unique : la ligne {row} dupliquerait la clé de la ligne {other}"),
-            GuiError::Edit(EditError::KeyColumn(_)) => "cette colonne fait partie de la clé unique : retirez d'abord la clé".into(),
-            GuiError::Edit(EditError::DiskChanged) => "le fichier a changé sur le disque : fermez-le et rouvrez-le".into(),
-            GuiError::Edit(e) => format!("modification refusée : {e:?}"),
-            GuiError::Save(e) => format!("enregistrement refusé : {e:?}"),
-            GuiError::Regex(e) => format!("expression régulière invalide : {e}"),
-            GuiError::Filtered => "indisponible tant qu'un filtre est actif".into(),
-            GuiError::Busy => "une tâche de fond est en cours".into(),
+            GuiError::NeedPath => t("err.need_path").into(),
+            GuiError::Edit(EditError::ReadOnly(0)) => t("err.index_building").into(),
+            GuiError::Edit(EditError::ReadOnly(n)) => tf("err.readonly_n", &[("n", n.to_string())]),
+            GuiError::Edit(EditError::KeyConflict { row, other }) => tf("err.key_conflict", &[("row", row.to_string()), ("other", other.to_string())]),
+            GuiError::Edit(EditError::KeyColumn(_)) => t("err.key_column").into(),
+            GuiError::Edit(EditError::DiskChanged) => t("err.disk_changed").into(),
+            GuiError::Edit(e) => tf("err.edit_refused", &[("e", format!("{e:?}"))]),
+            GuiError::Save(e) => tf("err.save_refused", &[("e", format!("{e:?}"))]),
+            GuiError::Regex(e) => tf("err.regex", &[("e", e.to_string())]),
+            GuiError::Filtered => t("err.filtered").into(),
+            GuiError::Busy => t("err.busy").into(),
+            GuiError::KeyBuilding => t("err.key_building").into(),
             other => other.to_string(),
         }
     }
@@ -350,7 +352,7 @@ impl Doc {
             // small and already indexed: build now (instant); otherwise a cancellable job once the index is complete (`tick_key`)
             if !self.tr().is_indexing() && self.tr().nrows() <= quoin_core::UNIQUE_KEY_MEM_ROWS && std::env::var_os("QUOIN_SLOW_KEY_MS").is_none() {
                 let r = { let r = self.tw().set_unique_key_names(&sc.unique_key); r };
-                if let Err(e) = r { self.status = match e { EditError::KeyConflict { row, other } => format!("unique key from the sidecar not applied: row {row} duplicates row {other}"), e => format!("unique key from the sidecar not applied: {e:?}") } }
+                if let Err(e) = r { self.status = match e { EditError::KeyConflict { row, other } => crate::i18n::tf("st.sk_conflict", &[("row", row.to_string()), ("other", other.to_string())]), e => crate::i18n::tf("st.sk_other", &[("e", format!("{e:?}"))]) } }
             } else { self.pending_key = Some(sc.unique_key.clone()) }
         }
         let _ = self.apply_view(Some(sc.frozen_cols), Some(hidden), Some(order), Some(groups));
@@ -485,7 +487,7 @@ impl Doc {
             for j in a.1..=b.1 {
                 if j > a.1 { s.push('\t') }
                 cells += 1;
-                if cells > 2_000_000 { self.status = "copy truncated at 2M cells".into(); break 'o }
+                if cells > 2_000_000 { self.status = crate::i18n::t("st.copy_trunc").into(); break 'o }
                 let t = self.tr(); let v = t.get(self.trow(i), self.tcol(j));
                 if v.contains(['\t', '\n', '\r', '"']) { s.push('"'); s.push_str(&v.replace('"', "\"\"")); s.push('"') } else { s.push_str(&v) }
             }
@@ -506,7 +508,7 @@ impl Doc {
         if a.0 + block.len() > nr { block.truncate(nr - a.0); truncated = true }
         for r in block.iter_mut() { if a.1 + r.len() > nc { r.truncate(nc - a.1); truncated = true } }
         self.apply_block(a.0, a.1, &block)?;
-        self.status = if truncated { format!("pasted {}x{} (truncated from {pr}x{pc})", block.len(), block.iter().map(|r| r.len()).max().unwrap_or(0)) } else { format!("pasted {pr}x{pc}") };
+        self.status = if truncated { crate::i18n::tf("st.pasted_trunc", &[("r", block.len().to_string()), ("c", block.iter().map(|r| r.len()).max().unwrap_or(0).to_string()), ("pr", pr.to_string()), ("pc", pc.to_string())]) } else { crate::i18n::tf("st.pasted", &[("r", pr.to_string()), ("c", pc.to_string())]) };
         Ok(())
     }
 
@@ -745,7 +747,7 @@ impl Doc {
     fn tick_key(&mut self) {
         if self.pending_key.is_none() || self.job.is_some() || self.agent_busy || self.tr().is_indexing() { return }
         let names = self.pending_key.take().unwrap();
-        if let Err(e) = self.start_unique_key(names) { self.status = format!("unique key from the sidecar not applied: {e}") }
+        if let Err(e) = self.start_unique_key(names) { self.status = crate::i18n::tf("st.sk_other", &[("e", e.to_string())]) }
     }
     /// Collect a finished job. Returns true when something changed.
     pub fn poll_jobs(&mut self) -> bool {
@@ -754,14 +756,14 @@ impl Doc {
         self.job = None;
         match res {
             JobResult::Filter { rows, pattern, col, keep_cursor } => { let n = rows.len(); let cur = self.cur; self.apply_filter_result(rows, &pattern, col); if keep_cursor { self.cur = cur; self.anchor = cur; self.clamp() } self.status = format!("{n} matching rows") }
-            JobResult::Find(hit) => { if !self.apply_find(hit) { self.status = "no match".into() } }
+            JobResult::Find(hit) => { if !self.apply_find(hit) { self.status = crate::i18n::t("st.no_match").into() } }
             JobResult::Sorted(r) => { match r { Ok(()) => self.after_rows(), Err(e) => self.status = e.to_string() } }
-            JobResult::Key(r) => if let Err(e) = r { self.status = match e { GuiError::Edit(EditError::KeyConflict { row, other }) => format!("unique key from the sidecar not applied: row {row} duplicates row {other}"), e => format!("unique key from the sidecar not applied: {e}") } },
+            JobResult::Key(r) => if let Err(e) = r { self.status = match e { GuiError::Edit(EditError::KeyConflict { row, other }) => crate::i18n::tf("st.sk_conflict", &[("row", row.to_string()), ("other", other.to_string())]), e => crate::i18n::tf("st.sk_other", &[("e", e.to_string())]) } },
             JobResult::Saved(r) => match r {
-                Ok(p) => { self.stamp = stamp_of(&p); self.status = format!("saved {}", p.display()); self.path = Some(p); self.after_rows() }
+                Ok(p) => { self.stamp = stamp_of(&p); self.status = crate::i18n::tf("st.saved", &[("path", p.display().to_string())]); self.path = Some(p); self.after_rows() }
                 Err(e) => self.status = e.to_string(),
             },
-            JobResult::Cancelled => self.status = if self.disk_changed().is_some() { "the file changed on disk: close and re-open it".into() } else { "cancelled".into() },
+            JobResult::Cancelled => self.status = if self.disk_changed().is_some() { crate::i18n::t("err.disk_changed").into() } else { crate::i18n::t("st.cancelled").into() },
         }
         true
     }
@@ -824,8 +826,8 @@ impl Doc {
         self.version += 1;
         self.fitted = false;
         let Some(m) = self.types.last.clone() else { return };
-        let label = |x: &(Option<quoin_core::TypeSpec>, bool)| x.0.as_ref().map_or("Auto".to_string(), |s| s.ty.name().to_string());
-        self.status = format!("{} : {} -> {} (colonne « {} »)", if m.redo { "Type rétabli" } else { "Type annulé" }, label(&m.from), label(&m.to), m.name);
+        let label = |x: &(Option<quoin_core::TypeSpec>, bool)| x.0.as_ref().map_or(crate::i18n::t("type.auto").to_string(), |s| s.ty.name().to_string());
+        self.status = crate::i18n::tf("st.type_move", &[("what", crate::i18n::t(if m.redo { "st.type_redone" } else { "st.type_undone" }).to_string()), ("from", label(&m.from)), ("to", label(&m.to)), ("name", m.name.to_string())]);
         if let Some(p) = self.path.clone() { if let Err(e) = self.types.sync_sidecar(&p) { self.status = e.to_string() } }
     }
     /// Set (`Some`) or clear (`None`) the type of a column: one undo step, ordered with the cell edits.
@@ -843,14 +845,14 @@ impl Doc {
         let p = self.path.clone().ok_or(GuiError::NeedPath)?;
         self.tw().save(&p)?;
         self.stamp = stamp_of(&p);
-        self.status = format!("saved {}", p.display());
+        self.status = crate::i18n::tf("st.saved", &[("path", p.display().to_string())]);
         Ok(())
     }
     pub fn save_as(&mut self, p: &Path) -> Result<(), GuiError> {
         self.tw().save(p)?;
         self.path = Some(p.to_path_buf());
         self.stamp = stamp_of(p);
-        self.status = format!("saved {}", p.display());
+        self.status = crate::i18n::tf("st.saved", &[("path", p.display().to_string())]);
         Ok(())
     }
     /// Core's sticky verdict: the mapped file was truncated or grew under us. Reads return nothing then; show a banner and re-open.
@@ -871,7 +873,7 @@ impl Doc {
         self.stamp = stamp_of(&p);
         self.cur = cur; self.anchor = cur;
         self.after_rows();
-        self.status = "reloaded from disk".into();
+        self.status = crate::i18n::t("st.reloaded_disk").into();
         Ok(())
     }
 
@@ -905,21 +907,21 @@ impl Doc {
                     let b: Vec<String> = (0..t.row_len(r)).map(|c| t.get(r, c).into_owned()).collect();
                     let mut a = b.clone();
                     if found < expected { a.extend(std::iter::repeat_n(String::new(), expected - found)) }
-                    (b.join(","), if found < expected { a.join(",") } else { format!("{} (trop de champs: aucune réparation automatique)", b.join(",")) })
+                    (b.join(","), if found < expected { a.join(",") } else { crate::i18n::tf("rp.too_many", &[("b", b.join(","))]) })
                 }
                 (ErrorKind::DuplicateHeader, _, Some(f)) => {
                     let n = names.get(f).cloned().unwrap_or_default();
                     let k = names[..=f.min(names.len().saturating_sub(1))].iter().filter(|x| **x == n).count();
                     (n.clone(), format!("{n}_{k}"))
                 }
-                (ErrorKind::EmptyHeader, _, Some(f)) => (String::new(), format!("colonne_{}", f + 1)),
+                (ErrorKind::EmptyHeader, _, Some(f)) => (String::new(), crate::i18n::tf("rp.col", &[("n", (f + 1).to_string())])),
                 (ErrorKind::StrayQuote | ErrorKind::TextAfterQuote | ErrorKind::UnterminatedQuote, Some(r), Some(f)) => {
                     let raw = t.raw(r, f);
                     let raw: String = raw.chars().take(80).collect();
                     (raw.clone(), format!("\"{}\"", raw.trim_matches('"').replace('"', "\"\"")))
                 }
-                (ErrorKind::MixedEol, _, _) => ("fin de ligne minoritaire".to_string(), "fin de ligne majoritaire".to_string()),
-                _ => (e.message.clone(), "(aucune donnée réécrite)".to_string()),
+                (ErrorKind::MixedEol, _, _) => (crate::i18n::t("rp.eol_minor").to_string(), crate::i18n::t("rp.eol_major").to_string()),
+                _ => (e.message.clone(), crate::i18n::t("rp.nothing").to_string()),
             };
             out.push(PreviewRow { loc, before, after });
         }

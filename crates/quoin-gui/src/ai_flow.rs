@@ -33,8 +33,8 @@ impl ClientBackend {
 }
 impl AiBackend for ClientBackend {
     fn availability(&self) -> Result<(), String> {
-        if !self.client.config().enabled { return Err("IA désactivée (Réglages > IA)".into()) }
-        if quoin_ai::KillSwitch::global().is_engaged() { return Err("coupe-circuit IA activé".into()) }
+        if !self.client.config().enabled { return Err(crate::i18n::t("ai.off").into()) }
+        if quoin_ai::KillSwitch::global().is_engaged() { return Err(crate::i18n::t("ai.kill").into()) }
         Ok(())
     }
     fn label(&self) -> String { format!("{:?} · {}", self.client.provider_kind(), self.client.model()) }
@@ -86,9 +86,9 @@ impl AiFlow {
     }
     /// The user pressed Send in the preview. Only valid from a preview.
     pub fn send(&mut self) -> Result<(), String> {
-        let Phase::Preview { .. } = self.phase else { return Err("rien à envoyer : aucun aperçu validable".into()) };
+        let Phase::Preview { .. } = self.phase else { return Err(crate::i18n::t("ai.nopreview").into()) };
         self.backend.availability()?;
-        let (payload, req) = self.pending.take().ok_or("aperçu perdu")?;
+        let (payload, req) = self.pending.take().ok_or_else(|| crate::i18n::t("ai.lost").to_string())?;
         let (tx, rx) = channel();
         let cancel = CancellationToken::new();
         let (b, c) = (self.backend.clone(), cancel.clone());

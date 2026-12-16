@@ -10,7 +10,12 @@ use std::process::ExitCode;
 
 #[derive(Parser)]
 #[command(name = "quoin", version, about = "Strict-by-default CSV/TSV toolkit (RFC 4180 / IANA TSV). GUI shell: not done.")]
-struct Cli { #[command(subcommand)] cmd: Cmd }
+struct Cli {
+    /// Language of messages: `en` (default) or `fr`. Also read from the `QUOIN_LANG` environment variable.
+    #[arg(long, global = true, value_name = "en|fr", value_parser = parse_lang)]
+    lang: Option<quoin_core::lang::Lang>,
+    #[command(subcommand)] cmd: Cmd }
+fn parse_lang(s: &str) -> Result<quoin_core::lang::Lang, String> { quoin_core::lang::Lang::parse(s).ok_or_else(|| format!("unknown language {s:?} (en|fr)")) }
 
 #[derive(Args, Clone)]
 struct Input {
@@ -132,6 +137,8 @@ fn md_esc(s: &str) -> String { s.replace('|', "\\|").replace("\r\n", "<br>").rep
 
 fn run() -> Result<u8, String> {
     let cli = Cli::parse();
+    let env_lang = match std::env::var("QUOIN_LANG") { Ok(v) => Some(parse_lang(&v)?), Err(_) => None };
+    if let Some(l) = cli.lang.or(env_lang) { quoin_core::lang::set_lang(l) }
     match cli.cmd {
         Cmd::Validate { i } => {
             let t = match open(&i) { Ok(t) => t, Err(e) => { eprintln!("{}: {e}", i.file.display()); return Ok(2) } };

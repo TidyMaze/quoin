@@ -1,4 +1,5 @@
 //! quoin-core: strict-by-default CSV/TSV parser, validator, byte-exact table model, undo/redo, edit ops.
+pub mod lang;
 mod index;
 mod ops;
 mod parse;

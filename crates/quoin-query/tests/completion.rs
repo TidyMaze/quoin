@@ -161,6 +161,7 @@ fn labels(c: &Completions, n: usize) -> Vec<String> { c.items.iter().take(n).map
 // ---------- diagnostics ----------
 fn diag(s: &str) -> Vec<Diagnostic> { engine(false).diagnose(s) }
 #[test] fn d1_unknown_column_did_you_mean() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let d = diag("SELECT ctry FROM orders");
     assert_eq!(d.len(), 1);
     assert_eq!((d[0].code, d[0].severity), ("unknown_column", Severity::Error));
@@ -176,11 +177,13 @@ fn diag(s: &str) -> Vec<Diagnostic> { engine(false).diagnose(s) }
     assert_eq!(d[0].fix.as_deref(), Some("orders"));
 }
 #[test] fn d3_ambiguous_column() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let d = diag("SELECT country FROM orders o JOIN customers c ON o.id = c.id");
     assert_eq!(d.len(), 1, "{d:?}");
     assert_eq!((d[0].code, d[0].message.as_str()), ("ambiguous_column", "Colonne ambiguë: préfixer par o. ou c."));
 }
 #[test] fn d4_type_mismatch() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let d = diag("SELECT * FROM orders WHERE amount > 'abc'");
     assert_eq!((d[0].code, d[0].severity), ("type_mismatch", Severity::Warning));
     assert_eq!(d[0].message, "amount est numérique (Float); 'abc' est du texte.");
@@ -201,7 +204,10 @@ fn diag(s: &str) -> Vec<Diagnostic> { engine(false).diagnose(s) }
 #[test] fn d6_invalid_file_reference() {
     let d = engine(true).diagnose("SELECT * FROM customers");
     assert_eq!(d[0].code, "invalid_table");
-    assert!(d[0].message.contains("Réparer"));
+    assert!(d[0].message.contains("Repair"), "{}", d[0].message);
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
+    let d = engine(true).diagnose("SELECT * FROM customers");
+    assert!(d[0].message.contains("Réparer"), "{}", d[0].message);
 }
 #[test] fn d7_qualified_unknown_column_and_alias() {
     let d = diag("SELECT o.ctry FROM orders o");

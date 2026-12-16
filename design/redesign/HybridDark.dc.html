@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>quoin, calm look with editor layout, dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#191919}
+a{color:#4a9eff}a:hover{color:#8fbfff}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-direction: column; background: #191919; color: #e6e6e3; font-family: Inter, system-ui, sans-serif; font-size: 13.5px">
+  <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+    <aside aria-label="Files" style="flex: 1 1 230px; max-width: 250px; background: #202020; border-right: 1px solid #2f2f2f; padding: 16px 10px; box-sizing: border-box; display: flex; flex-direction: column; gap: 3px">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 0 8px 12px">
+        <div style="width: 24px; height: 24px; border-radius: 6px; background: #2f6fd0; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">q</div>
+        <span style="font-weight: 600">quoin</span>
+        <div style="flex: 1"></div>
+        <span class="mono" style="font-size: 11px; color: #9b9a97">⌘K</span>
+      </div>
+      <div style="padding: 6px 8px; font-size: 12px; color: #9b9a97; font-weight: 600">data</div>
+      <button style="height: 30px; padding: 0 8px; border-radius: 6px; background: #2c2c2c; display: flex; align-items: center; gap: 8px; text-align: left; font-weight: 500">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4a9eff" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M9 4v16"></path></svg>orders.csv</button>
+      <button style="height: 30px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 8px; text-align: left">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9b9a97" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 10h18M9 4v16"></path></svg>customers.tsv</button>
+      <button style="height: 30px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 8px; text-align: left">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9b9a97" stroke-width="2" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"></ellipse><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"></path></svg>top_customers.sql</button>
+      <div style="padding: 16px 8px 6px; font-size: 12px; color: #9b9a97; font-weight: 600">Columns</div>
+      <sc-for list="{{cols}}" as="c" hint-placeholder-count="6">
+        <div style="height: 26px; padding: 0 8px; display: flex; align-items: center; gap: 8px"><span class="mono" style="width: 26px; font-size: 11px; color: #9b9a97">{{c.icon}}</span><span style="flex: 1">{{c.name}}</span><span style="font-size: 12px; color: #9b9a97">{{c.type}}</span></div>
+      </sc-for>
+    </aside>
+    <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+      <div role="tablist" aria-label="Open files" style="display: flex; gap: 2px; padding: 8px 16px 0; border-bottom: 1px solid #2f2f2f; overflow-x: auto">
+        <button role="tab" aria-selected="true" style="height: 34px; padding: 0 14px; border-radius: 8px 8px 0 0; border: 1px solid #2f2f2f; border-bottom-color: #191919; margin-bottom: -1px; background: #191919; font-weight: 500">orders.csv</button>
+        <button role="tab" aria-selected="false" style="height: 34px; padding: 0 14px; color: #9b9a97">customers.tsv</button>
+        <button role="tab" aria-selected="false" style="height: 34px; padding: 0 14px; color: #9b9a97">top_customers.sql</button>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 16px 24px 12px">
+        <h1 style="margin: 0 8px 0 0; font-size: 24px; font-weight: 700; letter-spacing: -0.3px">orders.csv</h1>
+        <span style="display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px; background: #1d3b2c; color: #6fd39f; font-size: 12px; font-weight: 600">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Strict</span>
+        <span style="display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; background: #2a2a2a; font-size: 12px">UTF-8 · comma · CRLF</span>
+        <span style="display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; background: #2a2a2a; font-size: 12px">120 432 rows</span>
+        <div style="flex: 1"></div>
+        <button style="height: 30px; padding: 0 10px; border-radius: 6px; color: #9b9a97">Filter</button>
+        <button style="height: 30px; padding: 0 10px; border-radius: 6px; color: #9b9a97">Group</button>
+        <button style="height: 30px; padding: 0 10px; border-radius: 6px; color: #9b9a97">Stats</button>
+      </div>
+      <div style="flex: 1; overflow: auto; min-height: 280px; padding: 0 24px">
+        <table style="border-collapse: collapse; width: 100%; font-size: 13px">
+          <thead>
+            <tr>
+              <th style="width: 44px; height: 32px; text-align: right; padding: 0 10px; color: #9b9a97; font-weight: 400; border-bottom: 1px solid #2f2f2f">#</th>
+              <sc-for list="{{cols}}" as="c" hint-placeholder-count="6">
+                <th style="text-align: {{c.align}}; padding: 0 12px; color: #9b9a97; font-weight: 500; border-bottom: 1px solid #2f2f2f; white-space: nowrap">{{c.name}}</th>
+              </sc-for>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+              <tr style="height: 32px; background: {{r.bg}}">
+                <td class="mono" style="text-align: right; padding: 0 10px; color: {{r.nc}}; border-bottom: 1px solid #2a2a2a; font-size: 12px">{{r.n}}</td>
+                <td class="mono" style="padding: 0 12px; border-bottom: 1px solid #2a2a2a; color: #9b9a97">{{r.id}}</td>
+                <td style="padding: 0 12px; border-bottom: 1px solid #2a2a2a">{{r.date}}</td>
+                <td style="padding: 0 12px; border-bottom: 1px solid #2a2a2a; font-weight: 500">{{r.customer}}</td>
+                <td style="padding: 0 12px; border-bottom: 1px solid #2a2a2a">{{r.city}}</td>
+                <td class="mono" style="padding: 0 12px; border-bottom: 1px solid #2a2a2a; text-align: right; outline: {{r.sel}}; outline-offset: -2px">{{r.amount}}</td>
+                <td style="padding: 0 12px; border-bottom: 1px solid #2a2a2a"><span style="display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 12px; background: {{r.pbg}}; color: {{r.pfg}}; text-decoration: {{r.err}}; text-decoration-color: #ff7b7b">{{r.status}}</span></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <section aria-label="Panel" style="height: 280px; border-top: 1px solid #2f2f2f; display: flex; flex-direction: column; background: #1d1d1d">
+        <div style="display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid #2f2f2f">
+          <button style="height: 36px; padding: 0 10px; box-shadow: inset 0 -2px 0 #e6e6e3; font-weight: 600">SQL</button>
+          <button style="height: 36px; padding: 0 10px; color: #9b9a97; display: flex; align-items: center; gap: 6px">Problems <span style="display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 9px; background: #3d1f1f; color: #ff9b9b; font-size: 11.5px; font-weight: 600">2</span></button>
+          <button style="height: 36px; padding: 0 10px; color: #9b9a97">Stats</button>
+          <button style="height: 36px; padding: 0 10px; color: #9b9a97">Compare</button>
+          <div style="flex: 1"></div>
+          <button style="height: 28px; align-self: center; padding: 0 12px; border-radius: 6px; background: #2f6fd0; color: #fff; font-weight: 500">Run ⌘↵</button>
+        </div>
+        <div style="flex: 1; display: flex; flex-wrap: wrap; min-height: 0">
+          <pre class="mono" style="flex: 1 1 420px; margin: 0; padding: 14px 20px; font-size: 12.5px; line-height: 1.7; border-right: 1px solid #2f2f2f; white-space: pre-wrap"><span style="color: #c39bf0">SELECT</span> city, <span style="color: #4a9eff">count</span>(*) <span style="color: #c39bf0">AS</span> orders,
+       <span style="color: #4a9eff">sum</span>(amount) <span style="color: #c39bf0">AS</span> total
+<span style="color: #c39bf0">FROM</span> t_typed <span style="color: #c39bf0">WHERE</span> status = <span style="color: #6fd39f">'paid'</span>
+<span style="color: #c39bf0">GROUP BY</span> city <span style="color: #c39bf0">ORDER BY</span> total <span style="color: #c39bf0">DESC</span>;
+<span style="color: #9b9a97">0.21 s · 120 432 rows scanned</span></pre>
+          <table style="flex: 1 1 300px; border-collapse: collapse; font-size: 13px; align-self: flex-start">
+            <thead><tr style="color: #9b9a97"><th style="text-align: left; padding: 10px 16px 6px; font-weight: 500">city</th><th style="text-align: right; padding: 10px 16px 6px; font-weight: 500">orders</th><th style="text-align: right; padding: 10px 16px 6px; font-weight: 500">total</th></tr></thead>
+            <tbody>
+              <sc-for list="{{res}}" as="x" hint-placeholder-count="5">
+                <tr><td style="padding: 4px 16px">{{x.c}}</td><td class="mono" style="padding: 4px 16px; text-align: right">{{x.o}}</td><td class="mono" style="padding: 4px 16px; text-align: right">{{x.t}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+  <footer style="display: flex; flex-wrap: wrap; align-items: center; gap: 18px; min-height: 28px; padding: 0 16px; border-top: 1px solid #2f2f2f; background: #202020; color: #9b9a97; font-size: 12px">
+    <span style="color: #6fd39f; font-weight: 600">✓ Strict</span><span style="color: #ff9b9b; font-weight: 600">✕ 2 problems</span><span>Row 5 · amount</span><div style="flex: 1"></div><span>Unchanged cells keep their bytes</span><span>Saved</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const cols = [
+      { name: 'order_id', icon: '#', type: 'integer', align: 'left' }, { name: 'date', icon: 'D', type: 'date', align: 'left' },
+      { name: 'customer', icon: 'Aa', type: 'text', align: 'left' }, { name: 'city', icon: 'Aa', type: 'text', align: 'left' },
+      { name: 'amount', icon: '1.2', type: 'decimal', align: 'right' }, { name: 'status', icon: 'Aa', type: 'text', align: 'left' }
+    ];
+    const data = [
+      ['10241','2 Nov 2026','Camille Durand','Lyon','129.90','paid'],
+      ['10242','2 Nov 2026','Hugo Martin','Nantes','54.00','paid'],
+      ['10243','3 Nov 2026','Léa Bernard','Paris','310.25','refunded'],
+      ['10244','3 Nov 2026','Nora Petit','Lille','18.50','paid'],
+      ['10245','4 Nov 2026','Yanis Robert','Bordeaux','1 284.50','pending'],
+      ['10246','4 Nov 2026','Inès Richard','Lyon','72.10','paid'],
+      ['10247','5 Nov 2026','Paul Moreau','Rennes','45.00','paid'],
+      ['10248','5 Nov 2026','Sarah Simon','Paris','260.00','pending'],
+      ['10249','6 Nov 2026','Adam Laurent','Toulouse','99.99','paid'],
+      ['10250','6 Nov 2026','Jade Michel','Nice','12.40','paid,extra'],
+      ['10251','7 Nov 2026','Louis Garcia','Lyon','530.00','refunded']
+    ];
+    const pill = { paid: ['#1d3b2c', '#6fd39f'], pending: ['#3b3016', '#f0c45a'], refunded: ['#1c2f45', '#8fbfff'], 'paid,extra': ['#3d1f1f', '#ff9b9b'] };
+    const rows = data.map((d, i) => ({
+      n: i + 1, id: d[0], date: d[1], customer: d[2], city: d[3], amount: d[4], status: d[5],
+      pbg: pill[d[5]][0], pfg: pill[d[5]][1], bg: i === 4 ? '#1f2a38' : 'transparent',
+      sel: i === 4 ? '2px solid #4a9eff' : 'none', err: i === 9 ? 'underline wavy' : 'none', nc: i === 9 ? '#ff9b9b' : '#9b9a97'
+    }));
+    const res = [
+      { c: 'Paris', o: '18 204', t: '2 481 090.40' }, { c: 'Lyon', o: '9 877', t: '1 302 455.10' },
+      { c: 'Marseille', o: '6 412', t: '840 120.75' }, { c: 'Toulouse', o: '5 930', t: '771 004.30' },
+      { c: 'Nantes', o: '4 118', t: '532 870.00' }
+    ];
+    return { cols, rows, res };
+  }
+}
+</script>
+</body>
+</html>

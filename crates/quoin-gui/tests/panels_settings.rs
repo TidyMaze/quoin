@@ -171,3 +171,13 @@ fn reset_all_clears_every_context() {
     s.reset_all_bindings();
     assert!(s.config().contexts.is_empty() && s.config().keys.is_empty());
 }
+
+#[test]
+fn choosing_french_makes_the_settings_dirty_and_is_sent_with_the_config() {
+    use quoin_core::lang::Lang;
+    let mut st = SettingsState::new(Config::default());
+    assert_eq!(st.config().lang, Lang::En, "English is the default");
+    st.set_lang(Lang::Fr);
+    assert_eq!(st.config().lang, Lang::Fr);
+    assert!(Config::from_toml(&st.config().to_toml()).unwrap().lang == Lang::Fr, "the choice is written to the config file");
+}

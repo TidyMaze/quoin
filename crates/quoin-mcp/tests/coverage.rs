@@ -105,12 +105,12 @@ fn table() -> BTreeMap<String, C> {
     for f in ["current_rss_mb", "allocator_free_mb", "live_rss_mb", "budget_limit_mb", "process_base_mb", "set_process_base_mb"] { put(&format!("query:{f}"), Not("internal to quoin-query: the 1 GB process-memory budget; every SQL tool applies it by itself")); }
     put("query:join_columns", Tool("join")); put("query:join_to_csv", Tool("join"));
     put("core:undo_depth", Tool("undo")); for f in ["can_undo", "can_redo"] { put(&format!("model:{f}"), Tool("undo")); }
-    put("model:type_step_next", Tool("undo")); put("model:apply_type", Tool("set_column_settings")); put("model:fr", Not("GUI-side French text of an error"));
+    put("model:type_step_next", Tool("undo")); put("model:apply_type", Tool("set_column_settings")); put("model:text", Not("GUI-side text of an error in the interface language"));
     put("query:set_overlay_long_range", Not("internal to quoin-query: how an edited file-backed table is registered for SQL (overlay view)"));
     put("query:new", Tool("sql_query")); put("export:new", internal()); put("export:unique_names", internal());
     for f in ["md_escape"] { put(&format!("export:{f}"), internal()); }
     // ---- app settings (keymap.rs Config) and column / grid state (model.rs Doc)
-    put("config:theme", Tool("get_settings")); put("config:keys", Tool("set_settings")); put("config:contexts", Not("bindings of the grid / cell editor / SQL editor / panel / dialog contexts (ADR 0026) are edited in the settings panel; set_settings still sets the global ones"));
+    put("config:theme", Tool("get_settings")); put("config:lang", Tool("set_settings")); put("config:keys", Tool("set_settings")); put("config:contexts", Not("bindings of the grid / cell editor / SQL editor / panel / dialog contexts (ADR 0026) are edited in the settings panel; set_settings still sets the global ones"));
     put("config:ai", Not("the AI panel is off by default and is the user's decision; the MCP client is itself an AI"));
     put("config:control", Not("this switch is the agent socket itself: enabling it is the user's decision, never the agent's"));
     let ui = || Not("UI state of the window (cursor, selection, open editor, job spinner): the agent addresses cells by row and column");

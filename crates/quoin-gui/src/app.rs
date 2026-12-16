@@ -111,6 +111,7 @@ impl App {
         let (open_tx, open_rx) = channel();
         let (watch_tx, watch_rx) = channel();
         let theme = cfg.theme;
+        quoin_core::lang::set_lang(cfg.lang);
         cc.egui_ctx.set_theme(if theme == Theme::Dark { egui::ThemePreference::Dark } else { egui::ThemePreference::Light });
         cc.egui_ctx.set_visuals_of(if theme == Theme::Dark { egui::Theme::Dark } else { egui::Theme::Light }, Palette::visuals(theme));
         if std::env::var("QUOIN_NOFONTS").is_err() { install_fonts(&cc.egui_ctx); }
@@ -209,9 +210,9 @@ impl App {
                 DiskState::Changed => {
                     if self.ws.docs[i].is_dirty() { self.dialog = Some(Dialog::Conflict(i)); return }
                     let _ = self.ws.docs[i].reload();
-                    self.ws.docs[i].set_status("modifié sur le disque : rechargé");
+                    self.ws.docs[i].set_status(t("st.reloaded"));
                 }
-                DiskState::Missing => { if self.ws.docs[i].status() != "le fichier n'existe plus sur le disque" { self.ws.docs[i].set_status("le fichier n'existe plus sur le disque") } }
+                DiskState::Missing => { if self.ws.docs[i].status() != t("st.missing") { self.ws.docs[i].set_status(t("st.missing")) } }
                 DiskState::Same => {}
             }
         }
@@ -254,9 +255,9 @@ impl App {
                 _ if busy => {}
                 egui::Event::Copy => self.act(ctx, Action::Copy),
                 egui::Event::Cut => self.act(ctx, Action::Cut),
-                egui::Event::Paste(s) => { if let Some(d) = self.ws.cur() { if let Err(e) = d.paste(&s) { d.set_status(e.fr()) } d.reveal = true } }
+                egui::Event::Paste(s) => { if let Some(d) = self.ws.cur() { if let Err(e) = d.paste(&s) { d.set_status(e.text()) } d.reveal = true } }
                 egui::Event::Text(s) if !skip_text && !s.chars().all(|c| c.is_control()) => {
-                    if let Some(d) = self.ws.cur() { if !d.is_editing() { if let Err(e) = d.begin_edit(Some(s)) { d.set_status(e.fr()) } } }
+                    if let Some(d) = self.ws.cur() { if !d.is_editing() { if let Err(e) = d.begin_edit(Some(s)) { d.set_status(e.text()) } } }
                 }
                 egui::Event::Text(_) => skip_text = false,
                 _ => {}
@@ -280,12 +281,12 @@ impl App {
         let Some(d) = self.ws.cur() else { return };
         let mut dlg = rfd::FileDialog::new();
         if let Some(n) = d.path().and_then(|p| p.file_name()) { dlg = dlg.set_file_name(n.to_string_lossy().to_string()) }
-        if let Some(p) = dlg.save_file() { if let Err(e) = d.start_save(Some(p)) { d.set_status(e.fr()) } }
+        if let Some(p) = dlg.save_file() { if let Err(e) = d.start_save(Some(p)) { d.set_status(e.text()) } }
     }
     fn save_active(&mut self) {
         let Some(d) = self.ws.cur() else { return };
         if d.error_count() > 0 { let n = d.error_count(); self.dialog = Some(Dialog::SaveRefused(n)); return }
-        match d.start_save(None) { Ok(()) => {}, Err(GuiError::NeedPath) => self.save_as_dialog(), Err(e) => d.set_status(e.fr()) }
+        match d.start_save(None) { Ok(()) => {}, Err(GuiError::NeedPath) => self.save_as_dialog(), Err(e) => d.set_status(e.text()) }
     }
 
     fn apply_theme(&mut self, ctx: &egui::Context, th: Theme) {
@@ -296,17 +297,19 @@ impl App {
     #[cfg(feature = "control")]
     fn settings_page(&self) -> quoin_control::protocol::SettingsPage {
         let c = self.res.config();
-        quoin_control::protocol::SettingsPage { theme: if self.theme == Theme::Light { "light" } else { "dark" }.into(), keys: c.keys.clone(), actions: crate::keymap::Action::ALL.iter().map(|a| a.name().to_string()).collect() }
+        quoin_control::protocol::SettingsPage { theme: if self.theme == Theme::Light { "light" } else { "dark" }.into(), lang: c.lang.code().into(), keys: c.keys.clone(), actions: crate::keymap::Action::ALL.iter().map(|a| a.name().to_string()).collect() }
     }
     /// The user allowed an agent's `set_settings`: validate everything first, then apply and write the config file.
     #[cfg(feature = "control")]
     fn apply_settings(&mut self, ctx: &egui::Context, req: crate::control_host::SettingsReq) -> Result<(), String> {
-        let crate::control_host::SettingsReq::Set { theme, keys } = req else { return Ok(()) };
+        let crate::control_host::SettingsReq::Set { theme, lang, keys } = req else { return Ok(()) };
         let mut cfg = self.res.config().clone();
         if let Some(t) = theme { cfg.theme = match t.as_str() { "dark" => Theme::Dark, "light" => Theme::Light, o => return Err(format!("unknown theme {o:?} (dark|light)")) } }
+        if let Some(l) = lang { cfg.lang = quoin_core::lang::Lang::parse(&l).ok_or_else(|| format!("unknown language {l:?} (en|fr)"))? }
         if let Some(k) = keys { for (key, act) in &k { if crate::keymap::Action::from_name(act).is_none() { return Err(format!("unknown action {act:?} for key {key:?}")) } } cfg.keys = k }
         cfg.save().map_err(|e| format!("cannot write the config file: {e}"))?;
         let th = cfg.theme;
+        quoin_core::lang::set_lang(cfg.lang);
         self.res.replace_config(cfg);
         self.apply_theme(ctx, th);
         Ok(())
@@ -352,8 +355,8 @@ impl App {
                 Copy => { let s = d.copy_selection(); ctx.copy_text(s) }
                 Cut => { let s = d.copy_selection(); ctx.copy_text(s); d.clear_selection()? }
                 Paste => { /* handled through Event::Paste */ }
-                Undo => { if !d.undo() { d.set_status("rien à annuler") } }
-                Redo => { if !d.redo() { d.set_status("rien à rétablir") } }
+                Undo => { if !d.undo() { d.set_status(t("st.no_undo")) } }
+                Redo => { if !d.redo() { d.set_status(t("st.no_redo")) } }
                 FindNext => { if let Some((p, f)) = d.last_search() { d.start_find(&p, f)? } }
                 FindPrev => { if let Some((p, f)) = d.last_search() { d.start_find(&p, !f)? } }
                 ClearFilter => d.clear_filter(),
@@ -367,7 +370,7 @@ impl App {
             }
             Ok(())
         })();
-        if let Err(e) = r { d.set_status(e.fr()) }
+        if let Err(e) = r { d.set_status(e.text()) }
         d.reveal = true;
     }
 
@@ -412,7 +415,7 @@ impl App {
                 if ui.selectable_label(h, t("m.header")).clicked() { r = d.set_header(!h); ui.close() }
                 let aq = d.table().dialect().always_quote;
                 if ui.selectable_label(aq, t("m.alwaysquote")).clicked() { r = d.set_always_quote(!aq); ui.close() }
-                if let Err(e) = r { d.set_status(e.fr()) }
+                if let Err(e) = r { d.set_status(e.text()) }
             });
             ui.menu_button(t("menu.view"), |ui| {
                 if ui.button(t("m.theme")).clicked() { act = Some(Action::ToggleTheme); ui.close() }
@@ -425,7 +428,7 @@ impl App {
             #[cfg(feature = "sql")]
             if ui.selectable_label(self.sql.1, crate::theme::icon_label(ph::DATABASE, "SQL")).clicked() { self.sql.1 = !self.sql.1 }
             #[cfg(feature = "ai")]
-            if let Some((_, open)) = self.ai.as_mut() { if ui.selectable_label(*open, crate::theme::icon_label(ph::SPARKLE, "IA")).clicked() { *open = !*open } }
+            if let Some((_, open)) = self.ai.as_mut() { if ui.selectable_label(*open, crate::theme::icon_label(ph::SPARKLE, t("app.ai_btn"))).clicked() { *open = !*open } }
             ui.menu_button(t("menu.help"), |ui| { if ui.button(t("m.help")).clicked() { act = Some(Action::Help); ui.close() } });
         });
         if let Some(a) = act { self.act(ctx, a) }
@@ -463,7 +466,7 @@ impl App {
                 if r.drag_started() { self.drag_tab = Some(i) }
                 if r.hovered() && ui.input(|x| x.pointer.any_released()) { if let Some(from) = self.drag_tab { if from != i { swap = Some((from, i)) } } }
             }
-            for l in &self.loading { ui.spinner(); ui.label(format!("opening {}", l.path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()))); }
+            for l in &self.loading { ui.spinner(); ui.label(tf("st.opening", &[("name", l.path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned()))])); }
         });
         if ui.input(|x| x.pointer.any_released()) { self.drag_tab = None }
         if let Some((a, b)) = swap { let d = self.ws.docs.remove(a); self.ws.docs.insert(b, d); self.ws.active = b }
@@ -480,7 +483,7 @@ impl App {
             if focus { r.request_focus(); self.bar = Some((kind, false)) }
             if r.lost_focus() && ctx.input(|i| i.key_pressed(Key::Enter)) { run = true; r.request_focus() }
             if r.has_focus() && ctx.input(|i| i.key_pressed(Key::Escape)) { close = true }
-            if kind == Bar::Filter { crate::theme::check(ui, &mut self.bar_col_scope, "current column only"); }
+            if kind == Bar::Filter { crate::theme::check(ui, &mut self.bar_col_scope, t("app.col_scope")); }
             if ui.button(if kind == Bar::Find { t("f.next") } else { t("f.apply") }).clicked() { run = true }
             if kind == Bar::Find && ui.button(t("f.prev")).clicked() { next = true }
             if kind == Bar::Filter && ui.button(t("f.clear")).clicked() { if let Some(d) = self.ws.cur() { d.clear_filter() } }
@@ -492,7 +495,7 @@ impl App {
                     Bar::Find => d.start_find(&self.bar_text, true),
                     Bar::Filter => { let col = if self.bar_col_scope { Some(d.cursor().1) } else { Option::None }; d.start_filter(&self.bar_text, col) }
                 };
-                if let Err(e) = res { d.set_status(e.fr()) }
+                if let Err(e) = res { d.set_status(e.text()) }
             }
             if next { let _ = d.start_find(&self.bar_text, false); }
         }
@@ -510,8 +513,8 @@ impl App {
         ui.horizontal(|ui| {
             // badge: a pill with colour + phosphor icon + words, never colour alone (design/pass-1.md item 4)
             let (icon, label, fg, bg, tip) = match d.badge() {
-                Badge::Strict => (ph::SHIELD_CHECK, format!("{} \u{b7} 0 {}", t("status.strict"), t("status.error1")), pal.ok, pal.ok_bg, "Mode strict : aucune erreur".to_string()),
-                Badge::StrictErrors(n) => (ph::X_CIRCLE, format!("{} \u{b7} {n} {} \u{b7} {}", t("status.strict"), t("status.errors"), t("status.readonly")), pal.error, pal.error_bg, "Mode strict : lecture seule tant qu'une erreur reste".to_string()),
+                Badge::Strict => (ph::SHIELD_CHECK, format!("{} \u{b7} 0 {}", t("status.strict"), t("status.error1")), pal.ok, pal.ok_bg, t("tip.strict_ok").to_string()),
+                Badge::StrictErrors(n) => (ph::X_CIRCLE, format!("{} \u{b7} {n} {} \u{b7} {}", t("status.strict"), t("status.errors"), t("status.readonly")), pal.error, pal.error_bg, t("tip.strict_err").to_string()),
                 Badge::Indexing(p) => (ph::CIRCLE_NOTCH, format!("{} \u{b7} {} {p} %", t("status.strict"), t("status.indexing")), pal.info, pal.info_bg, t("load.readonly").to_string()),
                 Badge::Lenient(f) => (ph::WARNING, format!("{} ({f})", t("status.lenient")), pal.warn, pal.warn_bg, format!("LENIENT({f})")),
             };
@@ -520,12 +523,12 @@ impl App {
             }).response.on_hover_text(tip);
             let t_ = d.table();
             let n = d.nrows();
-            ui.label(format!("{} {} \u{d7} {}{}", fmt_n(n), t("status.rows"), d.ncols(), if d.hidden_count() > 0 { format!(" ({} masquées)", d.hidden_count()) } else { String::new() }));
+            ui.label(format!("{} {} \u{d7} {}{}", fmt_n(n), t("status.rows"), d.ncols(), if d.hidden_count() > 0 { tf("st.hidden", &[("n", d.hidden_count().to_string())]) } else { String::new() }));
             ui.separator();
             ui.label(format!("{}  {}  {}", match t_.dialect().delim { b'\t' => "TAB".to_string(), c => format!("'{}'", c as char) }, t_.encoding().name(), t_.default_eol().name()));
             ui.separator();
             let (r, c) = d.cursor();
-            if n > 0 { ui.label(format!("L{} C{}", fmt_n(d.trow(r) + 1 - t_.header_rows()), c + 1)); }
+            if n > 0 { ui.label(tf("st.pos", &[("r", fmt_n(d.trow(r) + 1 - t_.header_rows())), ("c", (c + 1).to_string())])); }
             drop(t_);
             #[cfg(feature = "control")]
             if let Some(h) = self.control.as_ref().filter(|h| h.agent_connected()) {
@@ -539,7 +542,7 @@ impl App {
                 ui.label(format!("{} : {name}", t("agent.busy")));
                 if ui.small_button(t("job.cancel")).clicked() { agent_cancel = true }
             }
-            if let Some(f) = d.filter_active() { ui.separator(); ui.label(RichText::new(format!("filtre /{f}/")).color(pal.accent)); }
+            if let Some(f) = d.filter_active() { ui.separator(); ui.label(RichText::new(tf("st.filter", &[("f", f.to_string())])).color(pal.accent)); }
             if let Some((k, frac)) = d.job_progress() {
                 ui.separator();
                 ui.add(egui::ProgressBar::new(frac).desired_width(220.0).text(match k { JobKind::Filter => t("job.filter"), JobKind::Find => t("job.find"), JobKind::Sort => t("job.sort"), JobKind::Save => t("job.save"), JobKind::Key => t("job.key") }));
@@ -557,7 +560,7 @@ impl App {
             if !d.status().is_empty() { ui.separator(); ui.label(RichText::new(d.status()).color(pal.dim)); }
             if let Some(e) = &self.cfg_error { ui.separator(); ui.label(RichText::new(e).color(pal.error)); }
             let edits = d.table().undo_depth();
-            if edits > 0 { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(format!("{} : {edits} {}", t("tab.modified"), if edits == 1 { "modification" } else { "modifications" })); }); }
+            if edits > 0 { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { ui.label(format!("{} : {edits} {}", t("tab.modified"), if edits == 1 { t("st.edit1") } else { t("st.editn") })); }); }
         });
         #[cfg(feature = "control")]
         if agent_cancel { if let Some(h) = self.control.as_mut() { h.cancel_running() } }
@@ -596,10 +599,10 @@ impl App {
 
     fn dock_title(&self, tab: DockTab) -> String {
         match tab {
-            DockTab::Grid => "Grille".to_string(), // the file name is in the app tab row (design/pass-1.md item 2)
+            DockTab::Grid => t("tab.grid").to_string(), // the file name is in the app tab row (design/pass-1.md item 2)
             DockTab::Errors => t("errors.title").to_string(),
             DockTab::Sql => "SQL".into(),
-            DockTab::Ai => format!("{}  IA", ph::SPARKLE),
+            DockTab::Ai => format!("{}  {}", ph::SPARKLE, t("app.ai_btn")),
             DockTab::Panel(id) => self.registry.title(id).unwrap_or_else(|| id.to_string()),
         }
     }
@@ -637,7 +640,7 @@ impl App {
                         E::Edited(_) => { if let Some(d) = self.ws.docs.get_mut(active) { d.external_touch() } }
                         E::Status(s) => { if let Some(d) = self.ws.docs.get_mut(active) { d.set_status(s) } }
                         E::Goto(r, c) => { if let Some(d) = self.ws.docs.get_mut(active) { d.goto(r, c, false); d.reveal = true } }
-                        E::ApplyConfig(cfg) => { let ctx = ui.ctx().clone(); let th = cfg.theme; match cfg.save() { Ok(()) => { self.res.replace_config(cfg); self.apply_theme(&ctx, th) } Err(e) => { if let Some(d) = self.ws.docs.get_mut(active) { d.set_status(format!("config: {e}")) } } } }
+                        E::ApplyConfig(cfg) => { let ctx = ui.ctx().clone(); let th = cfg.theme; match cfg.save() { Ok(()) => { quoin_core::lang::set_lang(cfg.lang); self.res.replace_config(cfg); self.apply_theme(&ctx, th) } Err(e) => { if let Some(d) = self.ws.docs.get_mut(active) { d.set_status(format!("config: {e}")) } } } }
                         E::OpenFile(p) => { let ctx = ui.ctx().clone(); self.start_open(&ctx, p, OpenOptions::default()) }
                         E::Close => {}
                     }
@@ -750,7 +753,7 @@ impl App {
                     ui.label(RichText::new(format!("{} ({})", t("repair.preview"), rows.len())).strong());
                     egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                         egui::Grid::new("preview").striped(true).show(ui, |ui| {
-                            ui.label(RichText::new("ligne:col").weak()); ui.label(RichText::new(t("repair.before")).weak()); ui.label(RichText::new(t("repair.after")).weak()); ui.end_row();
+                            ui.label(RichText::new(t("repair.loc")).weak()); ui.label(RichText::new(t("repair.before")).weak()); ui.label(RichText::new(t("repair.after")).weak()); ui.end_row();
                             for r in &rows { ui.label(RichText::new(&r.loc).monospace()); ui.label(RichText::new(&r.before).monospace().color(self.pal.error)); ui.label(RichText::new(&r.after).monospace().color(self.pal.ok)); ui.end_row(); }
                         });
                     });
@@ -764,9 +767,9 @@ impl App {
             }
             Dialog::SaveRefused(n) => {
                 let mut res: Option<u8> = None;
-                egui::Window::new("Enregistrement refusé").anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
+                egui::Window::new(t("dlg.save_refused")).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
                     ui.label(tf("save.refused", &[("n", n.to_string())]));
-                    ui.horizontal(|ui| { if ui.button(t("banner.see")).clicked() { res = Some(0) } if ui.button(t("banner.repair")).clicked() { res = Some(1) } if ui.button("Annuler").clicked() { res = Some(2) } });
+                    ui.horizontal(|ui| { if ui.button(t("banner.see")).clicked() { res = Some(0) } if ui.button(t("banner.repair")).clicked() { res = Some(1) } if ui.button(t("d.cancel")).clicked() { res = Some(2) } });
                 });
                 match res {
                     Some(0) => self.errors_open = true,
@@ -782,12 +785,12 @@ impl App {
             }
             Dialog::Delimiter { path, mut opts, mut text } => {
                 let mut result: Option<bool> = None;
-                egui::Window::new("Confirm the delimiter").anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
-                    ui.label(format!("{}: the delimiter is not known (strict mode never guesses).", path.display()));
+                egui::Window::new(t("dlg.delim_title")).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
+                    ui.label(tf("dlg.delim_unknown", &[("path", path.display().to_string())]));
                     ui.horizontal(|ui| {
                         ui.label(t("d.delim"));
                         ui.add(egui::TextEdit::singleline(&mut text).desired_width(40.0));
-                        for (l, c) in [("comma", ","), ("semicolon", ";"), ("tab", "\t"), ("pipe", "|")] { if ui.small_button(l).clicked() { text = c.to_string() } }
+                        for (l, c) in [(t("delim.comma"), ","), (t("delim.semicolon"), ";"), (t("delim.tab"), "\t"), (t("delim.pipe"), "|")] { if ui.small_button(l).clicked() { text = c.to_string() } }
                     });
                     ui.horizontal(|ui| { if ui.button(t("d.open")).clicked() { result = Some(true) } if ui.button(t("d.cancel")).clicked() { result = Some(false) } });
                 });
@@ -800,12 +803,12 @@ impl App {
             Dialog::ConfirmClose(i) => {
                 let mut res: Option<u8> = None;
                 let title = self.ws.docs.get(i).map(|d| d.title()).unwrap_or_default();
-                egui::Window::new("Unsaved changes").anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
-                    ui.label(format!("{title} has unsaved changes."));
+                egui::Window::new(t("dlg.unsaved_title")).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
+                    ui.label(tf("dlg.unsaved_one", &[("title", title.to_string())]));
                     ui.horizontal(|ui| { if ui.button(t("d.save")).clicked() { res = Some(0) } if ui.button(t("d.discard")).clicked() { res = Some(1) } if ui.button(t("d.cancel")).clicked() { res = Some(2) } });
                 });
                 match res {
-                    Some(0) => { if let Some(d) = self.ws.docs.get_mut(i) { match d.save() { Ok(()) => self.ws.close_forced(i), Err(GuiError::NeedPath) => { self.ws.active = i; self.save_as_dialog(); if !self.ws.docs.get(i).is_some_and(|d| d.is_dirty()) { self.ws.close_forced(i) } } Err(e) => d.set_status(e.fr()) } } }
+                    Some(0) => { if let Some(d) = self.ws.docs.get_mut(i) { match d.save() { Ok(()) => self.ws.close_forced(i), Err(GuiError::NeedPath) => { self.ws.active = i; self.save_as_dialog(); if !self.ws.docs.get(i).is_some_and(|d| d.is_dirty()) { self.ws.close_forced(i) } } Err(e) => d.set_status(e.text()) } } }
                     Some(1) => self.ws.close_forced(i),
                     Some(_) => {}
                     None => keep = Some(Dialog::ConfirmClose(i)),
@@ -814,12 +817,12 @@ impl App {
             Dialog::ConfirmQuit => {
                 let mut res: Option<u8> = None;
                 let titles = self.ws.dirty_titles().join(", ");
-                egui::Window::new("Unsaved changes").anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
+                egui::Window::new(t("dlg.unsaved_title")).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
                     ui.label(format!("{} {titles}", t("d.unsaved")));
                     ui.horizontal(|ui| { if ui.button(t("d.saveall")).clicked() { res = Some(0) } if ui.button(t("d.quitnosave")).clicked() { res = Some(1) } if ui.button(t("d.cancel")).clicked() { res = Some(2) } });
                 });
                 match res {
-                    Some(0) => { let mut ok = true; for d in self.ws.docs.iter_mut().filter(|d| d.is_dirty()) { if let Err(e) = d.save() { d.set_status(e.fr()); ok = false } } if ok { self.quit_ok = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) } }
+                    Some(0) => { let mut ok = true; for d in self.ws.docs.iter_mut().filter(|d| d.is_dirty()) { if let Err(e) = d.save() { d.set_status(e.text()); ok = false } } if ok { self.quit_ok = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) } }
                     Some(1) => { self.quit_ok = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) }
                     Some(_) => {}
                     None => keep = Some(Dialog::ConfirmQuit),
@@ -828,13 +831,13 @@ impl App {
             Dialog::Conflict(i) => {
                 let mut res: Option<u8> = None;
                 let title = self.ws.docs.get(i).map(|d| d.title()).unwrap_or_default();
-                egui::Window::new("File changed on disk").anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
-                    ui.label(format!("{title} was modified on disk and you have unsaved edits."));
+                egui::Window::new(t("dlg.conflict_title")).anchor(Align2::CENTER_CENTER, [0.0, 0.0]).collapsible(false).show(ctx, |ui| {
+                    ui.label(tf("dlg.conflict_body", &[("title", title.to_string())]));
                     ui.horizontal(|ui| { if ui.button(t("d.reload")).clicked() { res = Some(0) } if ui.button(t("d.keep")).clicked() { res = Some(1) } });
                 });
                 match res {
-                    Some(0) => { if let Some(d) = self.ws.docs.get_mut(i) { if let Err(e) = d.reload() { d.set_status(e.fr()) } } }
-                    Some(_) => { if let Some(d) = self.ws.docs.get_mut(i) { d.acknowledge_disk(); d.set_status("version conservée : l'enregistrement écrasera la copie du disque") } }
+                    Some(0) => { if let Some(d) = self.ws.docs.get_mut(i) { if let Err(e) = d.reload() { d.set_status(e.text()) } } }
+                    Some(_) => { if let Some(d) = self.ws.docs.get_mut(i) { d.acknowledge_disk(); d.set_status(t("st.kept")) } }
                     None => keep = Some(Dialog::Conflict(i)),
                 }
             }
@@ -843,7 +846,7 @@ impl App {
     }
 }
 
-fn fmt_n(n: usize) -> String { crate::i18n::fr_int(n as u64) }
+fn fmt_n(n: usize) -> String { crate::i18n::int(n as u64) }
 
 fn parse_key(name: &str) -> Option<Key> {
     Some(match name { "up" => Key::ArrowUp, "down" => Key::ArrowDown, "left" => Key::ArrowLeft, "right" => Key::ArrowRight, "enter" => Key::Enter, "escape" => Key::Escape,
@@ -962,7 +965,7 @@ impl eframe::App for App {
         egui::Panel::bottom("status").frame(egui::Frame::new().fill(self.pal.bg_panel).inner_margin(egui::Margin::symmetric(8, 3)).stroke(egui::Stroke::new(1.0, self.pal.grid))).show(root, |ui| self.ui_status(ui));
         // lazily built panels, then the dock: flags (menu, banner, shortcuts) -> dock tabs, and back when the user closes a tab
         #[cfg(feature = "sql")]
-        if self.sql.1 && self.sql.0.is_none() { match crate::sql_panel::SqlPanel::new() { Ok(p) => self.sql.0 = Some(p), Err(e) => { self.sql.1 = false; if let Some(d) = self.ws.cur() { d.set_status(format!("SQL : {e}")) } } } }
+        if self.sql.1 && self.sql.0.is_none() { match crate::sql_panel::SqlPanel::new() { Ok(p) => self.sql.0 = Some(p), Err(e) => { self.sql.1 = false; if let Some(d) = self.ws.cur() { d.set_status(tf("st.sql_err", &[("e", e.to_string())])) } } } }
         #[cfg(feature = "sql")]
         if self.sql_script.is_some() { if let Some(p) = self.sql.0.as_mut() { if let Some((t, r)) = self.sql_script.take() { p.script(t, r) } } }
         let want_errors = self.errors_open && self.ws.docs.get(self.ws.active).is_some_and(|d| !d.is_sorting() && d.error_count() > 0);
@@ -988,7 +991,7 @@ impl eframe::App for App {
         for id in self.registry.ids() { if self.registry.is_open(id) && !dock.contains(&DockTab::Panel(id)) { self.registry.close(id); } }
         self.dock = dock;
         let active = self.ws.active;
-        if let Some((j, desc)) = out.header_menu_sort { if let Some(d) = self.ws.cur() { if let Err(e) = d.start_sort(j, SortKind::Text, desc) { d.set_status(e.fr()) } } }
+        if let Some((j, desc)) = out.header_menu_sort { if let Some(d) = self.ws.cur() { if let Err(e) = d.start_sort(j, SortKind::Text, desc) { d.set_status(e.text()) } } }
         if let Some(a) = out.cell_menu { self.act(ctx, a) }
         self.handle_input(ctx, kb_busy);
         self.ui_dialog(ctx);

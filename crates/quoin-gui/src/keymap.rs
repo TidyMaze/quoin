@@ -11,8 +11,8 @@ macro_rules! actions {
             pub fn name(self) -> &'static str { match self { Action::None => "none", $(Action::$v => $n),* } }
             /// English label (the id of the French text, see `label`).
             pub fn label_en(self) -> &'static str { match self { Action::None => "None", $(Action::$v => $l),* } }
-            /// Label shown to the user: French text of `panels::i18n_panels::action_fr`, the English one if a text is missing.
-            pub fn label(self) -> &'static str { crate::panels::i18n_panels::action_fr(self.name()).unwrap_or_else(|| self.label_en()) }
+            /// Label shown to the user: in the current language (French text of `panels::i18n_panels::action_fr`; English is the default and the fallback).
+            pub fn label(self) -> &'static str { if quoin_core::lang::lang() == quoin_core::lang::Lang::Fr { crate::panels::i18n_panels::action_fr(self.name()).unwrap_or_else(|| self.label_en()) } else { self.label_en() } }
             pub fn from_name(s: &str) -> Option<Action> { match s { "none" => Some(Action::None), $($n => Some(Action::$v),)* _ => None } }
         }
     };
@@ -51,8 +51,9 @@ impl Context {
     pub fn name(self) -> &'static str {
         match self { Context::Global => "global", Context::Grid => "grid", Context::CellEditor => "cell_editor", Context::SqlEditor => "sql_editor", Context::Panel => "panel", Context::Dialog => "dialog" }
     }
-    /// French label for the settings panel.
+    /// Label for the settings panel, in the current language.
     pub fn label(self) -> &'static str {
+        if quoin_core::lang::lang() == quoin_core::lang::Lang::En { return match self { Context::Global => "Global", Context::Grid => "Grid", Context::CellEditor => "Cell editor", Context::SqlEditor => "SQL editor", Context::Panel => "Panel", Context::Dialog => "Dialog" } }
         match self { Context::Global => "Global", Context::Grid => "Grille", Context::CellEditor => "Édition de cellule", Context::SqlEditor => "Éditeur SQL", Context::Panel => "Panneau", Context::Dialog => "Dialogue" }
     }
     pub fn from_name(s: &str) -> Option<Context> { Context::ALL.into_iter().find(|c| c.name() == s) }
@@ -104,16 +105,19 @@ pub struct Config { pub theme: Theme, /// Bindings of the `global` context (the 
     pub contexts: BTreeMap<Context, BTreeMap<String, String>>, /// Optional AI panel (feature `ai` only). Off unless the user writes `ai = true`.
     pub ai: bool,
     /// Attached mode (feature `control`): a private socket for an agent. Off unless the user writes `control = true`.
-    pub control: bool }
-impl Default for Config { fn default() -> Self { Config { theme: Theme::Dark, keys: BTreeMap::new(), contexts: BTreeMap::new(), ai: false, control: false } } }
+    pub control: bool,
+    /// Interface language (`lang = "en" | "fr"`, ADR 0031). English unless the config, `--lang` or the Settings panel says French.
+    pub lang: quoin_core::lang::Lang }
+impl Default for Config { fn default() -> Self { Config { lang: quoin_core::lang::Lang::En, theme: Theme::Dark, keys: BTreeMap::new(), contexts: BTreeMap::new(), ai: false, control: false } } }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Raw { theme: Option<String>, /// ADR 0029: Vim keys were removed; an old `vim = ...` is accepted and ignored.
-    #[allow(dead_code)] vim: Option<toml::Value>, keys: Option<BTreeMap<String, toml::Value>>, ai: Option<bool>, control: Option<bool> }
+    #[allow(dead_code)] vim: Option<toml::Value>, keys: Option<BTreeMap<String, toml::Value>>, ai: Option<bool>, control: Option<bool>, lang: Option<String> }
 impl Config {
     pub fn from_toml(s: &str) -> Result<Config, String> {
         let raw: Raw = toml::from_str(s).map_err(|e| format!("config: {e}"))?;
         let theme = match raw.theme.as_deref() { None | Some("dark") => Theme::Dark, Some("light") => Theme::Light, Some(o) => return Err(format!("config: unknown theme {o:?} (dark|light)")) };
+        let lang = match raw.lang.as_deref() { None => quoin_core::lang::Lang::En, Some(l) => quoin_core::lang::Lang::parse(l).ok_or_else(|| format!("config: unknown lang {l:?} (en|fr)"))? };
         let (mut keys, mut contexts) = (BTreeMap::new(), BTreeMap::new());
         for (k, v) in raw.keys.unwrap_or_default() {
             match v {
@@ -130,7 +134,7 @@ impl Config {
                 _ => return Err(format!("config: [keys] {k:?} must be an action name or a context table")),
             }
         }
-        Ok(Config { theme, keys, contexts, ai: raw.ai.unwrap_or(false), control: raw.control.unwrap_or(false) })
+        Ok(Config { lang, theme, keys, contexts, ai: raw.ai.unwrap_or(false), control: raw.control.unwrap_or(false) })
     }
     /// The bindings written for one context (`Global` is `keys`).
     pub fn context_keys(&self, c: Context) -> BTreeMap<String, String> {
@@ -142,12 +146,12 @@ impl Config {
         #[serde(untagged)]
         enum V<'a> { A(&'a str), T(&'a BTreeMap<String, String>) }
         #[derive(serde::Serialize)]
-        struct Out<'a> { theme: &'a str, ai: bool, control: bool, keys: BTreeMap<&'a str, V<'a>> }
+        struct Out<'a> { theme: &'a str, lang: &'a str, ai: bool, control: bool, keys: BTreeMap<&'a str, V<'a>> }
         // plain strings first, then one sub-table per context (toml needs values before tables; the BTreeMap order of names would not do it)
         let mut keys: BTreeMap<&str, V> = BTreeMap::new();
         for (k, a) in &self.keys { keys.insert(k.as_str(), V::A(a.as_str())); }
         for (c, m) in &self.contexts { if !m.is_empty() { keys.insert(c.name(), V::T(m)); } }
-        let o = Out { theme: if self.theme == Theme::Light { "light" } else { "dark" }, ai: self.ai, control: self.control, keys };
+        let o = Out { lang: self.lang.code(), theme: if self.theme == Theme::Light { "light" } else { "dark" }, ai: self.ai, control: self.control, keys };
         toml::to_string(&o).unwrap_or_default()
     }
     /// Write the user config atomically (temp file + rename).

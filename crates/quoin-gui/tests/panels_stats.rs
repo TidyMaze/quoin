@@ -159,6 +159,7 @@ fn histogram_is_cancellable_and_uses_the_locale() {
 
 #[test]
 fn chart_table_view_has_the_same_numbers_and_the_name_states_range_and_peak() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let t = table(1000);
     let g = t.read().unwrap();
     let h = histogram(&g, 1, &TypeSpec::auto(ColType::Float), 5, None, 10_000, &AtomicBool::new(false)).unwrap();
@@ -218,6 +219,7 @@ fn a_scan_started_on_a_fully_indexed_file_is_never_partial() {
 
 #[test]
 fn partial_label_text_names_rows_and_index_percent() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     assert_eq!(partial_label(313_969, 0.04), "Partiel : calculé sur 313\u{202f}969 lignes, indexation en cours : 4 %");
     assert_eq!(partial_label(5, 0.999), "Partiel : calculé sur 5 lignes, indexation en cours : 99 %");
 }

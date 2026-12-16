@@ -44,7 +44,7 @@ impl SqlSession {
 
     /// Start a query. Returns at once; tables are (re)registered on the worker when their version changed.
     pub fn run(&mut self, sql: &str, tables: Vec<SqlTable>) -> Result<(), String> {
-        if self.is_running() { return Err("une requête est déjà en cours".into()) }
+        if self.is_running() { return Err(crate::i18n::t("sql.already").into()) }
         self.result = None;
         let (tx, rx) = channel();
         let cancel = Arc::new(AtomicBool::new(false));

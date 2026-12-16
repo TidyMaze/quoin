@@ -108,6 +108,7 @@ fn builder_refuses_invalid_measures_and_reorders_keys() {
 
 #[test]
 fn typed_errors_banner_names_the_excluded_values() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     assert_eq!(excluded_banner(41).as_deref(), Some("41 valeurs non typées exclues"));
     assert_eq!(excluded_banner(1).as_deref(), Some("1 valeur non typée exclue"));
     assert_eq!(excluded_banner(0), None);
@@ -262,6 +263,7 @@ fn pivot_values_are_limited_to_three_and_must_be_valid() {
 
 #[test]
 fn an_out_of_memory_error_from_the_engine_is_explained_not_dumped() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let raw = "Out of Memory Error: could not allocate block of size 32.0 MiB (552.2 MiB/572.2 MiB used)\n\nPossible solutions:\n* Reducing the number of threads";
     let m = friendly_error(raw);
     assert!(m.starts_with("Mémoire insuffisante"), "{m}");
@@ -271,6 +273,7 @@ fn an_out_of_memory_error_from_the_engine_is_explained_not_dumped() {
 
 #[test]
 fn a_spill_limit_error_names_the_temporary_disk_space() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let m = friendly_error("Out of Memory Error: failed to offload data block of size 256.0 KiB (3.8 GiB/3.8 GiB used).\nThis limit was set by the 'max_temp_directory_size' setting.");
     assert!(m.contains("disque") && !m.contains("max_temp_directory_size"), "{m}");
 }

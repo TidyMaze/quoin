@@ -5,6 +5,7 @@ use quoin_query::cache::CacheEvent;
 
 #[test]
 fn while_converting_the_bar_says_how_far_in_percent_and_never_reaches_100_before_it_ends() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     assert_eq!(cache_status(Some((0, 1000)), None).unwrap(), "Préparation de la copie rapide… 0 %");
     assert_eq!(cache_status(Some((500, 1000)), None).unwrap(), "Préparation de la copie rapide… 50 %");
     assert_eq!(cache_status(Some((5000, 1000)), None).unwrap(), "Préparation de la copie rapide… 99 %", "the size is an estimate: never over 99 %");
@@ -13,6 +14,7 @@ fn while_converting_the_bar_says_how_far_in_percent_and_never_reaches_100_before
 
 #[test]
 fn without_disk_room_the_message_says_so_in_french_with_the_numbers_and_that_the_csv_is_read() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let m = cache_status(None, Some(CacheEvent::RefusedSpace { need: 5 << 30, free: 1 << 30 })).unwrap();
     assert!(m.contains("Pas assez d'espace disque") && m.contains("5120 Mo") && m.contains("1024 Mo") && m.contains("CSV"), "{m}");
 }

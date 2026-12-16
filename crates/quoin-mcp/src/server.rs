@@ -294,6 +294,8 @@ struct CompleteSqlArgs { sql: String, /// Byte offset of the cursor (default: en
 struct SetSettingsArgs {
     /// dark or light.
     theme: Option<String>,
+    /// Interface language: en (default) or fr.
+    lang: Option<String>,
     /// Key bindings: key spec (e.g. "mod+shift+d") -> action name (see get_settings.actions). Merged over the current bindings.
     keys: Option<std::collections::BTreeMap<String, String>>,
 }
@@ -449,11 +451,11 @@ impl CsvServer {
     #[tool(description = "SQL completion at a cursor offset over the open tabs (tables, columns, DuckDB functions, keywords). Needs the `sql` build.", annotations(read_only_hint = true, idempotent_hint = true))]
     async fn complete_sql(&self, Parameters(a): Parameters<CompleteSqlArgs>) -> Result<CallToolResult, ErrorData> { self.call(Command::CompleteSql { sql: a.sql, cursor: a.cursor, limit: a.limit.unwrap_or(0) }).await }
 
-    #[tool(description = "The GUI's app settings: theme, key bindings and the list of bindable actions. Attached mode only (headless answers unsupported).", annotations(read_only_hint = true, idempotent_hint = true))]
+    #[tool(description = "The GUI's app settings: theme, interface language (en|fr), key bindings and the list of bindable actions. Attached mode only (headless answers unsupported).", annotations(read_only_hint = true, idempotent_hint = true))]
     async fn get_settings(&self) -> Result<CallToolResult, ErrorData> { self.call(Command::GetSettings).await }
 
-    #[tool(description = "[WRITE] Change the GUI's theme and/or key bindings (the GUI asks the user before it writes its config file). Attached mode only.", annotations(read_only_hint = false, destructive_hint = false))]
-    async fn set_settings(&self, Parameters(a): Parameters<SetSettingsArgs>) -> Result<CallToolResult, ErrorData> { self.call(Command::SetSettings { theme: a.theme, keys: a.keys, vim_removed: () }).await }
+    #[tool(description = "[WRITE] Change the GUI's theme, interface language (en|fr) and/or key bindings (the GUI asks the user before it writes its config file). Attached mode only.", annotations(read_only_hint = false, destructive_hint = false))]
+    async fn set_settings(&self, Parameters(a): Parameters<SetSettingsArgs>) -> Result<CallToolResult, ErrorData> { self.call(Command::SetSettings { theme: a.theme, lang: a.lang, keys: a.keys, vim_removed: () }).await }
 }
 
 // ------------------------------------------------------------------ resources: schema + error list per tab

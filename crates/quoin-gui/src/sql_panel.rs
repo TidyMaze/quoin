@@ -20,7 +20,7 @@ impl SqlSource {
         self.engine.get_or_init(|| {
             let infos = self.tables.iter().map(|t| {
                 let g = t.table.read().unwrap();
-                if g.nrows() > STATS_MAX_ROWS { TableInfo { name: t.name.clone(), columns: vec![], invalid: Some("trop volumineux pour la complétion des colonnes".into()) } } else { TableInfo::from_table(&t.name, &g, 2000) }
+                if g.nrows() > STATS_MAX_ROWS { TableInfo { name: t.name.clone(), columns: vec![], invalid: Some(crate::i18n::t("sql.too_big").into()) } } else { TableInfo::from_table(&t.name, &g, 2000) }
             }).collect();
             let cat = Catalog::from_db(&self.db).ok()?;
             Some(Engine::new(Schema { tables: infos, version: 0 }, cat))
@@ -109,9 +109,9 @@ impl SqlPanel {
         {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("SQL").strong().color(pal.cursor));
-                if self.session.is_running() { if ui.button("Annuler").clicked() { self.session.cancel() } ui.spinner(); }
-                else if ui.add(crate::theme::primary("Exécuter  Cmd+Entrée", pal)).clicked() { if let Err(e) = self.session.run(&self.text, Self::tables(docs)) { self.note = e } else { self.page = (0, vec![]) } }
-                ui.label(RichText::new(docs.is_empty().then(|| "ouvrez un fichier".to_string()).unwrap_or_else(|| Self::tables(docs).iter().map(|t| t.name.clone()).collect::<Vec<_>>().join(", "))).small().color(pal.dim));
+                if self.session.is_running() { if ui.button(crate::i18n::t("job.cancel")).clicked() { self.session.cancel() } ui.spinner(); }
+                else if ui.add(crate::theme::primary(crate::i18n::t("sql.run"), pal)).clicked() { if let Err(e) = self.session.run(&self.text, Self::tables(docs)) { self.note = e } else { self.page = (0, vec![]) } }
+                ui.label(RichText::new(docs.is_empty().then(|| crate::i18n::t("sql.no_file").to_string()).unwrap_or_else(|| Self::tables(docs).iter().map(|t| t.name.clone()).collect::<Vec<_>>().join(", "))).small().color(pal.dim));
             });
             let te = egui::TextEdit::multiline(&mut self.text).id(eid).code_editor().desired_rows(4).desired_width(f32::INFINITY);
             let out = te.show(ui);
@@ -131,7 +131,7 @@ impl SqlPanel {
                             let tag = match it.kind { CandKind::Table => "tbl", CandKind::Column => "col", CandKind::Function => "fn ", CandKind::Keyword => "kw ", CandKind::Value => "val", CandKind::Snippet => "snp" };
                             ui.selectable_label(i == sel, RichText::new(format!("{tag} {}  {}", it.label, it.detail)).monospace());
                         }
-                        ui.label(RichText::new("Tab accepter · Échap fermer · ↑↓").small().color(pal.dim));
+                        ui.label(RichText::new(crate::i18n::t("sql.complete_hint")).small().color(pal.dim));
                     });
                 });
             }
@@ -142,13 +142,13 @@ impl SqlPanel {
     }
     fn ui_results(&mut self, ui: &mut egui::Ui, pal: &Palette) {
         match self.session.state() {
-            SqlState::Idle => { ui.label(RichText::new("Écrivez une requête SELECT puis Cmd+Entrée. Rien ne s'exécute tout seul.").color(pal.dim)); }
-            SqlState::Running => { ui.label("Requête en cours…"); }
-            SqlState::Cancelled => { ui.label("Requête annulée."); }
+            SqlState::Idle => { ui.label(RichText::new(crate::i18n::t("sql.idle")).color(pal.dim)); }
+            SqlState::Running => { ui.label(crate::i18n::t("sql.running")); }
+            SqlState::Cancelled => { ui.label(crate::i18n::t("sql.cancelled")); }
             SqlState::Failed(m) => { ui.colored_label(egui::Color32::LIGHT_RED, m.as_str()); }
             SqlState::Done { columns, total } => {
                 let (columns, total) = (columns.clone(), *total);
-                ui.label(RichText::new(format!("{} lignes × {} colonnes", crate::i18n::fr_int(total as u64), columns.len())).small().color(pal.dim));
+                ui.label(RichText::new(crate::i18n::tf("sql.shape", &[("rows", crate::i18n::int(total as u64)), ("cols", columns.len().to_string())])).small().color(pal.dim));
                 let num: Vec<bool> = (0..columns.len()).map(|j| column_is_numeric(&self.page.1, j)).collect();
                 let cell = |ui: &mut egui::Ui, right: bool, l: egui::Label| { let lay = if right { egui::Layout::right_to_left(egui::Align::Center) } else { egui::Layout::left_to_right(egui::Align::Center) }; ui.allocate_ui_with_layout(egui::vec2(120.0, ROW_H), lay, |ui| { ui.set_min_size(egui::vec2(120.0, ROW_H)); ui.add(l.truncate()) }); };
                 ui.horizontal(|ui| { for (j, c) in columns.iter().enumerate() { cell(ui, num[j], egui::Label::new(RichText::new(c).strong())); } });

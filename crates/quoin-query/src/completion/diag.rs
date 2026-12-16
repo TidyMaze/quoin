@@ -51,13 +51,13 @@ impl Engine {
         for (ti, name) in &scope.unknown {
             let t = &toks[*ti];
             let fix = did_you_mean(name, self.schema.tables.iter().map(|t| t.name.as_str()));
-            let message = match &fix { Some(f) => format!("Table inconnue « {name} ». Vouliez-vous dire « {f} » ?"), None => format!("Table inconnue « {name} »."), };
+            let message = match &fix { Some(f) => lm(format!("Unknown table \"{name}\". Did you mean \"{f}\"?"), format!("Table inconnue « {name} ». Vouliez-vous dire « {f} » ?")), None => lm(format!("Unknown table \"{name}\"."), format!("Table inconnue « {name} ».")), };
             out.push(Diagnostic { start: t.start, end: t.end, severity: Severity::Error, code: "unknown_table", message, fix });
         }
         for s in &scope.tables {
             if let Some(ti) = s.table { if let Some(r) = &self.schema.tables[ti].invalid {
                 let t = &toks[s.tok];
-                out.push(Diagnostic { start: t.start, end: t.end, severity: Severity::Error, code: "invalid_table", message: format!("« {} » a {r} en mode strict · Réparer", s.name), fix: None });
+                out.push(Diagnostic { start: t.start, end: t.end, severity: Severity::Error, code: "invalid_table", message: lm(format!("\"{}\" has {r} in strict mode · Repair", s.name), format!("« {} » a {r} en mode strict · Réparer", s.name)), fix: None });
             } }
         }
         let n_select = toks.iter().filter(|t| t.is_kw(text, "select")).count();
@@ -81,7 +81,7 @@ impl Engine {
             if next.is_some_and(|n| n.is_punct(text, ".")) { // qualifier
                 if !scope.tables.iter().any(|s| s.refname().eq_ignore_ascii_case(&name) || s.name.eq_ignore_ascii_case(&name)) {
                     let fix = did_you_mean(&name, scope.tables.iter().map(|s| s.refname()));
-                    let message = match &fix { Some(f) => format!("Table ou alias inconnu « {name} ». Vouliez-vous dire « {f} » ?"), None => format!("Table ou alias inconnu « {name} »."), };
+                    let message = match &fix { Some(f) => lm(format!("Unknown table or alias \"{name}\". Did you mean \"{f}\"?"), format!("Table ou alias inconnu « {name} ». Vouliez-vous dire « {f} » ?")), None => lm(format!("Unknown table or alias \"{name}\"."), format!("Table ou alias inconnu « {name} ».")), };
                     out.push(Diagnostic { start: t.start, end: t.end, severity: Severity::Error, code: "unknown_table", message, fix });
                 }
                 continue;
@@ -92,7 +92,7 @@ impl Engine {
                     let tb = &self.schema.tables[ti];
                     if tb.col(&name).is_none() {
                         let fix = did_you_mean(&name, tb.columns.iter().map(|c| c.name.as_str()));
-                        let message = match &fix { Some(f) => format!("Colonne inconnue « {name} ». Vouliez-vous dire « {f} » ?"), None => format!("Colonne inconnue « {name} »."), };
+                        let message = match &fix { Some(f) => lm(format!("Unknown column \"{name}\". Did you mean \"{f}\"?"), format!("Colonne inconnue « {name} ». Vouliez-vous dire « {f} » ?")), None => lm(format!("Unknown column \"{name}\"."), format!("Colonne inconnue « {name} ».")), };
                         out.push(Diagnostic { start: t.start, end: t.end, severity: Severity::Error, code: "unknown_column", message, fix });
                     }
                 }
@@ -103,10 +103,10 @@ impl Engine {
             if t.kind == Tk::Word && (self.catalog.get(&name).is_some() || matches!(name.to_ascii_lowercase().as_str(), "current_date" | "current_time" | "current_timestamp" | "localtime" | "localtimestamp" | "current_user" | "nan" | "infinity")) { continue } // current_date, now...
             let holders: Vec<&str> = scope.tables.iter().filter(|s| s.table.is_some_and(|t| self.schema.tables[t].col(&name).is_some())).map(|s| s.refname()).collect();
             if holders.len() >= 2 {
-                out.push(Diagnostic { start: t.start, end: t.end, severity: Severity::Error, code: "ambiguous_column", message: format!("Colonne ambiguë: préfixer par {}", holders.iter().map(|h| format!("{h}.")).collect::<Vec<_>>().join(" ou ")), fix: None });
+                out.push(Diagnostic { start: t.start, end: t.end, severity: Severity::Error, code: "ambiguous_column", message: { let hs: Vec<String> = holders.iter().map(|h| format!("{h}.")).collect(); lm(format!("Ambiguous column: prefix with {}", hs.join(" or ")), format!("Colonne ambiguë: préfixer par {}", hs.join(" ou "))) }, fix: None });
             } else if holders.is_empty() {
                 let fix = did_you_mean(&name, in_scope.iter().flat_map(|&ti| self.schema.tables[ti].columns.iter().map(|c| c.name.as_str())));
-                let message = match &fix { Some(f) => format!("Colonne inconnue « {name} ». Vouliez-vous dire « {f} » ?"), None => format!("Colonne inconnue « {name} »."), };
+                let message = match &fix { Some(f) => lm(format!("Unknown column \"{name}\". Did you mean \"{f}\"?"), format!("Colonne inconnue « {name} ». Vouliez-vous dire « {f} » ?")), None => lm(format!("Unknown column \"{name}\"."), format!("Colonne inconnue « {name} ».")), };
                 out.push(Diagnostic { start: t.start, end: t.end, severity: Severity::Error, code: "unknown_column", message, fix });
             }
         }
@@ -125,7 +125,7 @@ impl Engine {
                     let body = lit.trim_matches('\'');
                     if Cat::of_col(ty) == Cat::Num && body.parse::<f64>().is_err() {
                         out.push(Diagnostic { start: toks[i].start, end: toks[i + 2].end, severity: Severity::Warning, code: "type_mismatch",
-                            message: format!("{n} est numérique ({}); {lit} est du texte.", match ty { quoin_core::ColType::Int => "Int", _ => "Float" }), fix: None });
+                            message: { let ty = match ty { quoin_core::ColType::Int => "Int", _ => "Float" }; lm(format!("{n} is numeric ({ty}); {lit} is text."), format!("{n} est numérique ({ty}); {lit} est du texte.")) }, fix: None });
                     }
                 }
             }
@@ -133,10 +133,13 @@ impl Engine {
             if toks[i].kind == Tk::Word && i + 3 < toks.len() && toks[i + 1].is_punct(text, "(") && toks[i + 3].is_punct(text, ")") && matches!(toks[i].text(text).to_ascii_lowercase().as_str(), "sum" | "avg" | "stddev" | "median" | "var_samp" | "var_pop" | "stddev_pop" | "stddev_samp") {
                 if let Some((n, ty)) = col_of(i + 2) {
                     if Cat::of_col(ty) == Cat::Text {
-                        out.push(Diagnostic { start: toks[i].start, end: toks[i + 3].end, severity: Severity::Warning, code: "agg_type", message: format!("{} attend un nombre, {n} est du texte.", toks[i].text(text).to_ascii_lowercase()), fix: None });
+                        out.push(Diagnostic { start: toks[i].start, end: toks[i + 3].end, severity: Severity::Warning, code: "agg_type", message: { let f = toks[i].text(text).to_ascii_lowercase(); lm(format!("{f} expects a number, {n} is text."), format!("{f} attend un nombre, {n} est du texte.")) }, fix: None });
                     }
                 }
             }
         }
     }
 }
+
+/// A diagnostic text in the current language: `en` by default, `fr` when the interface is French (ADR 0031).
+fn lm(en: String, fr: String) -> String { if quoin_core::lang::lang() == quoin_core::lang::Lang::Fr { fr } else { en } }

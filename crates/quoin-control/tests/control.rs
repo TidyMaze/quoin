@@ -973,6 +973,10 @@ fn the_removed_vim_setting_fails_with_a_clear_unknown_setting_error() {
     let e = serde_json::from_str::<Command>(r#"{"cmd":"set_settings","vim":true}"#).unwrap_err().to_string();
     assert!(e.contains("unknown setting") && e.contains("vim"), "{e}");
     assert!(serde_json::from_str::<Command>(r#"{"cmd":"set_settings","theme":"light"}"#).is_ok());
-    let page = serde_json::to_value(SettingsPage { theme: "dark".into(), keys: Default::default(), actions: vec![] }).unwrap();
+    // T38: the interface language is a setting (en | fr), read and changed like the theme
+    let c: Command = serde_json::from_str(r#"{"cmd":"set_settings","lang":"fr"}"#).unwrap();
+    assert!(matches!(c, Command::SetSettings { lang: Some(ref l), .. } if l == "fr"), "{c:?}");
+    assert_eq!(serde_json::to_value(SettingsPage { theme: "dark".into(), lang: "en".into(), keys: Default::default(), actions: vec![] }).unwrap()["lang"], "en");
+    let page = serde_json::to_value(SettingsPage { theme: "dark".into(), lang: "en".into(), keys: Default::default(), actions: vec![] }).unwrap();
     assert!(page.get("vim").is_none(), "{page}");
 }

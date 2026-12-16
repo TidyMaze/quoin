@@ -32,6 +32,7 @@ fn bad_toml_and_unknown_action_are_errors() {
 }
 #[test]
 fn help_text_lists_bindings() {
+    quoin_core::lang::set_thread_lang(Some(quoin_core::lang::Lang::Fr));
     let r = Resolver::new(Config::default());
     let h = r.help_lines();
     assert!(h.iter().any(|(k, a)| k == "mod+s" && a == "Enregistrer"));
