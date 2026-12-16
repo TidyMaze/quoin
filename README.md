@@ -9,7 +9,7 @@ A strict, fast CSV/TSV editor for very large files. Desktop app (Rust, egui on w
 - **Everything is undoable, nothing runs by surprise.** Find and replace shows a preview first and applies in one undo step. SQL, group-by, diff and the AI assistant never run on their own.
 - **The interface is French for now** (menus, panels, messages). Key names and the config file are English.
 
-Status: version 0.1.0, developed and tested on macOS. Other platforms are not tested.
+Status: version 0.1.2, macOS only (Apple Silicon and Intel), developed and tested there. Other platforms are not tested.
 
 ## What it does
 
@@ -56,20 +56,34 @@ A 10 GB file, 142,460,001 rows, 7 columns (core library, release, load 8-14, one
 
 The desktop app on the same file peaked at 262-296 MB resident (load 13-14, one run each). Group by, count and `ORDER BY ... LIMIT` through DuckDB with a 600 MB memory limit peaked at 107-112 MB (command line, loaded). Not measured: SQL operations inside the desktop app on this file, and anything on Windows or Linux.
 
+## Download
+
+Latest release: <https://github.com/TidyMaze/quoin/releases/latest>. Two archives:
+
+- `quoin-v0.1.2-macos-arm64.tar.gz` for Apple Silicon,
+- `quoin-v0.1.2-macos-amd64.tar.gz` for Intel Macs.
+
+Each holds two standalone binaries, `quoin-gui` (the app) and `quoin` (the command line), plus the licence files. They link no library outside the system (DuckDB is inside), so there is nothing else to install.
+
+The binaries are not signed by Apple, so macOS blocks the first open. To allow it, either right-click `quoin-gui` in Finder and choose Open, then confirm; or try to open it once and then go to System Settings > Privacy & Security and click "Open Anyway".
+
 ## Build
 
 Rust 2024 edition (a recent stable toolchain).
 
 ```sh
-# desktop app, DuckDB linked from the system (development: brew install duckdb)
+# development: DuckDB linked from the system (brew install duckdb; .cargo/config.toml points at Homebrew)
 cargo build --release -p quoin-gui          # target/release/quoin-gui
+cargo build --release -p quoin-cli --features sql   # target/release/quoin
 
-# release flavour: DuckDB compiled into the binary (first build is slow, about 6 minutes for the CLI with 4 jobs on a loaded machine)
-cargo build --release -p quoin-gui --features duckdb-bundled
-cargo build --release -p quoin-cli --features duckdb-bundled   # target/release/quoin
+# release method: the official static DuckDB 2.0.1 libraries, checked against a pinned sha256, linked into standalone binaries;
+# also runs the checks (--version, a t_typed query, no non-system library) and writes dist/. About 2 minutes, DuckDB is not compiled.
+qa/release-build.sh arm64 <sha256 of duckdb-static-libs-osx-arm64.tar.gz>   # or amd64
 ```
 
-The bundled CLI binary has no dependency on a DuckDB library (checked with `otool -L`) and reports DuckDB v2.0.1. The SQL panel and the `query` command need the `sql` feature, which is on by default for the app.
+The sha256 values used for the releases are in `.github/workflows/release.yml` (amd64) and are the digests GitHub shows for the assets of DuckDB v2.0.1. Fallback, slow: `--features duckdb-bundled` compiles DuckDB from C++ (the release build took about 55 minutes in CI for both binaries before the static libraries were used).
+
+The release binaries have no dependency on a DuckDB library (checked with `otool -L` by `qa/release-build.sh`) and use DuckDB v2.0.1. The SQL panel and the `query` command need the `sql` feature, which is on by default for the app.
 
 ```sh
 target/release/quoin-gui big.csv            # --light for the light theme

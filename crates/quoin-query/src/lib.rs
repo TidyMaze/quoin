@@ -26,8 +26,8 @@ pub enum QueryError {
     TooManyPivotValues(usize),
     /// Not enough free disk space for an export (`need` / `free` in bytes).
     NoSpace { need: u64, free: u64 },
-    /// DuckDB hit the spill cap (`max_temp_directory_size`): cap and free disk in MB at start, and the spill folder.
-    NoTempSpace { cap_mb: u64, free_mb: u64, dir: String },
+    /// DuckDB hit the spill cap (`max_temp_directory_size`): cap in MB, free disk in MB at start (None: unknown), whether the cap is free disk minus `KEEP_FREE_MB` (and not the configured one), and the spill folder.
+    NoTempSpace { cap_mb: u64, free_mb: Option<u64>, from_disk: bool, dir: String },
     Duck(String),
 }
 impl std::fmt::Display for QueryError {
@@ -41,7 +41,10 @@ impl std::fmt::Display for QueryError {
             QueryError::Cancelled => write!(f, "query cancelled"),
             QueryError::TooManyPivotValues(n) => write!(f, "pivot column has {n} distinct values (max {})", crate::analytics::MAX_PIVOT),
             QueryError::NoSpace { need, free } => write!(f, "not enough free disk space: need about {} MB, {} MB free", need >> 20, free >> 20),
-            QueryError::NoTempSpace { cap_mb, free_mb, dir } => write!(f, "Espace disque insuffisant pour les fichiers temporaires de cette opération : elle déborde sur disque au-delà du plafond {} (espace libre au départ : {}, dont {} Gio sont toujours gardés). Dossier : {dir}. Libérez de la place, filtrez le fichier d'abord ou choisissez une opération plus légère.", fmt_size_fr(*cap_mb), fmt_size_fr(*free_mb), KEEP_FREE_MB >> 10),
+            QueryError::NoTempSpace { cap_mb, free_mb, from_disk, dir } => {
+                let free = match free_mb { Some(m) => format!(" (espace libre au départ : {}{})", fmt_size_fr(*m), if *from_disk { format!(", dont {} Gio sont toujours gardés", KEEP_FREE_MB >> 10) } else { String::new() }), None => String::new() };
+                write!(f, "Espace disque insuffisant pour les fichiers temporaires de cette opération : elle déborde sur disque au-delà du plafond {}{free}. Dossier : {dir}. Libérez de la place, filtrez le fichier d'abord ou choisissez une opération plus légère.", fmt_size_fr(*cap_mb))
+            }
             QueryError::Duck(s) => write!(f, "{s}"),
         }
     }
@@ -52,13 +55,16 @@ impl QueryError {
     /// An engine error text as our error: the spill-cap failure becomes `NoTempSpace` (with the cap, free disk and folder of the running instance), the rest stays `Duck`.
     pub fn from_engine(m: String) -> QueryError {
         if !m.contains("max_temp_directory_size") { return QueryError::Duck(m) }
-        let (cap_mb, free_mb, dir) = SPILL.lock().unwrap().clone().unwrap_or_default();
-        QueryError::NoTempSpace { cap_mb, free_mb, dir }
+        let (cap_mb, free_mb, from_disk, dir) = SPILL.lock().unwrap().clone().unwrap_or_default();
+        QueryError::NoTempSpace { cap_mb, free_mb, from_disk, dir }
     }
 }
-/// What the running DuckDB was told about its spill folder at start: (cap MB, free disk MB, folder). Read when the cap is hit.
-static SPILL: Mutex<Option<(u64, u64, String)>> = Mutex::new(None);
-fn note_spill(cap_mb: u64, free_mb: u64, dir: &Path) { *SPILL.lock().unwrap() = Some((cap_mb, if free_mb == u64::MAX { 0 } else { free_mb }, dir.to_string_lossy().into_owned())) }
+/// What the running DuckDB was told about its spill folder at start: (cap MB, free disk MB or None, cap set by the free-disk reserve, folder). Read when the cap is hit.
+static SPILL: Mutex<Option<(u64, Option<u64>, bool, String)>> = Mutex::new(None);
+fn note_spill(cap_mb: u64, free_mb: u64, configured_mb: u64, dir: &Path) {
+    let known = free_mb != u64::MAX;
+    *SPILL.lock().unwrap() = Some((cap_mb, known.then_some(free_mb), known && cap_mb < configured_mb, dir.to_string_lossy().into_owned()))
+}
 /// Sizes for the user in French: Mio below 1 Gio, else Gio with one decimal.
 fn fmt_size_fr(mb: u64) -> String { if mb >= 1024 { format!("{:.1} Gio", mb as f64 / 1024.0) } else { format!("{mb} Mio") } }
 pub type Result<T> = std::result::Result<T, QueryError>;
@@ -249,7 +255,7 @@ impl Db {
             let mem = l.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
             let free_mb = free_space(&l.temp_dir).map_or(u64::MAX, |f| f >> 20);
             let max_temp = l.max_temp_mb.min(free_mb.saturating_sub(KEEP_FREE_MB).max(1024));
-            note_spill(max_temp, free_mb, &l.temp_dir);
+            note_spill(max_temp, free_mb, l.max_temp_mb, &l.temp_dir);
             std::fs::create_dir_all(&l.temp_dir).map_err(|e| QueryError::Duck(format!("temp dir: {e}")))?;
             conn.execute_batch(&format!(
                 "SET memory_limit = '{mem}MB'; SET threads = {}; SET temp_directory = {}; SET max_temp_directory_size = '{max_temp}MB'; SET preserve_insertion_order = true; SET disabled_optimizers = 'common_subexpressions';",
@@ -274,7 +280,7 @@ impl Db {
         let mem = limits.memory_limit_mb.clamp(32, MAX_MEMORY_MB);
         let free_mb = free_space(&limits.temp_dir).map_or(u64::MAX, |f| f >> 20);
         let max_temp = limits.max_temp_mb.min(free_mb.saturating_sub(KEEP_FREE_MB).max(1024));
-        note_spill(max_temp, free_mb, &limits.temp_dir);
+        note_spill(max_temp, free_mb, limits.max_temp_mb, &limits.temp_dir);
         std::fs::create_dir_all(&limits.temp_dir).map_err(|e| QueryError::Duck(format!("temp dir: {e}")))?;
         conn.execute_batch(&format!(
             "SET memory_limit = '{mem}MB'; SET threads = {}; SET temp_directory = {}; SET max_temp_directory_size = '{max_temp}MB'; SET preserve_insertion_order = true; SET disabled_optimizers = 'common_subexpressions';",

@@ -39,7 +39,7 @@ shot 02-cell-completion 900x520 "down;down;right;right;text:Po;wait:5;sleep:1000
 shot 03-sql             900x760 "$SQLQ;sqledit:SELECT city, ord;wait:30;$(click 300 490);text:e;wait:5;sleep:1200;wait:6"
 shot 04-stats           900x700 "right;right;right;right;right;panel:stats;sleep:1500;wait:300;sleep:500;wait:200"
 shot 05-groupby         900x760 "$GROUP"
-shot 06-replace         900x640 "panel:replace;sleep:500;wait:60;$(click 225 373);text:Ghent;wait:5;$(click 225 397);text:Gent;wait:5;$(click 100 469);sleep:2500;wait:200"
+shot 06-replace         900x640 "panel:replace;sleep:500;wait:60;$(click 225 373);text:Ghent;wait:5;$(click 225 397);text:Gent;wait:5;$(click 100 509);sleep:2500;wait:200"
 shot 07-light-groupby   900x760 "$GROUP" --light
 shot 08-light-sql       900x760 "$SQLQ;sqledit:SELECT city, ord;wait:30;$(click 300 490);text:e;wait:5;sleep:1200;wait:6" --light
 # 09: the big file of the repo (qa/data/10gb.csv, made by qa/gen.py), once indexed. The tab shows the file name only. Skipped when the file is absent.
