@@ -35,3 +35,10 @@ Layout (tokens.toml [layout] v2)
 - SQL tab: editor on the left and result on the right when the panel is at least 760 px wide, stacked below that. Run stays in the panel, not in the tab strip.
 - The side bar does not show ⌘K: the app has no command palette yet, so the hint would be false.
 - Checked only headless (egui_kittest, T41): tests/app_redesign.rs snapshots in light and dark, compared by eye with the mockups. README shots come from qa/readme-shots.sh, also headless.
+
+## Design review notes (ui-judge round 1, 2026-12-16 21:07 UTC)
+
+- Bad ragged row: the error names no field, so the wavy line goes under the row's last field (the first extra one, or the last present one), as wide as the value (tests/redesign.rs `a_ragged_row_underlines_its_last_field`, `the_wavy_line_spans_the_value_not_the_cell`).
+- Narrow windows: below 720 px (`layout::SIDEBAR_FOLD_W`) the side bar folds away; below 760 px (`HEADER_WRAP_W`) the file header wraps (chips stay on one line, Filter / Group / Stats on their own row); the menu bar wraps; the status note "Unchanged cells keep their bytes" is dropped when it would overlap (tests/app_review.rs `narrow_360/375_*`).
+- Keyboard focus: after Tab, the focused control gets a 2 px `accent` ring; a pointer press hides it (like CSS :focus-visible) (`tab_reaches_filter_and_shows_a_focus_ring`).
+- Open for the owner: pills are drawn on every enumeration column; the mockup shows them only on a status column.

@@ -21,6 +21,26 @@ fn row_marks_name_the_bad_rows_in_view_and_their_field() {
     assert!(ok.error_marks(0, ok.nrows()).is_empty());
 }
 
+/// Review item 1 (ui-judge): a ragged row names no field, yet the mockup underlines a value on it.
+/// The underline goes on the row's last field: the first extra one when it has too many, the last one present when too few.
+#[test]
+fn a_ragged_row_underlines_its_last_field() {
+    let (_d, doc) = open("a,b\n1,2\n3,4,5\n6,7\n");
+    let marks = doc.error_marks(0, doc.nrows());
+    assert_eq!(marks, vec![(1, Some(2))], "the 3-field row underlines field 3 (view column 2)");
+    let (_d, short) = open("a,b,c\n1,2,3\n4\n");
+    assert_eq!(short.error_marks(0, short.nrows()), vec![(1, Some(0))], "a 1-field row underlines its only field");
+}
+
+/// Review item 1: the wavy line runs under the bad value (mockup: text-decoration on the value), not across the whole cell.
+#[test]
+fn the_wavy_line_spans_the_value_not_the_cell() {
+    use quoin_gui::grid::wavy_span;
+    assert_eq!(wavy_span(100.0, 200.0, 40.0, false), (105.0, 145.0), "plain text starts 5 px in");
+    assert_eq!(wavy_span(100.0, 200.0, 40.0, true), (105.0, 161.0), "a pill: its 8 px padding on both sides");
+    assert_eq!(wavy_span(100.0, 30.0, 400.0, false), (105.0, 125.0), "never past the cell (5 px inset)");
+}
+
 /// The side bar lists the open file's folder: CSV/TSV files only, sorted, the open file included.
 #[test]
 fn folder_files_lists_csv_and_tsv_siblings_sorted() {

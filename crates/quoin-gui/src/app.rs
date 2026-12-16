@@ -80,6 +80,8 @@ pub struct App {
     sql_script: Option<(String, bool)>,
     /// Script hook `focus:`: report the window as focused (screenshots of text editors: egui hides the caret and the completion popup in an unfocused window).
     force_focus: bool,
+    /// Focus came from the keyboard (Tab) since the last pointer press: draw the focus ring (like CSS :focus-visible).
+    focus_visible: bool,
     #[cfg(feature = "sql")]
     sql: (Option<crate::sql_panel::SqlPanel>, bool), // (panel built on first open, open)
     #[cfg(feature = "ai")]
@@ -150,7 +152,7 @@ impl App {
             ai,
             #[cfg(feature = "sql")]
             sql_script: None,
-            force_focus: false, side_files: None,
+            force_focus: false, focus_visible: false, side_files: None,
             #[cfg(feature = "sql")]
             sql: (None, false),
             dock: Dock::new(), registry: crate::panels::Registry::default(), ws: Workspace::default(), res: Resolver::new(cfg), pal: Palette::of(theme), theme, open_rx, open_tx, loading: vec![], dialog: None, bar: None, bar_text: String::new(),
@@ -399,7 +401,7 @@ impl App {
 
     fn ui_menu(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
         let mut act: Option<Action> = None;
-        egui::MenuBar::new().ui(ui, |ui| {
+        egui::MenuBar::new().ui(ui, |ui| { ui.horizontal_wrapped(|ui| { // wraps at narrow widths so every menu stays reachable (design review item 4)
             ui.menu_button(t("menu.file"), |ui| {
                 if ui.button(crate::theme::icon_label(ph::FOLDER_OPEN, t("m.open"))).clicked() { act = Some(Action::Open); ui.close() }
                 if ui.button(crate::theme::icon_label(ph::FLOPPY_DISK, t("m.save"))).clicked() { act = Some(Action::Save); ui.close() }
@@ -449,7 +451,7 @@ impl App {
             #[cfg(feature = "ai")]
             if let Some((_, open)) = self.ai.as_mut() { if ui.selectable_label(*open, crate::theme::icon_label(ph::SPARKLE, t("app.ai_btn"))).clicked() { *open = !*open } }
             ui.menu_button(t("menu.help"), |ui| { if ui.button(t("m.help")).clicked() { act = Some(Action::Help); ui.close() } });
-        });
+        }); });
         if let Some(a) = act { self.act(ctx, a) }
     }
 
@@ -563,14 +565,25 @@ impl App {
         let pal = self.pal;
         let Some(d) = self.ws.docs.get(self.ws.active) else { return };
         let mut act: Option<Action> = None; let mut toggle: Option<&'static str> = None;
-        ui.horizontal(|ui| {
+        // narrow window (design review item 4): title and chips wrap, Filter / Group / Stats get their own row
+        let narrow = ui.available_width() < l::HEADER_WRAP_W;
+        let mut buttons = |ui: &mut egui::Ui, act: &mut Option<Action>, toggle: &mut Option<&'static str>, rtl: bool| {
+            let b = |ui: &mut egui::Ui, s: &str| ui.add(egui::Button::new(RichText::new(s).color(pal.dim)).frame(false).min_size(egui::vec2(0.0, 30.0))).clicked();
+            let order: [(&str, u8); 3] = if rtl { [(t("hdr.stats"), 2), (t("hdr.group"), 1), (t("hdr.filter"), 0)] } else { [(t("hdr.filter"), 0), (t("hdr.group"), 1), (t("hdr.stats"), 2)] };
+            for (s, k) in order { if b(ui, s) { match k { 0 => *act = Some(Action::Filter), 1 => *toggle = Some("groupby"), _ => *toggle = Some("stats") } } }
+        };
+        let row = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| { if narrow { ui.horizontal_wrapped(|ui| add(ui)); } else { ui.horizontal(|ui| add(ui)); } };
+        row(ui, &mut |ui: &mut egui::Ui| {
             ui.spacing_mut().item_spacing.x = 8.0;
             let name = d.title(); let name = name.strip_suffix(" *").unwrap_or(&name).to_string();
-            ui.label(RichText::new(name).size(l::HEADER_TITLE).strong().color(pal.text));
+            ui.add(egui::Label::new(RichText::new(name).size(l::HEADER_TITLE).strong().color(pal.text)).truncate());
             ui.add_space(8.0);
             let chip = |ui: &mut egui::Ui, text: String, fg: egui::Color32, bg: egui::Color32, strong: bool| {
+                // narrow window: a chip that does not fit starts the next row (a Frame is only sized after its content)
+                let need = ui.painter().layout_no_wrap(text.clone(), egui::FontId::proportional(12.0), fg).size().x + 20.0;
+                if narrow && ui.available_size_before_wrap().x < need { ui.end_row() }
                 egui::Frame::new().fill(bg).corner_radius(l::CHIP_H / 2.0).inner_margin(egui::Margin::symmetric(10, 4)).show(ui, |ui| {
-                    let rt = RichText::new(text).size(12.0).color(fg); ui.label(if strong { rt.strong() } else { rt });
+                    let rt = RichText::new(text).size(12.0).color(fg); ui.add(egui::Label::new(if strong { rt.strong() } else { rt }).wrap_mode(egui::TextWrapMode::Extend));
                 }).response
             };
             let (icon, word, fg, bg) = match d.badge() {
@@ -586,13 +599,9 @@ impl App {
             drop(tb);
             chip(ui, fmt, pal.text, pal.chip_bg, false);
             chip(ui, tf("hdr.rows", &[("n", fmt_n(d.nrows()))]), pal.text, pal.chip_bg, false);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let b = |ui: &mut egui::Ui, s: &str| ui.add(egui::Button::new(RichText::new(s).color(pal.dim)).frame(false).min_size(egui::vec2(0.0, 30.0))).clicked();
-                if b(ui, t("hdr.stats")) { toggle = Some("stats") }
-                if b(ui, t("hdr.group")) { toggle = Some("groupby") }
-                if b(ui, t("hdr.filter")) { act = Some(Action::Filter) }
-            });
+            if !narrow { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| buttons(ui, &mut act, &mut toggle, true)); }
         });
+        if narrow { ui.horizontal(|ui| buttons(ui, &mut act, &mut toggle, false)); }
         if let Some(id) = toggle { self.registry.toggle(id); }
         if let Some(a) = act { self.act(ctx, a) }
     }
@@ -688,7 +697,9 @@ impl App {
                 if dirty && edits > 0 { ui.label(RichText::new(format!("{} : {edits} {}", t("tab.modified"), if edits == 1 { t("st.edit1") } else { t("st.editn") })).color(pal.warn)); }
                 else if dirty { ui.label(RichText::new(t("tab.modified")).color(pal.warn)); }
                 else { ui.label(t("st.clean")); }
-                ui.label(t("st.bytes"));
+                // narrow window: the note gives way rather than run over the left-hand status (design review item 4)
+                let note = ui.painter().layout_no_wrap(t("st.bytes").to_string(), egui::TextStyle::Body.resolve(ui.style()), pal.dim).size().x;
+                if ui.available_width() >= note + 18.0 { ui.label(t("st.bytes")); }
             });
         });
         #[cfg(feature = "control")]
@@ -1091,7 +1102,7 @@ impl eframe::App for App {
         // redesign B+C (ADR 0032): status bar across the window, side bar on the left, then menu, file tabs, banner, file header over the dock
         let pal = self.pal;
         egui::Panel::bottom("status").exact_size(crate::theme::layout::STATUS_H).resizable(false).frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin::symmetric(16, 5)).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_status(ui));
-        egui::Panel::left("sidebar").exact_size(crate::theme::layout::SIDEBAR_W).resizable(false).frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin { left: 10, right: 10, top: 14, bottom: 8 }).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_sidebar(ui));
+        if ctx.content_rect().width() >= crate::theme::layout::SIDEBAR_FOLD_W { egui::Panel::left("sidebar").exact_size(crate::theme::layout::SIDEBAR_W).resizable(false).frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin { left: 10, right: 10, top: 14, bottom: 8 }).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_sidebar(ui)); }
         egui::Panel::top("menu").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 12, right: 12, top: 4, bottom: 0 })).show(root, |ui| self.ui_menu(ctx, ui));
         egui::Panel::top("tabs").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 0 })).show(root, |ui| self.ui_tabs(ui));
         self.ui_banner(root);
@@ -1132,6 +1143,18 @@ impl eframe::App for App {
         // the view (frozen, hidden, order, groups) goes to the sidecar once the mouse is up
         if !ctx.input(|i| i.pointer.any_down()) { for d in self.ws.docs.iter_mut() { if d.take_view_dirty() { if let Err(e) = d.persist_view() { d.set_status(format!("sidecar: {e}")) } } } }
 
+        // keyboard focus ring (design review item 5): 2 px accent around the focused control, only after Tab, cleared by a click
+        ctx.input(|i| for e in &i.events { match e {
+            egui::Event::Key { key: egui::Key::Tab, pressed: true, .. } => self.focus_visible = true,
+            egui::Event::PointerButton { pressed: true, .. } => self.focus_visible = false,
+            _ => {}
+        } });
+        if self.focus_visible {
+            if let Some(r) = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)) {
+                ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("focus_ring")))
+                    .rect_stroke(r.rect.expand(2.0), 4.0, egui::Stroke::new(2.0, pal.accent), egui::StrokeKind::Outside);
+            }
+        }
         // screenshot hook (QUOIN_SHOT=path.png): saved after the grid has painted a few frames
         if let Some((path, asked)) = self.shot.as_mut() {
             if !*asked && self.timing.grid_frames.len() > 6 { *asked = true; ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(|im| { *SHOT_SLOT.lock().unwrap() = Some(im) }))) }

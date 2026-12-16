@@ -29,6 +29,12 @@ pub fn popup_width(item_widths: &[f32], window_w: f32) -> f32 {
 
 /// Redesign B+C (ADR 0032): status-like columns (enumerations) show each value as a labelled pill.
 pub fn is_pill_col(t: quoin_core::ColType) -> bool { t == quoin_core::ColType::Enum }
+/// Horizontal span of a bad value's wavy line: under the text (or the whole pill), 5 px in from the cell, never past it.
+pub fn wavy_span(cell_x: f32, cell_w: f32, text_w: f32, pill: bool) -> (f32, f32) {
+    let x0 = cell_x + 5.0;
+    let want = if pill { text_w + 16.0 } else { text_w };
+    (x0, (x0 + want).min(cell_x + cell_w - 5.0).max(x0 + 3.0))
+}
 
 pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mut GridOut) {
     let rect = ui.available_rect_before_wrap();
@@ -148,7 +154,12 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
         let Some(j) = f.filter(|j| vis.contains(j)) else { continue };
         let x = col_x(doc, &lay, j, &offs); let w = doc.col_width(j);
         let y = body.top() + (i - first) as f32 * ROW_H - y_off + (ROW_H + FONT) / 2.0 + 1.0;
-        let pts: Vec<Pos2> = (0..=((w - 10.0) / 3.0).max(1.0) as usize).map(|k| Pos2::new(x + 5.0 + k as f32 * 3.0, y + if k % 2 == 0 { 0.0 } else { 2.0 })).collect();
+        // under the value only (mockup: text-decoration on the value); an empty bad field keeps a short mark
+        let pill = pills.get(&j).copied().unwrap_or(false);
+        let t = doc.cell_preview(i, j, (((w - 10.0) / char_w) as usize).max(1));
+        let tw = if t.is_empty() { 12.0 } else { body_painter.layout_no_wrap(t, if pill { FontId::proportional(12.0) } else { font.clone() }, p.text).size().x };
+        let (x0, x1) = if numeric.get(&j).copied().unwrap_or(false) && !pill { let r = x + w - 8.0; ((r - tw).max(x + 5.0), r) } else { wavy_span(x, w, tw, pill) };
+        let pts: Vec<Pos2> = (0..=((x1 - x0) / 3.0).max(1.0) as usize).map(|k| Pos2::new(x0 + k as f32 * 3.0, y + if k % 2 == 0 { 0.0 } else { 2.0 })).collect();
         body_painter.add(egui::Shape::line(pts, Stroke::new(1.0, p.error_line)));
     }
     // ---- gutter ----

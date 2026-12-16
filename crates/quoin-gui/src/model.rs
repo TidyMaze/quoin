@@ -229,7 +229,9 @@ impl Doc {
         for i in first..last.min(self.nrows()) {
             let tr = self.trow(i);
             for e in errs.iter().filter(|e| e.row == Some(tr)) {
-                out.push((i, e.field.and_then(|f| self.cols.order.iter().position(|&o| o == f))));
+                // a ragged row names no field: underline its last one (first extra field, or last present field)
+                let field = e.field.or(match e.kind { ErrorKind::Ragged { found, .. } if found > 0 => Some(found - 1), _ => None });
+                out.push((i, field.and_then(|f| self.cols.order.iter().position(|&o| o == f))));
             }
         }
         out
