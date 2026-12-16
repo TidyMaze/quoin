@@ -26,10 +26,16 @@ fn main() {
         let info = r.next_frame(&mut buf).expect("icon frame");
         eframe::egui::IconData { rgba: buf[..info.buffer_size()].to_vec(), width: info.width, height: info.height }
     };
-    let opts = eframe::NativeOptions {
+    let background = quoin_gui::script_shot::starts_in_background(std::env::var("QUOIN_SCRIPT").ok().as_deref(), std::env::var("QUOIN_BACKGROUND").ok().as_deref());
+    let mut opts = eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
-        viewport: eframe::egui::ViewportBuilder::default().with_inner_size(std::env::var("QUOIN_SIZE").ok().and_then(|v| { let (w, h) = v.split_once('x')?; Some([w.parse().ok()?, h.parse().ok()?]) }).unwrap_or([1360.0, 860.0])).with_title("quoin").with_icon(icon).with_drag_and_drop(true),
+        viewport: eframe::egui::ViewportBuilder::default().with_active(!background).with_inner_size(std::env::var("QUOIN_SIZE").ok().and_then(|v| { let (w, h) = v.split_once('x')?; Some([w.parse().ok()?, h.parse().ok()?]) }).unwrap_or([1360.0, 860.0])).with_title("quoin").with_icon(icon).with_drag_and_drop(true),
         ..Default::default()
     };
+    // winit activates the app at launch (activateIgnoringOtherApps): a background run asks it not to, so the person at the machine keeps the keyboard.
+    #[cfg(target_os = "macos")]
+    if background {
+        opts.event_loop_builder = Some(Box::new(|b| { use winit::platform::macos::EventLoopBuilderExtMacOS; b.with_activation_policy(winit::platform::macos::ActivationPolicy::Accessory).with_activate_ignoring_other_apps(false); }));
+    }
     eframe::run_native("quoin", opts, Box::new(move |cc| Ok(Box::new(App::new(cc, files, cfg, err, t0))))).unwrap();
 }

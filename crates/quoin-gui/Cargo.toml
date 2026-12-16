@@ -35,6 +35,10 @@ quoin-ai = { path = "../quoin-ai", optional = true }
 tokio = { version = "1.54.1", features = ["rt-multi-thread"], optional = true }
 tokio-util = { version = "0.7.20", optional = true }
 
+# macOS: start a scripted run without activating the app (EventLoopBuilderExtMacOS); same winit as eframe
+[target.'cfg(target_os = "macos")'.dependencies]
+winit = { version = "0.30", default-features = false }
+
 [features]
 default = ["sql"]
 # Optional AI panel (off by default at run time too: needs opt-in, consent, a key). No DuckDB.

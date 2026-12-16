@@ -16,6 +16,12 @@ pub fn exit_decision(shot_pending: bool, since: Option<Duration>, limit: Duratio
     }
 }
 
+/// Whether the app starts without activating itself (no keyboard focus, not brought to the front): a scripted run
+/// (`QUOIN_SCRIPT`, screenshots and tests) or `QUOIN_BACKGROUND=1`. A plain launch activates as usual (owner 2026-12-16).
+pub fn starts_in_background(script: Option<&str>, background: Option<&str>) -> bool {
+    script.is_some_and(|s| !s.trim().is_empty()) || background.is_some_and(|b| b == "1")
+}
+
 pub fn write_png(path: &str, img: &ColorImage) -> Result<(), String> {
     let f = std::fs::File::create(path).map_err(|e| format!("screenshot {path}: {e}"))?;
     let mut enc = png::Encoder::new(std::io::BufWriter::new(f), img.width() as u32, img.height() as u32);

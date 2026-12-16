@@ -23,3 +23,13 @@ fn write_png_writes_a_png_and_reports_an_unwritable_path() {
     let e = write_png(bad.to_str().unwrap(), &img).unwrap_err();
     assert!(e.contains("x.png"), "{e}");
 }
+
+#[test]
+fn a_scripted_run_starts_in_the_background() {
+    // Owner 2026-12-16: a scripted run (screenshots, tests) never takes the keyboard or comes to the front.
+    use quoin_gui::script_shot::starts_in_background;
+    assert!(starts_in_background(Some("focus:;shot:/tmp/x.png;exit:"), None));
+    assert!(starts_in_background(None, Some("1")), "QUOIN_BACKGROUND=1 for a manual run by an agent");
+    assert!(!starts_in_background(None, None), "a normal launch comes to the front as usual");
+    assert!(!starts_in_background(Some(""), Some("0")));
+}
