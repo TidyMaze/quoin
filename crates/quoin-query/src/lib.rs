@@ -33,7 +33,10 @@ pub enum QueryError {
 impl std::fmt::Display for QueryError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            QueryError::Invalid { errors, first } => write!(f, "{errors} parse error(s), refusing to query (first: {first}); fix the file or open with lenient flags"),
+            QueryError::Invalid { errors, first } => {
+                if quoin_core::lang::lang() == quoin_core::lang::Lang::Fr { write!(f, "{errors} {}, requête refusée (la première : {first}) ; corrigez le fichier ou ouvrez-le avec les options tolérantes", if *errors < 2 { "erreur de lecture" } else { "erreurs de lecture" }) }
+                else { write!(f, "{errors} {}, refusing to query (first: {first}); fix the file or open with lenient flags", if *errors == 1 { "parse error" } else { "parse errors" }) }
+            }
             QueryError::Empty => write!(f, "table has no columns"),
             QueryError::NotSelect(s) => write!(f, "only read-only SELECT-like statements are accepted, got: {s}"),
             QueryError::NoColumn(c) => write!(f, "no column {c:?}"),

@@ -86,13 +86,13 @@ impl AiPanel {
         (|ui: &mut egui::Ui| {
             ui.horizontal(|ui| { ui.label(RichText::new("IA").strong().color(pal.cursor)); ui.label(RichText::new(self.flow.label()).small().color(pal.dim)); });
             ui.separator();
-            if !self.consented { self.ui_consent(ui, &mut action); return }
-            if !self.has_key { self.ui_key(ui); return }
+            if !self.consented { self.ui_consent(ui, pal, &mut action); return }
+            if !self.has_key { self.ui_key(ui, pal); return }
             self.ui_main(ui, pal, doc, &mut action);
         })(ui);
         action
     }
-    fn ui_consent(&mut self, ui: &mut egui::Ui, action: &mut Option<AiAction>) {
+    fn ui_consent(&mut self, ui: &mut egui::Ui, pal: &Palette, action: &mut Option<AiAction>) {
         ui.heading(crate::i18n::t("ai.enable_q"));
         ui.label(crate::i18n::t("ai.c1"));
         ui.label(crate::i18n::t("ai.c2"));
@@ -107,16 +107,16 @@ impl AiPanel {
                 }
             }
         });
-        if !self.note.is_empty() { ui.colored_label(egui::Color32::LIGHT_RED, &self.note); }
+        if !self.note.is_empty() { ui.colored_label(pal.error, &self.note); }
     }
-    fn ui_key(&mut self, ui: &mut egui::Ui) {
+    fn ui_key(&mut self, ui: &mut egui::Ui, pal: &Palette) {
         ui.label(crate::i18n::t("ai.key_label"));
         ui.add(egui::TextEdit::singleline(&mut self.key_input).password(true).desired_width(300.0));
         if ui.add_enabled(!self.key_input.trim().is_empty(), egui::Button::new(crate::i18n::t("ai.key_save"))).clicked() {
             match KeychainStore.set(self.provider, Secret::new(self.key_input.trim())) { Ok(()) => { self.has_key = true; self.note.clear() } Err(e) => self.note = e.to_string() }
             self.key_input.clear();
         }
-        if !self.note.is_empty() { ui.colored_label(egui::Color32::LIGHT_RED, &self.note); }
+        if !self.note.is_empty() { ui.colored_label(pal.error, &self.note); }
     }
     fn ui_main(&mut self, ui: &mut egui::Ui, pal: &Palette, doc: Option<&Doc>, action: &mut Option<AiAction>) {
         let avail = self.flow.availability();
@@ -159,7 +159,7 @@ impl AiPanel {
                 if ui.button(crate::i18n::t("job.cancel")).clicked() { self.flow.cancel() }
             }
             Phase::Failed(m) => {
-                ui.colored_label(egui::Color32::LIGHT_RED, m.as_str());
+                ui.colored_label(pal.error, m.as_str());
                 if ui.button(crate::i18n::t("ai.close")).clicked() { self.flow.discard() }
             }
             Phase::Proposal(p) => {
@@ -189,7 +189,7 @@ impl AiPanel {
                 }
             }
         }
-        if !self.note.is_empty() { ui.colored_label(egui::Color32::LIGHT_RED, &self.note); }
+        if !self.note.is_empty() { ui.colored_label(pal.error, &self.note); }
     }
 }
 fn lines(s: &str) -> Vec<String> { s.lines().map(|l| l.to_string()).filter(|l| !l.is_empty()).collect() }

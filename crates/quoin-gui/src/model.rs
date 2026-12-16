@@ -33,7 +33,7 @@ impl std::fmt::Display for GuiError {
         match self {
             GuiError::NeedPath => write!(f, "no file name: use Save As"),
             GuiError::Edit(EditError::ReadOnly(0)) => write!(f, "read-only: the index is still being built"),
-            GuiError::Edit(EditError::ReadOnly(n)) => write!(f, "read-only: {n} error(s) to repair first"),
+            GuiError::Edit(EditError::ReadOnly(n)) => write!(f, "read-only: {n} error{} to repair first", if *n == 1 { "" } else { "s" }),
             GuiError::Edit(EditError::KeyConflict { row, other }) => write!(f, "unique key: row {row} would duplicate the key of row {other}"),
             GuiError::Edit(EditError::KeyColumn(_)) => write!(f, "this column is part of the unique key: remove the key first"),
             GuiError::Edit(EditError::DiskChanged) => write!(f, "the file changed on disk: close and re-open it"),
@@ -56,7 +56,7 @@ impl GuiError {
         match self {
             GuiError::NeedPath => t("err.need_path").into(),
             GuiError::Edit(EditError::ReadOnly(0)) => t("err.index_building").into(),
-            GuiError::Edit(EditError::ReadOnly(n)) => tf("err.readonly_n", &[("n", n.to_string())]),
+            GuiError::Edit(EditError::ReadOnly(n)) => crate::i18n::tn("err.readonly_n", *n),
             GuiError::Edit(EditError::KeyConflict { row, other }) => tf("err.key_conflict", &[("row", row.to_string()), ("other", other.to_string())]),
             GuiError::Edit(EditError::KeyColumn(_)) => t("err.key_column").into(),
             GuiError::Edit(EditError::DiskChanged) => t("err.disk_changed").into(),
@@ -255,7 +255,7 @@ impl Doc {
             let c = self.tcol(j);
             let cur = self.cols.widths.get(c).copied().unwrap_or(DEFAULT_COL_W);
             if !(cur == DEFAULT_COL_W || cur == self.fit_w[c]) { continue }
-            let (name, ty) = (self.header(j), self.type_label(j));
+            let (name, ty) = (self.header_label(j), self.type_label(j));
             let chars = rows.clone().map(|i| self.cell_preview(i, j, 60).chars().count()).max().unwrap_or(0);
             let w = fit_width(text_w(&name, 13.0), text_w(&ty, 11.0), chars, char_w);
             self.cols.widths[c] = w; self.fit_w[c] = w;
@@ -265,6 +265,13 @@ impl Doc {
     pub fn header(&self, j: usize) -> String {
         let c = self.tcol(j);
         if self.h() == 1 { self.tr().get(0, c).into_owned() } else { format!("col{}", c + 1) }
+    }
+    /// What the grid and the side bar show for column `j`: its name, or "(field N, no name)" when the header cell is empty or missing
+    /// (an empty name, or the extra field of a ragged row). The cell itself is not changed (T44).
+    pub fn header_label(&self, j: usize) -> String {
+        let h = self.header(j);
+        if !h.is_empty() { return h }
+        crate::i18n::tf("hdr.no_name", &[("n", (self.tcol(j) + 1).to_string())])
     }
     pub fn col_width(&self, j: usize) -> f32 {
         let c = self.tcol(j);

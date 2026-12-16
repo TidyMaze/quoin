@@ -311,7 +311,7 @@ fn write_text(t: &Table, s: &ExportSpec, w: &mut dyn Write, cancel: &AtomicBool,
 }
 
 fn check_ready(t: &Table, s: &ExportSpec) -> Result<(), String> {
-    if t.is_read_only() { return Err(format!("{} parse error(s): fix the file first, nothing is exported", t.error_count())) }
+    if t.is_read_only() { return Err(crate::i18n::tn("exp.invalid", t.error_count())) }
     if matches!(s.format, Format::Json | Format::Jsonl) {
         let d = duplicate_headers(&t.header_names());
         if !d.is_empty() { return Err(format!("duplicate column names ({}): rename them first; JSON keys would collide (suggested: {})", d.join(", "), rename_suggestion(&t.header_names()).join(", "))) }

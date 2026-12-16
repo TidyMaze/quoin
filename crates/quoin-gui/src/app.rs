@@ -1,6 +1,6 @@
 use crate::grid::{self, GridOut, ROW_H};
 use crate::keymap::{Action, Config, KeyEv, Mods, Resolver, Theme};
-use crate::i18n::{t, tf};
+use crate::i18n::{t, tf, tn};
 use crate::model::*;
 use crate::theme::Palette;
 use quoin_core::{Allow, Eol, Encoding, OpenError, OpenOptions, Repair, SortKind};
@@ -548,8 +548,8 @@ impl App {
                 p.text(egui::pos2(r.left() + 8.0, r.center().y), Align2::LEFT_CENTER, icon, egui::FontId::monospace(11.0), pal.dim);
                 let ww = p.layout_no_wrap(word, egui::FontId::proportional(12.0), pal.dim);
                 let name_w = r.width() - 42.0 - ww.size().x - 12.0;
-                let name = crate::grid::ellipsize(ui.ctx(), &d.header(j), 13.0, name_w);
-                p.text(egui::pos2(r.left() + 42.0, r.center().y), Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), pal.text);
+                let name = crate::grid::ellipsize(ui.ctx(), &d.header_label(j), 13.0, name_w);
+                p.text(egui::pos2(r.left() + 42.0, r.center().y), Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), if d.header(j).is_empty() { pal.dim } else { pal.text });
                 p.galley(egui::pos2(r.right() - 8.0 - ww.size().x, r.center().y - ww.size().y / 2.0), ww, pal.dim);
                 if resp.clicked() { pick = Some(j) }
             }
@@ -634,7 +634,6 @@ impl App {
         let mut open_problems = false;
         ui.style_mut().text_styles.insert(egui::TextStyle::Body, egui::FontId::proportional(12.0));
         ui.style_mut().visuals.override_text_color = Some(pal.dim);
-        ui.set_min_height(crate::theme::layout::STATUS_H - 10.0);
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 18.0;
             // redesign B+C: status = colour + icon + word, never colour alone
@@ -651,7 +650,7 @@ impl App {
             let n = d.nrows();
             if d.hidden_count() > 0 { ui.label(tf("st.hidden", &[("n", d.hidden_count().to_string())]).trim().to_string()); }
             let (r, c) = d.cursor();
-            if n > 0 { ui.label(tf("st.cell", &[("r", fmt_n(d.trow(r) + 1 - t_.header_rows())), ("col", d.header(c))])); }
+            if n > 0 { ui.label(tf("st.cell", &[("r", fmt_n(d.trow(r) + 1 - t_.header_rows())), ("col", d.header_label(c))])); }
             drop(t_);
             #[cfg(feature = "control")]
             if let Some(h) = self.control.as_ref().filter(|h| h.agent_connected()) {
@@ -668,7 +667,7 @@ impl App {
             if let Some(f) = d.filter_active() { ui.separator(); ui.label(RichText::new(tf("st.filter", &[("f", f.to_string())])).color(pal.accent)); }
             if let Some((k, frac)) = d.job_progress() {
                 ui.separator();
-                ui.add(egui::ProgressBar::new(frac).desired_width(220.0).text(match k { JobKind::Filter => t("job.filter"), JobKind::Find => t("job.find"), JobKind::Sort => t("job.sort"), JobKind::Save => t("job.save"), JobKind::Key => t("job.key") }));
+                ui.add(egui::ProgressBar::new(frac).desired_width(220.0).desired_height(14.0).text(match k { JobKind::Filter => t("job.filter"), JobKind::Find => t("job.find"), JobKind::Sort => t("job.sort"), JobKind::Save => t("job.save"), JobKind::Key => t("job.key") }));
                 if ui.small_button(t("job.cancel")).clicked() { self.cancel_job = true }
             }
             #[cfg(feature = "sql")]
@@ -676,7 +675,7 @@ impl App {
                 let prog = quoin_query::cache::cache_progress();
                 if let Some(msg) = crate::cache_status::cache_status(prog, quoin_query::cache::last_cache_event()) {
                     ui.separator();
-                    if let Some((done, total)) = prog { ui.add(egui::ProgressBar::new((done as f32 / total.max(1) as f32).min(0.99)).desired_width(300.0).text(msg)); ui.ctx().request_repaint_after(std::time::Duration::from_millis(250)); }
+                    if let Some((done, total)) = prog { ui.add(egui::ProgressBar::new((done as f32 / total.max(1) as f32).min(0.99)).desired_width(300.0).desired_height(14.0).text(msg)); ui.ctx().request_repaint_after(std::time::Duration::from_millis(250)); }
                     else { ui.label(RichText::new(msg).color(pal.warn)); }
                 }
             }
@@ -718,7 +717,7 @@ impl App {
         egui::Panel::top("banner").frame(egui::Frame::NONE.fill(pal.error_bg).inner_margin(egui::Margin::symmetric(10, 6))).show(root, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new("\u{d7}").color(pal.error).strong());
-                ui.label(RichText::new(tf("banner.readonly", &[("n", n.to_string())])).color(pal.error).strong());
+                ui.label(RichText::new(tn("banner.readonly", n)).color(pal.error).strong());
                 ui.label(RichText::new(t("banner.save")).color(pal.error));
                 if ui.button(t("banner.see")).clicked() { see = true }
                 if ui.button(t("banner.repair")).clicked() { rep = true }
@@ -1091,7 +1090,7 @@ impl eframe::App for App {
 
         // redesign B+C (ADR 0032): status bar across the window, side bar on the left, then menu, file tabs, banner, file header over the dock
         let pal = self.pal;
-        egui::Panel::bottom("status").frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin::symmetric(16, 5)).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_status(ui));
+        egui::Panel::bottom("status").exact_size(crate::theme::layout::STATUS_H).resizable(false).frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin::symmetric(16, 5)).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_status(ui));
         egui::Panel::left("sidebar").exact_size(crate::theme::layout::SIDEBAR_W).resizable(false).frame(egui::Frame::new().fill(pal.bg_panel).inner_margin(egui::Margin { left: 10, right: 10, top: 14, bottom: 8 }).stroke(egui::Stroke::new(1.0, pal.border_subtle))).show(root, |ui| self.ui_sidebar(ui));
         egui::Panel::top("menu").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 12, right: 12, top: 4, bottom: 0 })).show(root, |ui| self.ui_menu(ctx, ui));
         egui::Panel::top("tabs").frame(egui::Frame::new().fill(pal.bg).inner_margin(egui::Margin { left: 16, right: 16, top: 6, bottom: 0 })).show(root, |ui| self.ui_tabs(ui));

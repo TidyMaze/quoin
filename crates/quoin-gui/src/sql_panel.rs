@@ -137,7 +137,7 @@ impl SqlPanel {
                     });
                 });
             }
-            if !this.note.is_empty() { ui.colored_label(egui::Color32::LIGHT_RED, &this.note); }
+            if !this.note.is_empty() { ui.colored_label(pal.error, &this.note); }
         };
         if side {
             ui.horizontal_top(|ui| {
@@ -156,7 +156,7 @@ impl SqlPanel {
             SqlState::Idle => { ui.label(RichText::new(crate::i18n::t("sql.idle")).color(pal.dim)); }
             SqlState::Running => { ui.label(crate::i18n::t("sql.running")); }
             SqlState::Cancelled => { ui.label(crate::i18n::t("sql.cancelled")); }
-            SqlState::Failed(m) => { ui.colored_label(egui::Color32::LIGHT_RED, m.as_str()); }
+            SqlState::Failed(m) => { ui.colored_label(pal.error, m.as_str()); }
             SqlState::Done { columns, total } => {
                 let (columns, total) = (columns.clone(), *total);
                 ui.label(RichText::new(crate::i18n::tf("sql.shape", &[("rows", crate::i18n::int(total as u64)), ("cols", columns.len().to_string())])).small().color(pal.dim));

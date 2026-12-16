@@ -120,6 +120,7 @@ text = [
  ["diff_add","diff_add_bg"],["diff_del","diff_del_bg"],["diff_mod","diff_mod_bg"],
  ["fg","bg_chip"],["fg_muted","bg_chip"],["fg_muted","bg_hover"],["fg","bg_bottom"],["fg_muted","bg_bottom"],["on_accent_strong","accent_strong"],["accent","accent_bg"],
  ["syntax_keyword","bg_bottom"],["syntax_function","bg_bottom"],["syntax_string","bg_bottom"],["syntax_comment","bg_bottom"],["error","bg_row_alt"],["accent","bg_hover"],
+ ["error","bg_bottom"],
 ]
 ui = [["chart_1","bg_app"],["chart_1","bg_panel"],["chart_2","bg_app"],["chart_2","bg_panel"],["chart_3","bg_app"],["chart_3","bg_panel"],["chart_4","bg_app"],["chart_4","bg_panel"],["chart_5","bg_app"],["chart_5","bg_panel"],["chart_6","bg_app"],["chart_6","bg_panel"],["chart_7","bg_app"],["chart_7","bg_panel"],["chart_8","bg_app"],["chart_8","bg_panel"],["border","bg_app"],["border","bg_panel"],["accent","bg_app"],["accent","bg_panel"],["error_line","bg_app"],["border","bg_bottom"]]
 # v2: accent text on a hovered row (side bar) is checked by crates/quoin-gui/tests/panels_contrast.rs too

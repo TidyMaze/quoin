@@ -26,7 +26,9 @@ pub fn app(files: &[PathBuf], w: f32, h: f32, ppp: f32, theme: Theme) -> Harness
 
 /// Run `script` to its end (or until `exit:`), feeding each step through the app's own script hook. Err after `limit`.
 pub fn drive(h: &mut Harness<'static, App>, script: &str, limit: Duration) -> Result<(), String> {
-    let script: String = script.split(';').map(str::trim).take_while(|s| *s != "exit:" && *s != "exit").collect::<Vec<_>>().join(";");
+    let mut script: String = script.split(';').map(str::trim).take_while(|s| *s != "exit:" && *s != "exit").collect::<Vec<_>>().join(";");
+    // end on a settled frame: no open, index or job still running, then a few frames so panel sizes catch up
+    script.push_str(";waitjob;wait:5");
     h.state_mut().set_script(&script);
     let t = Instant::now();
     loop {

@@ -26,7 +26,10 @@ pub enum ExportError {
 impl std::fmt::Display for ExportError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ExportError::Invalid { errors, first } => write!(f, "{errors} parse error(s), refusing to export (first: {first}); fix the file or open with lenient flags"),
+            ExportError::Invalid { errors, first } => {
+                if quoin_core::lang::lang() == quoin_core::lang::Lang::Fr { write!(f, "{errors} {}, export refusé (la première : {first}) ; corrigez le fichier ou ouvrez-le avec les options tolérantes", if *errors < 2 { "erreur de lecture" } else { "erreurs de lecture" }) }
+                else { write!(f, "{errors} {}, refusing to export (first: {first}); fix the file or open with lenient flags", if *errors == 1 { "parse error" } else { "parse errors" }) }
+            }
             ExportError::Io(e) => write!(f, "{e}"),
             #[cfg(feature = "sql")]
             ExportError::Query(e) => write!(f, "{e}"),

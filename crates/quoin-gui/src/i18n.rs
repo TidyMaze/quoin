@@ -14,6 +14,7 @@ pub const APP_FR: &[(&str, &str)] = &[
     ("status.indexing", "analyse"),
     ("status.rows", "lignes"),
     ("banner.readonly", "Lecture seule : {n} erreurs strictes dans ce fichier. Rien n'a été corrigé en silence."),
+    ("banner.readonly1", "Lecture seule : {n} erreur stricte dans ce fichier. Rien n'a été corrigé en silence."),
     ("banner.save", "L'enregistrement est refusé tant qu'une erreur reste."),
     ("banner.disk", "Le fichier a changé sur le disque pendant l'ouverture : lecture et modification arrêtées."),
     ("banner.reopen", "Rouvrir"),
@@ -176,7 +177,10 @@ pub const APP_FR: &[(&str, &str)] = &[
     ("st.sql_err", "SQL : {e}"),
     ("err.need_path", "pas de nom de fichier : utilisez Enregistrer sous"),
     ("err.index_building", "lecture seule : l'index est encore en construction"),
-    ("err.readonly_n", "lecture seule : {n} erreur(s) à réparer d'abord"),
+    ("err.readonly_n", "lecture seule : {n} erreurs à réparer d'abord"),
+    ("err.readonly_n1", "lecture seule : {n} erreur à réparer d'abord"),
+    ("exp.invalid", "{n} erreurs de lecture : corrigez le fichier d'abord, rien n'est exporté"),
+    ("exp.invalid1", "{n} erreur de lecture : corrigez le fichier d'abord, rien n'est exporté"),
     ("err.key_conflict", "clé unique : la ligne {row} dupliquerait la clé de la ligne {other}"),
     ("err.key_column", "cette colonne fait partie de la clé unique : retirez d'abord la clé"),
     ("err.disk_changed", "le fichier a changé sur le disque : fermez-le et rouvrez-le"),
@@ -203,7 +207,9 @@ pub const APP_FR: &[(&str, &str)] = &[
     ("hm.freeze", "Geler jusqu'à cette colonne"),
     ("hm.unfreeze", "Dégeler"),
     ("hm.hide", "Masquer la colonne"),
-    ("hm.show", "Afficher {n} masquée(s)"),
+    ("hm.show", "Afficher {n} masquées"),
+    ("hdr.no_name", "(champ {n}, sans nom)"),
+    ("hm.show1", "Afficher {n} masquée"),
     ("hm.left", "Déplacer à gauche"),
     ("hm.right", "Déplacer à droite"),
     ("hm.rename", "Renommer"),
@@ -297,6 +303,16 @@ pub fn tf(key: &str, vars: &[(&str, String)]) -> String {
     let mut s = t(key).to_string();
     for (k, v) in vars { s = s.replace(&format!("{{{k}}}"), v) }
     s
+}
+
+/// `key` with `{n}` = `n`: the singular text `key` + "1" when the count is singular in the current language (English: 1;
+/// French: 0 and 1), else the plural `key`. Never "error(s)".
+pub fn tn(key: &str, n: usize) -> String {
+    let l = lang();
+    let one = if l == Lang::Fr { n < 2 } else { n == 1 };
+    let k1 = format!("{key}1");
+    let txt = if one { lookup(l, &k1).unwrap_or_else(|| t(key)) } else { t(key) };
+    txt.replace("{n}", &int(n as u64))
 }
 
 /// A count with the group separator of the current language (`142,460,000` / `142 460 000`).

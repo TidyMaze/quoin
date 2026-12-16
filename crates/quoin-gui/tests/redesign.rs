@@ -57,3 +57,18 @@ fn enumeration_cells_are_pills() {
     assert!(is_pill_col(ColType::Enum));
     for t in [ColType::Int, ColType::Float, ColType::Date, ColType::Datetime, ColType::Bool, ColType::Text, ColType::Empty] { assert!(!is_pill_col(t), "{t:?}") }
 }
+
+/// T44: a column without a header name (a ragged row's extra field, or an empty name) is labelled, never blank.
+#[test]
+fn a_column_without_a_name_gets_a_label() {
+    use quoin_core::lang::{set_thread_lang, Lang};
+    let (_d, doc) = open("a,,c\n1,2,3\n4,5,6,7\n");
+    set_thread_lang(Some(Lang::En));
+    let en: Vec<String> = (0..doc.ncols()).map(|j| doc.header_label(j)).collect();
+    set_thread_lang(Some(Lang::Fr));
+    let fr: Vec<String> = (0..doc.ncols()).map(|j| doc.header_label(j)).collect();
+    set_thread_lang(None);
+    assert_eq!(en, ["a", "(field 2, no name)", "c", "(field 4, no name)"]);
+    assert_eq!(fr, ["a", "(champ 2, sans nom)", "c", "(champ 4, sans nom)"]);
+    assert_eq!(doc.header(1), "", "the cell itself stays empty: only the label is filled in");
+}

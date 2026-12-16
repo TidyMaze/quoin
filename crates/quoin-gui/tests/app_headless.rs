@@ -41,3 +41,20 @@ fn a_script_click_is_a_click_headless() {
     headless::drive(&mut h, "wait:10;click:264,18;wait:5;release:264,18;wait:10", Duration::from_secs(60)).unwrap();
     assert!(eframe::egui::Popup::is_any_open(&h.ctx), "the File menu did not open");
 }
+
+#[test]
+fn the_status_bar_keeps_its_height_whatever_came_before() {
+    // a taller first frame (no file yet, a spinner) used to leave the status bar taller for good: horizontal_centered fills last frame's height
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let mut centres = vec![];
+    for _ in 0..8 {
+        let dir = tempfile::tempdir().unwrap();
+        let f = headless::data_file(dir.path(), "orders.csv", CSV);
+        let mut h = headless::app(&[f], 1200.0, 520.0, 1.0, Theme::Dark);
+        headless::drive(&mut h, "wait:10", Duration::from_secs(60)).unwrap();
+        let b = h.get_all_by_value("Saved").next().unwrap().accesskit_node().bounding_box().unwrap();
+        centres.push((b.y0 + b.y1) / 2.0);
+    }
+    let want = 520.0 - quoin_gui::theme::layout::STATUS_H as f64 / 2.0;
+    assert!(centres.iter().all(|c| (c - want).abs() <= 1.5), "status text centres {centres:?}, want {want}");
+}

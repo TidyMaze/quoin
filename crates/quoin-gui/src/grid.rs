@@ -40,7 +40,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
     if nrows > 0 {
         let f0 = (doc.scroll_y / ROW_H as f64) as usize;
         let ctx = ui.ctx().clone();
-        doc.fit_columns(f0..(f0 + 60).min(nrows), char_w, &|s, size| ctx.fonts_mut(|f| f.layout_no_wrap(s.to_string(), FontId::proportional(size), Color32::WHITE).size().x));
+        doc.fit_columns(f0..(f0 + 60).min(nrows), char_w, &|s, size| ctx.fonts_mut(|f| f.layout_no_wrap(s.to_string(), FontId::proportional(size), Color32::PLACEHOLDER).size().x));
     }
     let mut offs: Vec<f32> = Vec::with_capacity(ncols + 1);
     let mut acc = 0.0f32; offs.push(0.0);
@@ -185,12 +185,13 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
             let active = j >= sel.0.1 && j <= sel.1.1;
             let maxc = (((w - 22.0) / char_w) as usize).max(1);
             let _ = maxc;
-            let name = ellipsize(ui.ctx(), &doc.header(j), 13.0, w - 14.0);
+            let blank = doc.header(j).is_empty();
+            let name = ellipsize(ui.ctx(), &doc.header_label(j), 13.0, w - 14.0);
             // two lines (design/pass-1.md item 3): the name, then its type in small dim text; a numeric column is right-aligned like its cells
             let right = doc.is_numeric_col(j);
             let ax = if right { x + w - 8.0 } else { x + 6.0 };
             let anchor = if right { Align2::RIGHT_TOP } else { Align2::LEFT_TOP };
-            pp.text(Pos2::new(ax, htop + 4.0), anchor, name, FontId::proportional(13.0), if active { p.accent } else { p.header_text });
+            pp.text(Pos2::new(ax, htop + 4.0), anchor, name, FontId::proportional(13.0), if active { p.accent } else if blank { p.dim } else { p.header_text });
             let ty = if doc.is_indexing() { format!("{}?", doc.type_label(j)) } else { doc.type_label(j) };
             if w >= 48.0 { pp.text(Pos2::new(ax, htop + 21.0), anchor, ty, FontId::proportional(11.0), p.dim); }
             pp.line_segment([Pos2::new(x + w, htop), Pos2::new(x + w, hr.bottom())], Stroke::new(1.0, p.grid));
@@ -308,7 +309,7 @@ fn header_menu(ui: &mut egui::Ui, doc: &mut Doc, j: usize, out: &mut GridOut) {
     if ui.button(crate::i18n::t("hm.freeze")).clicked() { doc.set_frozen(j + 1); ui.close() }
     if ui.button(crate::i18n::t("hm.unfreeze")).clicked() { doc.set_frozen(0); ui.close() }
     if ui.button(crate::i18n::t("hm.hide")).clicked() { doc.hide_col(j); ui.close() }
-    if doc.hidden_count() > 0 && ui.button(crate::i18n::tf("hm.show", &[("n", doc.hidden_count().to_string())])).clicked() { doc.show_all_cols(); ui.close() }
+    if doc.hidden_count() > 0 && ui.button(crate::i18n::tn("hm.show", doc.hidden_count())).clicked() { doc.show_all_cols(); ui.close() }
     if ui.button(crate::i18n::t("hm.left")).clicked() && j > 0 { doc.move_col_view(j, j - 1); ui.close() }
     if ui.button(crate::i18n::t("hm.right")).clicked() && j + 1 < doc.ncols() { doc.move_col_view(j, j + 1); ui.close() }
     ui.separator();
@@ -458,7 +459,7 @@ fn _unused(_: Color32) {}
 
 /// `text` cut with an ellipsis so that it is at most `max_w` wide in the proportional font of `size` (header names are not monospace).
 pub(crate) fn ellipsize(ctx: &egui::Context, text: &str, size: f32, max_w: f32) -> String {
-    let width = |s: &str| ctx.fonts_mut(|f| f.layout_no_wrap(s.to_string(), FontId::proportional(size), Color32::WHITE).size().x);
+    let width = |s: &str| ctx.fonts_mut(|f| f.layout_no_wrap(s.to_string(), FontId::proportional(size), Color32::PLACEHOLDER).size().x);
     if width(text) <= max_w { return text.to_string() }
     let chars: Vec<char> = text.chars().collect();
     for n in (1..chars.len()).rev() { let s: String = chars[..n].iter().collect::<String>() + "\u{2026}"; if width(&s) <= max_w { return s } }
