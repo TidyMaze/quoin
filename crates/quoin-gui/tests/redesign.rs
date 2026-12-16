@@ -39,3 +39,21 @@ fn column_type_icons() {
     let icons: Vec<&str> = (0..doc.ncols()).map(|j| type_icon(doc.col_kind(j))).collect();
     assert_eq!(icons, ["#", "1.2", "D", "Aa", "T/F"]);
 }
+
+/// The bottom strip keeps the mockup order whatever the opening order: SQL, Problems, Stats, Compare, then the other panels.
+#[test]
+fn bottom_tabs_follow_the_mockup_order() {
+    use quoin_gui::dock::{Dock, DockTab};
+    let mut d = Dock::new();
+    for t in [DockTab::Panel("replace"), DockTab::Panel("diff"), DockTab::Errors, DockTab::Panel("stats"), DockTab::Sql] { d.open(t) }
+    assert_eq!(d.tabs(), vec![DockTab::Grid, DockTab::Sql, DockTab::Errors, DockTab::Panel("stats"), DockTab::Panel("diff"), DockTab::Panel("replace")]);
+}
+
+/// Status-like columns (enumerations) show their values as labelled pills; other columns stay plain text.
+#[test]
+fn enumeration_cells_are_pills() {
+    use quoin_core::ColType;
+    use quoin_gui::grid::is_pill_col;
+    assert!(is_pill_col(ColType::Enum));
+    for t in [ColType::Int, ColType::Float, ColType::Date, ColType::Datetime, ColType::Bool, ColType::Text, ColType::Empty] { assert!(!is_pill_col(t), "{t:?}") }
+}

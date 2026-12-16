@@ -27,6 +27,9 @@ pub fn popup_width(item_widths: &[f32], window_w: f32) -> f32 {
     longest.min(window_w / 2.0).max(160.0)
 }
 
+/// Redesign B+C (ADR 0032): status-like columns (enumerations) show each value as a labelled pill.
+pub fn is_pill_col(t: quoin_core::ColType) -> bool { t == quoin_core::ColType::Enum }
+
 pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mut GridOut) {
     let rect = ui.available_rect_before_wrap();
     let nrows = doc.nrows(); let ncols = doc.ncols();
@@ -94,6 +97,7 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
     let mut cells = 0usize;
     let hdr_painter = ui.painter_at(Rect::from_min_max(Pos2::new(body.left(), rect.top()), Pos2::new(body.right(), body.top())));
     let numeric: std::collections::HashMap<usize, bool> = vis.iter().map(|&j| (j, doc.is_numeric_col(j))).collect();
+    let pills: std::collections::HashMap<usize, bool> = vis.iter().map(|&j| (j, !doc.is_indexing() && is_pill_col(doc.col_kind(j)))).collect();
     let mut pass = |painter: &egui::Painter, frozen_pass: bool, doc: &Doc| {
         for &j in vis.iter().filter(|&&j| (j < fz) == frozen_pass) {
             let x = col_x(doc, &lay, j, &offs);
@@ -109,7 +113,15 @@ pub fn show(ui: &mut egui::Ui, doc: &mut Doc, p: &Palette, char_w: f32, out: &mu
                 cells += 1;
                 if !t.is_empty() {
                     // numbers line up on the right (design/pass-1.md item 3)
-                    if numeric.get(&j).copied().unwrap_or(false) { painter.text(Pos2::new(x + w - 8.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::RIGHT_TOP, t, font.clone(), p.text); }
+                    if pills.get(&j).copied().unwrap_or(false) {
+                        // labelled pill (mockup: 12 px text, 4 px radius, 1 px x 8 px padding): the word carries the meaning, the fill only groups
+                        let g = painter.layout_no_wrap(t, FontId::proportional(12.0), p.text);
+                        let pw = (g.size().x + 16.0).min(w - 8.0);
+                        let pr = Rect::from_min_size(Pos2::new(x + 5.0, y + (ROW_H - 20.0) / 2.0), Vec2::new(pw, 20.0));
+                        painter.rect_filled(pr, 4.0, p.chip_bg);
+                        painter.with_clip_rect(pr.intersect(painter.clip_rect())).galley(Pos2::new(pr.left() + 8.0, pr.center().y - g.size().y / 2.0), g, p.text);
+                    }
+                    else if numeric.get(&j).copied().unwrap_or(false) { painter.text(Pos2::new(x + w - 8.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::RIGHT_TOP, t, font.clone(), p.text); }
                     else { painter.text(Pos2::new(x + 5.0, y + (ROW_H - FONT) / 2.0 - 1.0), Align2::LEFT_TOP, t, font.clone(), p.text); }
                 }
             }

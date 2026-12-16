@@ -25,10 +25,21 @@ impl Dock {
                 // join an existing bottom tab group when there is one, else split below the grid
                 let bottom = self.state.iter_all_tabs().find(|(_, x)| !matches!(x, DockTab::Grid | DockTab::Ai)).map(|(p, _)| p);
                 match bottom {
-                    Some(p) => { self.state.set_focused_node_and_surface(p.node_path()); self.state.push_to_focused_leaf(t) }
+                    Some(p) => { self.state.set_focused_node_and_surface(p.node_path()); self.state.push_to_focused_leaf(t); self.order_bottom(t) }
                     None => { self.state.main_surface_mut().split_below(NodeIndex::root(), 0.5, vec![t]); }
                 }
             }
+        }
+    }
+    /// Redesign B+C (ADR 0032): the bottom strip reads SQL, Problems, Stats, Compare, then the other panels (opening order); `t` stays active.
+    fn order_bottom(&mut self, t: DockTab) {
+        let rank = |x: &DockTab| match x { DockTab::Sql => 0, DockTab::Errors => 1, DockTab::Panel("stats") => 2, DockTab::Panel("diff") => 3, _ => 4 };
+        for node in self.state.main_surface_mut().iter_mut() {
+            let Some(tabs) = node.tabs_mut() else { continue };
+            if !tabs.contains(&t) { continue }
+            tabs.sort_by_key(rank);
+            let i = tabs.iter().position(|x| *x == t).unwrap_or(0);
+            if let egui_dock::Node::Leaf(leaf) = node { let _ = leaf.set_active_tab(i); }
         }
     }
     pub fn close(&mut self, t: &DockTab) {

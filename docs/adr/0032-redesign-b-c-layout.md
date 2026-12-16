@@ -27,3 +27,11 @@ Layout (tokens.toml [layout] v2)
 - `theme.rs` reads the same values as tokens.toml; a test checks the two agree so they cannot drift.
 - Snapshot tests and the README screenshots are regenerated in light and dark; QUOIN_SCRIPT click coordinates in qa/readme-shots.sh move with the new layout.
 - More vertical space per row: fewer rows visible at the same window size (32 px instead of 24 px); density remains a setting.
+
+## Implementation notes (T39, 2026-12-16 20:29 UTC)
+
+- Pills: cells of an enumeration column are drawn as labelled pills (12 px text, 4 px radius) on the neutral `bg_chip`. They are not coloured by meaning, because the app cannot know whether "cancelled" is good or bad. Colouring by value is left to the owner (tests/redesign.rs `enumeration_cells_are_pills`).
+- Bottom strip: tabs keep the order SQL, Problems, Stats, Compare, then the other panels, whatever order they were opened in (`bottom_tabs_follow_the_mockup_order`). A tab is still only present while its panel is open; the strip is not fixed. The Problems count is a badge in `error` on `error_bg`. The default split stays at half the dock height.
+- SQL tab: editor on the left and result on the right when the panel is at least 760 px wide, stacked below that. Run stays in the panel, not in the tab strip.
+- The side bar does not show ⌘K: the app has no command palette yet, so the hint would be false.
+- Checked only headless (egui_kittest, T41): tests/app_redesign.rs snapshots in light and dark, compared by eye with the mockups. README shots come from qa/readme-shots.sh, also headless.

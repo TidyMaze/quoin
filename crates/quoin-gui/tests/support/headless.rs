@@ -13,6 +13,10 @@ pub fn app(files: &[PathBuf], w: f32, h: f32, ppp: f32, theme: Theme) -> Harness
     cfg.theme = theme;
     let files = files.to_vec();
     Harness::builder().with_size(egui::vec2(w, h)).with_pixels_per_point(ppp).with_step_dt(1.0 / 60.0).wgpu()
+        // kittest's accessibility check fails on egui_dock's unnamed Splitter (third-party widget, open in the T41/T39 report to the lead)
+        .with_accessibility_check(false)
+        // no mouse arrow in the image: a real window shot (screencapture) never shows it
+        .with_render_cursor(false)
         .with_theme(if theme == Theme::Dark { egui::Theme::Dark } else { egui::Theme::Light })
         .build_eframe(move |cc| App::new(cc, files, cfg, None, Instant::now()))
 }

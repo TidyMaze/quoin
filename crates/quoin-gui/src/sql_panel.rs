@@ -106,23 +106,25 @@ impl SqlPanel {
         if run && !self.session.is_running() {
             if let Err(e) = self.session.run(&self.text, tables) { self.note = e } else { self.note.clear(); self.page = (0, vec![]) }
         }
-        {
+        // redesign B+C (ADR 0032): editor on the left, result on the right; stacked when the panel is narrow
+        let (w, h) = (ui.available_width(), ui.available_height());
+        let side = w >= 760.0;
+        let editor = |this: &mut Self, ui: &mut egui::Ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("SQL").strong().color(pal.cursor));
-                if self.session.is_running() { if ui.button(crate::i18n::t("job.cancel")).clicked() { self.session.cancel() } ui.spinner(); }
-                else if ui.add(crate::theme::primary(crate::i18n::t("sql.run"), pal)).clicked() { if let Err(e) = self.session.run(&self.text, Self::tables(docs)) { self.note = e } else { self.page = (0, vec![]) } }
+                if this.session.is_running() { if ui.button(crate::i18n::t("job.cancel")).clicked() { this.session.cancel() } ui.spinner(); }
+                else if ui.add(crate::theme::primary(crate::i18n::t("sql.run"), pal)).clicked() { if let Err(e) = this.session.run(&this.text, Self::tables(docs)) { this.note = e } else { this.page = (0, vec![]) } }
                 ui.label(RichText::new(docs.is_empty().then(|| crate::i18n::t("sql.no_file").to_string()).unwrap_or_else(|| Self::tables(docs).iter().map(|t| t.name.clone()).collect::<Vec<_>>().join(", "))).small().color(pal.dim));
             });
-            let te = egui::TextEdit::multiline(&mut self.text).id(eid).code_editor().desired_rows(4).desired_width(f32::INFINITY);
+            let te = egui::TextEdit::multiline(&mut this.text).id(eid).code_editor().desired_rows(4).desired_width(f32::INFINITY);
             let out = te.show(ui);
-            let cur = out.cursor_range.map_or(self.text.chars().count(), |c| c.primary.index.into());
-            let byte = self.text.char_indices().nth(cur).map_or(self.text.len(), |(b, _)| b);
-            if !accepted && (out.response.changed() || (self.text.clone(), byte) != self.last_req) && out.response.has_focus() {
-                self.last_req = (self.text.clone(), byte);
-                self.cmp_nav = false;
-                if let Some(c) = self.cmp.as_mut() { if self.text.trim().is_empty() { c.dismiss() } else { c.request(&self.text, byte, None) } }
+            let cur = out.cursor_range.map_or(this.text.chars().count(), |c| c.primary.index.into());
+            let byte = this.text.char_indices().nth(cur).map_or(this.text.len(), |(b, _)| b);
+            if !accepted && (out.response.changed() || (this.text.clone(), byte) != this.last_req) && out.response.has_focus() {
+                this.last_req = (this.text.clone(), byte);
+                this.cmp_nav = false;
+                if let Some(c) = this.cmp.as_mut() { if this.text.trim().is_empty() { c.dismiss() } else { c.request(&this.text, byte, None) } }
             }
-            if let Some(c) = self.cmp.as_ref().filter(|c| !c.items().is_empty() && out.response.has_focus()) {
+            if let Some(c) = this.cmp.as_ref().filter(|c| !c.items().is_empty() && out.response.has_focus()) {
                 let sel = c.selected();
                 let at = out.galley_pos + out.galley.pos_from_cursor(out.galley.end()).left_bottom().to_vec2();
                 egui::Area::new(egui::Id::new("sql_cmp")).order(egui::Order::Tooltip).fixed_pos(at.min(ui.max_rect().right_bottom() - egui::vec2(300.0, 160.0))).show(ctx, |ui| {
@@ -135,7 +137,16 @@ impl SqlPanel {
                     });
                 });
             }
-            if !self.note.is_empty() { ui.colored_label(egui::Color32::LIGHT_RED, &self.note); }
+            if !this.note.is_empty() { ui.colored_label(egui::Color32::LIGHT_RED, &this.note); }
+        };
+        if side {
+            ui.horizontal_top(|ui| {
+                ui.allocate_ui_with_layout(egui::vec2(w * 0.55, h), egui::Layout::top_down(egui::Align::Min), |ui| { ui.set_min_height(h); editor(self, ui) });
+                ui.separator();
+                ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), h), egui::Layout::top_down(egui::Align::Min), |ui| self.ui_results(ui, pal));
+            });
+        } else {
+            editor(self, ui);
             ui.separator();
             self.ui_results(ui, pal);
         }

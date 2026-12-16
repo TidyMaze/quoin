@@ -39,17 +39,17 @@ sys.exit(0 if w >= 2000 else 1)
 PY
 }
 click() { echo "click:$1,$2;wait:5;release:$1,$2;wait:20;sleep:400;wait:30"; }
-# T39 layout (side bar 240 px, file header): clicks re-measured on 1200 px wide shots
-GROUP="panel:groupby;sleep:800;wait:60;$(click 356 512);$(click 333 609);$(click 382 544);$(click 402 577);sleep:1500;wait:200"
+# T39 layout (side bar 240 px, file header, bottom panel half the dock): clicks re-measured headless; group-by shots are 1200x960 (key city, measure Row count)
+GROUP="panel:groupby;sleep:800;wait:60;$(click 357 618);$(click 333 715);$(click 388 650);$(click 385 683);sleep:1500;wait:200"
 SQLQ="sql:SELECT city, count(*) AS orders, round(sum(CAST(quantity AS INT)*CAST(unit_price AS DOUBLE)),2) AS revenue FROM orders GROUP BY city ORDER BY revenue DESC;sleep:2500;wait:100"
 
 shot 01-grid            1200x520 "down;down;right;right;right;sleep:300;wait:30"
 shot 02-cell-completion 1200x520 "down;down;right;right;text:Po;wait:5;sleep:1000;wait:30"
 shot 03-sql             1200x760 "$SQLQ;sqledit:SELECT city, ord;wait:30;$(click 700 540);text:e;wait:5;sleep:1200;wait:6"
 shot 04-stats           1200x700 "right;right;right;right;right;panel:stats;sleep:1500;wait:300;sleep:500;wait:200"
-shot 05-groupby         1200x760 "$GROUP"
+shot 05-groupby         1200x960 "$GROUP"
 shot 06-replace         1200x640 "panel:replace;sleep:500;wait:60;$(click 486 420);text:Ghent;wait:5;$(click 486 452);text:Gent;wait:5;$(click 352 548);sleep:2500;wait:200"
-shot 07-light-groupby   1200x760 "$GROUP" light
+shot 07-light-groupby   1200x960 "$GROUP" light
 shot 08-light-sql       1200x760 "$SQLQ;sqledit:SELECT city, ord;wait:30;$(click 700 540);text:e;wait:5;sleep:1200;wait:6" light
 # 09: the big file of the repo (qa/data/10gb.csv, made by qa/gen.py), once indexed. The tab shows the file name only. Skipped when the file is absent.
 BIG="$HERE/qa/data/10gb.csv"

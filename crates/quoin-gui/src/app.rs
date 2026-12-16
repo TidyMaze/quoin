@@ -55,7 +55,17 @@ struct AppViewer<'a> { app: &'a mut App, out: GridOut }
 impl egui_dock::TabViewer for AppViewer<'_> {
     type Tab = DockTab;
     fn id(&mut self, tab: &mut DockTab) -> egui::Id { egui::Id::new(("quoin_dock", format!("{tab:?}"))) }
-    fn title(&mut self, tab: &mut DockTab) -> egui::WidgetText { self.app.dock_title(*tab).into() }
+    fn title(&mut self, tab: &mut DockTab) -> egui::WidgetText {
+        // redesign B+C: Problems carries its count as a badge (error colour on error_bg, the number is the word)
+        if *tab == DockTab::Errors {
+            let (pal, n) = (self.app.pal, self.app.ws.docs.get(self.app.ws.active).map_or(0, |d| d.error_count()));
+            let mut job = egui::text::LayoutJob::default();
+            job.append(t("tab.problems"), 0.0, egui::TextFormat { font_id: egui::FontId::proportional(13.0), color: egui::Color32::PLACEHOLDER, ..Default::default() }); // the tab style colours the word
+            job.append(&format!(" {} ", fmt_n(n)), 6.0, egui::TextFormat { font_id: egui::FontId::proportional(11.5), color: pal.error, background: pal.error_bg, ..Default::default() });
+            return job.into();
+        }
+        self.app.dock_title(*tab).into()
+    }
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut DockTab) { let mut out = std::mem::take(&mut self.out); self.app.dock_tab_ui(ui, *tab, &mut out); self.out = out }
     fn is_closeable(&self, tab: &DockTab) -> bool { *tab != DockTab::Grid }
     fn scroll_bars(&self, _tab: &DockTab) -> [bool; 2] { [false, false] }
